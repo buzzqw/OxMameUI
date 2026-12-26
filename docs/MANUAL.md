@@ -1,0 +1,386 @@
+# OxMameUI manual
+
+How to set up OxMameUI so that games are found, start, and keep their saves.
+To install the program itself, see [Installation](INSTALL.md).
+
+- [What you need](#what-you-need)
+- [Step by step: from nothing to the first game](#step-by-step-from-nothing-to-the-first-game)
+- [The MAME folder](#the-mame-folder)
+- [If you already use MAME](#if-you-already-use-mame)
+- [ROMs, CHDs and samples](#roms-chds-and-samples)
+- [Pictures and data files](#pictures-and-data-files)
+- [Options of the games](#options-of-the-games)
+- [Controls](#controls)
+- [Finding games in the library](#finding-games-in-the-library)
+- [Checking your ROMs](#checking-your-roms)
+- [Other MAME versions](#other-mame-versions)
+- [Backup and moving to another computer](#backup-and-moving-to-another-computer)
+- [When something does not work](#when-something-does-not-work)
+
+## What you need
+
+1. **OxMameUI**, which shows your games and starts them.
+2. **MAME**, the program that runs them. OxMameUI can download it.
+3. **ROMs**, the files of the games. OxMameUI neither includes nor downloads
+   them. They must fit your MAME version: a set made for a very old or a much
+   newer MAME can have missing files.
+
+## Step by step: from nothing to the first game
+
+About ten minutes, most of it waiting for downloads. The pictures were made on
+Linux; on Windows the windows are the same.
+
+### 1. Start OxMameUI
+
+- **Windows:** unpack the zip and open `oxmameui.exe`.
+- **Linux:** make the AppImage executable and open it, or unpack the `tar.gz` and run
+  `oxmameui`:
+
+![The unpacked program](../screenshot/manual/start-program.png)
+
+The setup opens by itself when no MAME is configured:
+
+![The first window](../screenshot/manual/start-window.png)
+
+If it does not, press **Set up** on the Home page.
+
+### 2. Get MAME
+
+OxMameUI looks for MAME by itself. If there is none, you see this:
+
+![Step 1, no MAME found](../screenshot/manual/setup-1-no-mame.png)
+
+- **Windows:** press **Download MAME**. It gets the newest official release.
+- **Arch Linux and its relatives:** **Download MAME** works too.
+- **Other Linux distributions:** install the `mame` package, for example
+  `sudo apt install mame` or `sudo dnf install mame`, then press **Look again**. The
+  downloaded program often lacks libraries there; OxMameUI tells you if it does not
+  start.
+- **MAME in an unusual place:** press **Choose it…** and pick the program.
+
+The download is about 90 MB:
+
+![Step 1, downloading](../screenshot/manual/setup-1-downloading.png)
+
+When the path is green, MAME works. Press **Next**.
+
+![Step 1, MAME is ready](../screenshot/manual/setup-1-ready.png)
+
+### 3. Choose the MAME folder
+
+This folder will hold your ROMs, saves and pictures.
+
+**If you never used MAME**, OxMameUI offers `mame` in your home folder. Press
+**Change…** for another place, for example a larger disk, then **Next**. The folder is
+made with everything in it.
+
+![Step 2, a new folder](../screenshot/manual/setup-2-new-folder.png)
+
+**If you already use MAME**, it offers the folder you have and lists the places it
+read. Check that **ROMs** is right, then press **Next**. Nothing is moved.
+
+![Step 2, a folder that exists](../screenshot/manual/setup-2-existing.png)
+
+If more than one is listed, choose the one with your ROMs.
+
+### 4. Choose pictures and data
+
+Tick what you want and press **Next**. The downloads go on while you continue.
+
+![Step 3, pictures and data](../screenshot/manual/setup-3-extras.png)
+
+- **Genres** and **History** are small and worth having.
+- **Snapshots** are the pictures of the games in the library. They are large, but they
+  make the biggest difference.
+- Snapshots and title screens need the 7-Zip command (`7z`). Without it they cannot be
+  ticked; you can get them later in Settings.
+
+### 5. Add your games
+
+![Step 4, no games yet](../screenshot/manual/setup-4-no-games.png)
+
+**Press Open the folder.** Your file manager opens on the `roms` folder.
+
+**Copy your ROMs in it.** Leave them zipped and do not rename them.
+
+![The roms folder with some games](../screenshot/manual/roms-folder.png)
+
+**Come back to the setup.** The number of files goes up by itself.
+
+![Step 4, games found](../screenshot/manual/setup-4-games.png)
+
+If your ROMs are already somewhere else, press **Use another folder…** instead. They do
+not need to be moved.
+
+Press **Finish**. The first scan asks MAME for all its machines and can take a minute;
+the next starts are much faster.
+
+### 6. Play
+
+The Home page shows your games. Press **Play**.
+
+![Home](../screenshot/manual/home.png)
+
+In the game, press `5` to insert a coin and `1` to start:
+
+![Insert a coin, then play](../screenshot/manual/playing.png)
+
+The arrows move, and `Ctrl`,
+`Alt` and `Space` are the first three buttons. `Esc` goes back to OxMameUI.
+
+### 7. Find your way in the library
+
+![Library](../screenshot/manual/library.png)
+
+- On the left: collections, filters and genres.
+- In the middle: your games. One click selects a game, a double click plays it.
+- On the right: the chosen game, with **Play**, **Options** and **Details**.
+- After adding new ROMs, press the round arrow at the top (**Refresh**).
+
+That is all you need to play. The rest of this manual explains the settings.
+
+## The MAME folder
+
+One folder holds what belongs to you: ROMs, saves, controls and pictures. A new one
+is `~/mame` on Linux and `C:\Users\<name>\mame` on Windows, unless you choose
+another. MAME runs in it, so saves always end up in the same place.
+
+![A new MAME folder](../screenshot/manual/mame-folder.png)
+
+| Folder | What goes in it | Who fills it |
+| --- | --- | --- |
+| `roms` | The games, as `.zip` or `.7z` | You |
+| `samples` | Recorded sounds that a few old games need | You |
+| `artwork` | Bezels and backgrounds for MAME | You |
+| `ctrlr` | Controller maps for MAME | You |
+| `software` | Loose cartridges, disks and tapes | You |
+| `cheat` | Cheat files you already have | You |
+| `snap`, `titles`, `flyers`, `icons` | Pictures for the library | OxMameUI, or you |
+| `cfg` | Keys and settings changed inside a game | MAME |
+| `nvram` | Memory of the machines, often with high scores | MAME |
+| `sta` | Save states | MAME |
+| `inp`, `diff`, `comments` | Recordings, changes to disk images, debugger notes | MAME |
+
+Change it in **Settings → MAME & ROMs → MAME folder**. OxMameUI never moves files:
+to change folder, copy your files to the new one first, then choose it. A place
+that you had set outside the old folder stays as it is.
+
+## If you already use MAME
+
+OxMameUI looks for `mame.ini` beside the MAME program, beside your ROM folder, in
+`~/mame`, in `~/.mame` and in `/etc/mame` (on Windows also in `C:\mame`). It reads:
+
+- from `mame.ini`: ROMs, samples, artwork, controller maps, snapshots and saves;
+- from `ui.ini`: titles, flyers, icons, cabinets, marquees, PCBs, history and genres.
+
+A picture folder that is not named in either file is still found if it has the usual
+name, such as `flyers`.
+
+After that:
+
+- **The places are those in OxMameUI's Settings.** Changing a folder in `mame.ini`
+  later has no effect until you press **Read mame.ini again**, which replaces the
+  places in Settings with those in the file.
+- **The other options are still read by MAME from `mame.ini`**: sound latency,
+  plugins, menu style and so on. An option that you set in OxMameUI wins.
+- OxMameUI **never changes** `mame.ini` or `ui.ini`.
+
+![The MAME folder and Read mame.ini again](../screenshot/manual/mame-ini.png)
+
+If you come from an older OxMameUI, this happens once at the first start. Only the
+places that were not set are filled in.
+
+## ROMs, CHDs and samples
+
+![MAME & ROMs](../screenshot/MAME_and_ROMs.png)
+
+**Settings → MAME & ROMs**
+
+- **ROMs:** the folder with the sets. Leave them zipped and do not rename them: MAME
+  knows a game by its file name, such as `pacman.zip`.
+- **CHDs:** disk images, needed by some games from the late 1990s on. Each one is in
+  a folder named after its game, such as `kinst/kinst.chd`. If they are inside the
+  ROM folder there is nothing to set.
+- **Other MAME folders:** software ROMs and the folders of the saves. Leave them as
+  the setup made them unless you have a reason.
+
+Some games also need other files: a **BIOS** (`neogeo.zip` for Neo Geo games), the
+**parent set** (`sf2.zip` for its other versions) or the **device files** of their
+circuit boards (`namco51.zip` and `namco54.zip` for Galaga). Put them in the same
+folder. Without them the game is listed under *Missing ROMs*, and *ROM & status* on its
+page names the files to add.
+
+After adding or removing ROMs, press the round arrow (**Refresh**) in the Library.
+
+## Pictures and data files
+
+![Images & data](../screenshot/manual/images-and-data.png)
+
+**Settings → Images & data**. Each row shows what you have, with **Browse…** to use
+your own files and a button to download those that are available.
+
+**Game pictures.** Files have the name of the set: `pacman.png` for `pacman.zip`.
+Packs such as `snap.zip` or `icons.zip` work without unpacking them. Cabinets,
+marquees and PCBs have to be downloaded by hand from the linked pages.
+
+**Data files** should fit your MAME version, so choose MAME first.
+
+| File | What it gives |
+| --- | --- |
+| `catver.ini` | Genres. Without it the genre filter is empty |
+| `history.xml` | The story of the game, on its page |
+| `mameinfo.dat`, `command.dat`, `gameinit.dat` | Technical notes, special moves, first start instructions |
+| Cheats | The cheat collection of Pugsy, as `cheat.7z`. With this folder set, cheats are on |
+| `hiscore.dat` | High score notes on the page of a game |
+
+To use a cheat, press `Tab` in the game, open **Cheat Options** and switch it on with
+the right arrow. The entry is there only for games that have cheats. If you already have
+a `cheat.7z`, choose its folder in **Settings → Images & data** instead.
+
+To keep the high scores of games that do not save them by themselves, MAME's
+`hiscore` plugin must also be on: write `-plugin hiscore` in **Extra MAME arguments**
+(**Settings → Games → Game defaults → Launch**). OxMameUI does not pass its own `hiscore.dat` to the
+plugin, which uses the one installed with MAME.
+
+## Options of the games
+
+There are two levels:
+
+1. **For all games:** **Settings → Games**. It has three pages: *Game defaults*,
+   *Video & shaders* and *Performance*.
+2. **For one game:** right-click it in the Library, or open its page and choose
+   **Game options**. A game with its own options no longer follows those for all
+   games, until you press **Reset to shared options**.
+
+![Options of one game](../screenshot/manual/game-options.png)
+
+A good starting point:
+
+| You want | Set |
+| --- | --- |
+| Games in full screen | *Game defaults → Display* → **Full screen** |
+| The look of an old screen | *Video & shaders*: video mode **BGFX** and a screen chain such as `crt-geom` |
+| Fewer problems on old graphics cards | Video mode **OpenGL**, or **Software** if that fails too |
+| No tearing | *Speed & sync* → **Wait for vertical sync** |
+| Quicker response to the controls | *Speed & sync* → **Reduce input delay** |
+| Sound without crackling | *Sound*: raise the delay a little |
+| To continue where you stopped | *Launch* → **Resume where you left off**, for games that support it |
+
+**Automatic MAME performance**, in *Performance*, allows MAME to skip frames on slow
+computers and uses OpenGL when the video mode is Automatic.
+
+**All MAME options** has everything else, with a search. The search box of the
+Settings finds them too. For an option that is nowhere, use **Extra MAME arguments**:
+it wins over all the other pages.
+
+To give every game the look of an old screen, set **Video mode** and the screen chain
+here:
+
+![Video & shaders](../screenshot/manual/video.png)
+
+More on screen effects: [BGFX and GLSL](BGFX_GLSL_INTEGRATION.md).
+
+## Controls
+
+There are two ways. Choose one to avoid surprises.
+
+- **In MAME.** Start a game and press `Tab`, then open the input settings. MAME keeps
+  the keys in the `cfg` folder.
+![The menu of MAME](../screenshot/manual/mame-menu.png)
+
+- **In OxMameUI.** Open **Settings → Controls**, turn on **Play with these
+  keys**, click a key and press the new one. While it is on, these keys replace the
+  general ones of MAME. **Use MAME's keys** undoes it.
+
+![Controls](../screenshot/manual/controls.png)
+
+Useful keys of MAME, if you have not changed them: `5` inserts a coin, `1` starts,
+`P` pauses, `Tab` opens the menu, `Esc` quits.
+
+The keys of OxMameUI itself are shown by `F1`.
+
+## Finding games in the library
+
+MAME knows tens of thousands of machines. The library normally shows those whose
+files you have.
+
+![Collections and filters](../screenshot/manual/filters.png)
+
+- **Games only** leaves out computers, consoles and tools.
+- **Hide slot machines** leaves out gambling.
+- **Working games only** leaves out what MAME cannot run properly yet.
+- **Hide systems without ROMs** leaves out machines that need no files.
+- Search for several things at once: `cave 1997`.
+
+If a game is missing, remove the filters above the list first.
+
+## Checking your ROMs
+
+![Check game files](../screenshot/Verification.png)
+
+**Verification → Check game files** compares your files with what your MAME expects.
+It lists the games with problems and the files they lack, and can save the results as
+text, CSV or HTML.
+
+If many sets are incomplete, the collection was probably made for another version.
+**Verification → Find the right MAME version** compares it with several releases and
+offers to download the one that fits best.
+
+![Find the right MAME version](../screenshot/manual/find-version.png)
+
+## Other MAME versions
+
+![Other MAME versions](../screenshot/manual/other-versions.png)
+
+**Settings → MAME & ROMs → Other MAME versions** downloads a version and selects it.
+Any MAME that is already on the computer is left alone, and so are your saves: they
+are in the MAME folder, not with the program. Removing a downloaded version deletes
+only that program.
+
+Save states usually work only with the version that made them.
+
+## Backup and moving to another computer
+
+Copy these two:
+
+| | Linux | Windows |
+| --- | --- | --- |
+| ROMs, saves, pictures | the MAME folder, `~/mame` | the MAME folder, `C:\Users\<name>\mame` |
+| Settings, favourites, play counts | `~/.config/oxmameui/` | `%APPDATA%\oxmameui\` |
+
+Downloads, MAME versions and the saved scan are in `~/.local/share/oxmameui/` on Linux
+and in `%APPDATA%\oxmameui\` on Windows. They can be downloaded or made again.
+
+If the new computer has other folders, set them again in **Settings → MAME & ROMs**.
+
+## When something does not work
+
+**“MAME not found”.** Run `mame -version` in a terminal. If it answers, choose that
+program in **Settings → MAME & ROMs**. If not, MAME itself needs to be installed.
+
+**No games.** Check that the dot beside **ROMs** is green, that the folder has `.zip`
+files with their original names, then press **Refresh**. Remove the filters.
+
+**A game does not start.** Open its page and look at *ROM & status*. The usual reasons
+are a missing BIOS or parent set, a missing CHD, or a set for another MAME version.
+The page names the files that are missing. When it says *Ready*, **Verify ROM** checks
+what is inside them. Otherwise start OxMameUI from a terminal to read the message of MAME.
+
+![ROM and status of a game](../screenshot/manual/rom-status.png)
+
+**Black screen or a strange picture.** Set the video mode of that game to **OpenGL**.
+If that helps, the screen effect was the problem.
+
+**Saves or high scores are gone.** Check the **MAME folder** and *Other MAME folders*:
+the saves are in `cfg`, `nvram` and `sta` of the folder used when they were made.
+Copy them to the current one while no game is running.
+
+**A download fails.** The reason is in **Activity**. Downloads need `curl`; snapshots,
+title screens and `mameinfo.dat` need `7z`.
+
+![Activity](../screenshot/manual/activity.png)
+
+**No genres.** Download `catver.ini` in **Settings → Images & data**.
+
+**Start again from the beginning.** Close OxMameUI and rename `config.toml` in the
+settings folder. The setup opens at the next start. ROMs and saves are not touched.

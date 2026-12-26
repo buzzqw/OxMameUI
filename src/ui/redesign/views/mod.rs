@@ -1,0 +1,14 @@
+pub mod activity;
+pub mod cabinet;
+pub mod detail;
+pub mod home;
+pub mod library;
+pub mod library_grid;
+pub mod library_table;
+pub mod preview;
+pub mod quick_search;
+pub mod rom_match;
+pub mod settings;
+pub mod setup;
+pub mod shortcuts;
+pub mod verification;

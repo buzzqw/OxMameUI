@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>OxMameUI</title>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b3350"/>
+      <stop offset="1" stop-color="#141826"/>
+    </linearGradient>
+    <radialGradient id="ball" cx=".36" cy=".3" r=".8">
+      <stop offset="0" stop-color="#ffb25e"/>
+      <stop offset=".55" stop-color="#f5762a"/>
+      <stop offset="1" stop-color="#b8430f"/>
+    </radialGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#night)"/>
+  <!-- The control panel -->
+  <path d="M46 164h164l18 44a14 14 0 0 1-13 19H41a14 14 0 0 1-13-19z" fill="#4a5678"/>
+  <path d="M46 164h164l5 12H41z" fill="#6e7da6"/>
+  <!-- The stick of an ox: its ball has horns -->
+  <path d="M62 40c0 48 30 66 66 66s66-18 66-66" fill="none" stroke="#e8ecf8" stroke-width="19" stroke-linecap="round"/>
+  <ellipse cx="128" cy="194" rx="33" ry="12" fill="#141826"/>
+  <path d="M128 110v82" stroke="#c3cbe2" stroke-width="19" stroke-linecap="round"/>
+  <circle cx="128" cy="100" r="41" fill="url(#ball)"/>
+  <!-- The buttons -->
+  <ellipse cx="69" cy="198" rx="17" ry="12" fill="#3fc6a8"/>
+  <ellipse cx="187" cy="198" rx="17" ry="12" fill="#ffd35c"/>
+</svg>
