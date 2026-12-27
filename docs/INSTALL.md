@@ -17,7 +17,17 @@ Verify the downloaded artifact when the checksum file is available:
 sha256sum -c OxMameUI-*.AppImage.sha256
 ```
 
-Install MAME with your distribution package manager first; on Arch Linux and its relatives **Download MAME** in the first window does it for you. If MAME is not on `PATH`, select it under **Settings → MAME & ROMs**. On Debian and Ubuntu it is commonly installed as `/usr/games/mame`.
+Install MAME with your distribution package manager first. OxMameUI does not download a Linux MAME binary; the first window and **Settings → MAME & ROMs** show the command for the detected distribution:
+
+| Distribution | Install MAME |
+| --- | --- |
+| Debian / Ubuntu / Linux Mint | `sudo apt update && sudo apt install mame` |
+| Fedora | `sudo dnf install mame` |
+| openSUSE | `sudo zypper install mame` |
+| Arch Linux / Manjaro | `sudo pacman -S mame` |
+| Gentoo | `sudo emerge --ask games-emulation/mame` |
+
+If MAME is not found automatically, press **Look again** or select it under **Settings → MAME & ROMs** with **Choose it…**. On Debian and Ubuntu it is commonly installed as `/usr/games/mame`.
 
 If FUSE is unavailable:
 
@@ -124,7 +134,7 @@ References: [Rust FreeBSD target](https://doc.rust-lang.org/rustc/platform-suppo
 
 The setup that opens at the first start does it with you. The [manual](MANUAL.md) explains each step and the settings. Technical details follow.
 
-**Automatic MAME downloads** (first window, or Settings → MAME & ROMs) need `curl`. On Windows they are the official MAME releases. On Linux they come from the Arch Linux Archive, need `tar` with zstd support, and run on Arch and related systems with matching libraries; OxMameUI checks that the downloaded MAME starts and says so if it does not. Downloaded versions live in `~/.local/share/oxmameui/mame/<version>/` (`%APPDATA%\oxmameui\mame\<version>\` on Windows) and never change any other MAME.
+**Automatic MAME downloads** (first window, or Settings → MAME & ROMs) are available on Windows only and need `curl`; they fetch the official MAME releases. Downloaded versions live in `%APPDATA%\oxmameui\mame\<version>\` and never change any other MAME. On Linux, MAME is installed and updated with the package manager of the distribution; OxMameUI only shows the commands and uses the installed executable.
 
 **The MAME folder.** ROMs, saves, controls and pictures have one folder, shown in Settings → MAME & ROMs as **MAME folder**. The first setup makes `~/mame` (`C:\Users\<name>\mame` on Windows) with everything in it, or uses the one you have: it looks for `mame.ini` beside MAME, beside the ROM folder, in `~/mame`, in `~/.mame` and in `/etc/mame`, and reads the places from it and from `ui.ini`. Neither file is ever changed. After that OxMameUI passes its own places to MAME; MAME still reads every other option from `mame.ini`. To take the places from the file once more, press **Read mame.ini again**.
 

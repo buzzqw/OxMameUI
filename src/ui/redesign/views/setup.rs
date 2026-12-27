@@ -4,6 +4,7 @@
 use super::super::fonts;
 use super::super::tokens::RedesignTokens;
 use super::super::widgets::{accent_button, checkbox_row, format_count, secondary_button};
+use super::mame_install;
 use super::settings::{active_mame_version, mame_download_progress, media_path, support_path};
 use crate::app::MameApp;
 use crate::mame::mame_home::{self, ExistingSetup, Place};
@@ -242,6 +243,10 @@ fn mame_step(
     }
     ui.add_space(8.0);
     let busy = app.mame_versions.is_busy();
+    if !CAN_INSTALL_MAME && found.is_none() && !searching {
+        mame_install::show_detected(ui);
+        ui.add_space(8.0);
+    }
     ui.horizontal(|ui| {
         if CAN_INSTALL_MAME && found.is_none() && !searching {
             let download = ui
@@ -278,7 +283,12 @@ fn mame_step(
         {
             state.searched = false;
         }
-        if secondary_button(ui, tr!("Other versions…")).clicked() {
+        let settings_label = if CAN_INSTALL_MAME {
+            tr!("Other versions…")
+        } else {
+            tr!("MAME settings…")
+        };
+        if secondary_button(ui, settings_label).clicked() {
             action.open_directories = true;
         }
     });
@@ -289,14 +299,6 @@ fn mame_step(
             egui::RichText::new(error)
                 .size(12.0)
                 .color(RedesignTokens::STATUS_MISSING()),
-        );
-    }
-    if cfg!(target_os = "linux") && found.is_none() && !searching {
-        note(
-            ui,
-            tr!(
-                "On Linux, the “mame” package of your distribution is the best choice: install it, then press Look again. Download MAME is for Arch Linux and its relatives."
-            ),
         );
     }
 }

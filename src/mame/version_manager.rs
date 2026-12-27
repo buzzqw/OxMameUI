@@ -16,9 +16,9 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::mpsc::{self, Receiver};
 
-/// Whether MAME can be downloaded and installed from here. Elsewhere the user
-/// gets MAME from its own site.
-pub const CAN_INSTALL_MAME: bool = cfg!(any(target_os = "linux", windows));
+/// Whether MAME can be downloaded and installed from here. On Linux the MAME
+/// of the distribution is used instead and the wizard shows how to install it.
+pub const CAN_INSTALL_MAME: bool = cfg!(windows);
 
 /// Where the downloaded releases come from, as told to the user.
 pub const MAME_SOURCE: &str = if cfg!(windows) {

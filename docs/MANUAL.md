@@ -20,7 +20,7 @@ To install the program itself, see [Installation](INSTALL.md).
 ## What you need
 
 1. **OxMameUI**, which shows your games and starts them.
-2. **MAME**, the program that runs them. OxMameUI can download it.
+2. **MAME**, the program that runs them. On Windows OxMameUI can download it; on Linux install it from your distribution.
 3. **ROMs**, the files of the games. OxMameUI neither includes nor downloads
    them. They must fit your MAME version: a set made for a very old or a much
    newer MAME can have missing files.
@@ -51,16 +51,14 @@ OxMameUI looks for MAME by itself. If there is none, you see this:
 ![Step 1, no MAME found](../screenshot/manual/setup-1-no-mame.png)
 
 - **Windows:** press **Download MAME**. It gets the newest official release.
-- **Arch Linux and its relatives:** **Download MAME** works too.
-- **Other Linux distributions:** install the `mame` package, for example
-  `sudo apt install mame` or `sudo dnf install mame`, then press **Look again**. The
-  downloaded program often lacks libraries there; OxMameUI tells you if it does not
-  start.
+- **Linux:** install MAME with your distribution's package manager. The wizard
+  shows the command for the detected distribution (for example
+  `sudo pacman -S mame` on Arch or `sudo apt install mame` on Debian/Ubuntu),
+  or see the table in the [README](../README.md#mame-on-linux). After installing
+  it, press **Look again**.
+- **Other Linux distributions:** install the `mame` package with the package
+  manager of your distribution, then press **Look again**.
 - **MAME in an unusual place:** press **Choose it…** and pick the program.
-
-The download is about 90 MB:
-
-![Step 1, downloading](../screenshot/manual/setup-1-downloading.png)
 
 When the path is green, MAME works. Press **Next**.
 
@@ -324,7 +322,8 @@ text, CSV or HTML.
 
 If many sets are incomplete, the collection was probably made for another version.
 **Verification → Find the right MAME version** compares it with several releases and
-offers to download the one that fits best.
+shows the one that fits best. On Windows it can also download that version; on
+Linux install the matching MAME with your distribution's package manager.
 
 ![Find the right MAME version](../screenshot/manual/find-version.png)
 
@@ -332,10 +331,13 @@ offers to download the one that fits best.
 
 ![Other MAME versions](../screenshot/manual/other-versions.png)
 
-**Settings → MAME & ROMs → Other MAME versions** downloads a version and selects it.
-Any MAME that is already on the computer is left alone, and so are your saves: they
-are in the MAME folder, not with the program. Removing a downloaded version deletes
-only that program.
+On **Windows**, **Settings → MAME & ROMs → Other MAME versions** downloads a
+version and selects it. Any MAME that is already on the computer is left alone,
+and so are your saves: they are in the MAME folder, not with the program. On
+**Linux**, that section shows the package manager commands for Debian/Ubuntu/Mint,
+Fedora, openSUSE, Arch/Manjaro and Gentoo; MAME is installed and updated by the
+distribution and OxMameUI uses the installed executable. Removing a downloaded
+version on Windows deletes only that program.
 
 Save states usually work only with the version that made them.
 
@@ -348,7 +350,7 @@ Copy these two:
 | ROMs, saves, pictures | the MAME folder, `~/mame` | the MAME folder, `C:\Users\<name>\mame` |
 | Settings, favourites, play counts | `~/.config/oxmameui/` | `%APPDATA%\oxmameui\` |
 
-Downloads, MAME versions and the saved scan are in `~/.local/share/oxmameui/` on Linux
+Downloads, data files and the saved scan are in `~/.local/share/oxmameui/` on Linux
 and in `%APPDATA%\oxmameui\` on Windows. They can be downloaded or made again.
 
 If the new computer has other folders, set them again in **Settings → MAME & ROMs**.

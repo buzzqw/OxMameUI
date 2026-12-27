@@ -5,13 +5,14 @@ use super::super::widgets::{
     card_frame, download_status, format_count, secondary_button, section_header, sidebar_row,
     status_dot, tab_button,
 };
+use super::mame_install;
 use crate::app::MameApp;
 use crate::mame::download_queue::DownloadState;
 use crate::mame::mame_home;
 use crate::mame::media_packs::{self, MediaPackKind};
 use crate::mame::support_files::SupportFileKind;
 use crate::mame::version_manager::{
-    CAN_INSTALL_MAME, MAME_DOWNLOAD_PAGE, MAME_SIZES, MAME_SOURCE, MameManagerStatus, format_bytes,
+    CAN_INSTALL_MAME, MAME_SIZES, MAME_SOURCE, MameManagerStatus, format_bytes,
 };
 use crate::models::keyboard::default_keyboard_bindings;
 use crate::models::{AppConfig, ScreenProperties, UI_SCALE_PRESETS, VideoMode};
@@ -1313,19 +1314,7 @@ pub(super) fn active_mame_version(app: &MameApp) -> Option<String> {
 
 fn mame_version_installer(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
     if !CAN_INSTALL_MAME {
-        ui.label(
-            egui::RichText::new(tr!(
-                "Download MAME from its own site, unpack it, then choose it above."
-            ))
-            .size(12.0)
-            .color(RedesignTokens::TEXT_MUTED()),
-        );
-        ui.add_space(8.0);
-        if secondary_button(ui, tr!("Open mamedev.org")).clicked()
-            && let Err(error) = webbrowser::open(MAME_DOWNLOAD_PAGE)
-        {
-            app.log_activity(tr!("MAME download"), error.to_string(), false);
-        }
+        mame_install::show_all(ui);
         return;
     }
     app.mame_versions.request_versions_if_needed();

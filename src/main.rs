@@ -5,6 +5,7 @@
 
 mod app;
 mod config;
+mod distro;
 mod i18n;
 mod mame;
 mod models;

@@ -5,6 +5,7 @@ pub mod home;
 pub mod library;
 pub mod library_grid;
 pub mod library_table;
+pub mod mame_install;
 pub mod preview;
 pub mod quick_search;
 pub mod rom_match;

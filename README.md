@@ -4,12 +4,14 @@
 
 OxMameUI is a fast, modern frontend for MAME on Linux and Windows, written in Rust with egui.
 It scans your ROM sets, keeps your artwork close, launches games with the right
-options, and makes browsing tens of thousands of titles feel less like filing
-taxes and more like walking into a very well-stocked arcade.
+options, makes browsing tens of thousands of titles feel less like filing
+taxes and more like walking into a very well-stocked arcade, and speaks
+English, German, Spanish, Italian and Chinese.
 
-No ROMs or MAME binaries are bundled. If you have a MAME, OxMameUI finds it and
-reads where your files are; if you have none, the first setup downloads it and
-makes the folders. Add your ROMs and press Play.
+No ROMs or MAME binaries are bundled. On Linux OxMameUI uses the MAME installed
+from your distribution's package manager; on Windows the first setup can
+download the official release for you. It finds MAME and the folders your files
+are in, or makes a new folder. Add your ROMs and press Play.
 
 📖 **New here? Read the [manual](docs/MANUAL.md)**: a step-by-step guide
 with pictures, from an empty computer to the first game.
@@ -20,12 +22,17 @@ with pictures, from an empty computer to the first game.
 
 - **Fast** — the library opens from a cache in under a second, and only the ROM
   files are read again when only they changed.
-- **Ready in four steps** — a guided setup gets MAME, makes or finds its folder,
-  downloads the extras you choose and shows where to put the ROMs.
+- **Ready in four steps** — a guided setup finds MAME (or downloads it on
+  Windows; on Linux it shows the command for your distribution), makes or finds
+  its folder, downloads the extras you choose and shows where to put the ROMs.
 - **Good-looking** — dark, pure black and light colours, six accents, and pages
   tinted by the artwork of the game.
-- **All of MAME** — options for every game or just one, controls, ROM checks,
-  downloads of pictures and data files, and MAME version management.
+- **All of MAME** — options for every game or just one, controls, ROM checks and
+  downloads of pictures and data files. On Windows it can also manage several
+  downloaded MAME versions.
+- **Speaks your language** — English, Deutsch, Español, Italiano and 中文,
+  including interface, messages, setup, settings and dialogs. Every language
+  is a single YAML file, so adding another needs no code and no rebuild.
 - **Made for the sofa too** — keyboard, gamepad or arcade stick, with a
   full-screen arcade mode on `F11`.
 
@@ -83,8 +90,9 @@ MAME options.
   rest, with a search.
 - **Keyboard** for four players: click a key, press the new one.
 - **BGFX** screen chains and **GLSL** shaders, as far as your MAME supports them.
-- **Other MAME versions** can be downloaded beside the one you have, which
-  is left untouched, on Linux and Windows.
+- **Other MAME versions** can be downloaded beside the one you have on Windows;
+  on Linux OxMameUI uses the MAME installed by your distribution and shows the
+  package manager command for it.
 
 ### Check your ROMs
 
@@ -92,6 +100,18 @@ MAME options.
   HTML.
 - **Find the right MAME version** compares your files with several MAME releases
   and shows which one fits best.
+
+### Speak your language
+
+- Choose **English**, **Deutsch**, **Español**, **Italiano** or **中文** in
+  **Settings → Appearance → Language**.
+- Interface, messages, notifications, statuses, the setup wizard, settings and
+  dialogs are translated. Chinese automatically uses a CJK font installed on
+  the system, or the font named by `OXMAMEUI_CJK_FONT`.
+- Add another language by translating one YAML file and putting it in
+  `~/.config/oxmameui/locales/` (also `~/.local/share/oxmameui/locales/`).
+  OxMameUI picks it up at the next start without rebuilding. The format is
+  described in [docs/LANGUAGES.md](docs/LANGUAGES.md).
 
 ---
 
@@ -111,6 +131,25 @@ chmod +x OxMameUI-*.AppImage
 
 Unpack `OxMameUI-*-linux.tar.gz` and run `oxmameui`. It needs glibc 2.35 or
 newer.
+
+### MAME on Linux
+
+Install MAME with your distribution's package manager before starting the first
+setup. OxMameUI does not download a Linux MAME binary: it uses the one installed
+on the system, and the wizard and **Settings → MAME & ROMs** show the command for
+the detected distribution.
+
+| Distribution | Install MAME |
+| --- | --- |
+| Debian / Ubuntu / Linux Mint | `sudo apt update && sudo apt install mame` |
+| Fedora | `sudo dnf install mame` |
+| openSUSE | `sudo zypper install mame` |
+| Arch Linux / Manjaro | `sudo pacman -S mame` |
+| Gentoo | `sudo emerge --ask games-emulation/mame` |
+
+On Debian and Ubuntu the MAME program is usually installed as
+`/usr/games/mame`; if it is not found automatically, choose it with **Choose
+it…** in the wizard or in **Settings → MAME & ROMs**.
 
 ### Windows
 
@@ -137,7 +176,10 @@ Notes for Debian/Ubuntu, Fedora, Arch Linux and FreeBSD are in the [installation
 
 ## 🕹️ First run in 30 seconds
 
-1. Start OxMameUI. The setup finds MAME, or gets it with **Download MAME**.
+1. Start OxMameUI. The setup looks for MAME. On Windows it can get the official
+   release with **Download MAME**; on Linux install it first with the command
+   shown in the wizard (see [MAME on Linux](#mame-on-linux)), then press
+   **Look again**.
 2. Choose the MAME folder. If you have none, `~/mame` is made for you with
    everything in it; if you do, its `mame.ini` says where things are.
 3. Tick the pictures and data files you want, copy your ROMs in the `roms`
@@ -168,21 +210,11 @@ what to do when a game does not start.
 | Select several games | `Ctrl` or `Shift` click | — |
 | Show all shortcuts | `F1` | — |
 
-### Languages
-
-The interface and its messages are available in English, Deutsch, Español,
-Italiano and 中文. Choose the language in **Settings → Appearance → Language**.
-Every language is a single YAML file: to add another one, copy
-`assets/locales/en.yaml`, translate its values and put the file in
-`~/.config/oxmameui/locales/` (or `~/.local/share/oxmameui/locales/`). It is
-picked up at the next start without rebuilding. See
-[docs/LANGUAGES.md](docs/LANGUAGES.md) for the format and font notes.
-
 ### Where things are on Linux
 
 - Settings: `~/.config/oxmameui/config.toml`
 - Extra languages: `~/.config/oxmameui/locales/*.yaml`
-- Downloads, other MAME versions and caches: `~/.local/share/oxmameui/`
+- Downloads, data files and caches: `~/.local/share/oxmameui/`
 - ROMs, saves and pictures: the **MAME folder** in Settings, `~/mame` for a new
   setup
 
@@ -191,7 +223,10 @@ picked up at the next start without rebuilding. See
 ## 🧰 Troubleshooting
 
 **MAME not found?**
-Install it, set its path or download it in **Settings → MAME & ROMs**.
+On Linux install MAME with your distribution's package manager (see
+[MAME on Linux](#mame-on-linux)), then press **Look again** in the wizard or in
+**Settings → MAME & ROMs**. On Windows choose **Download MAME** in the wizard or
+set the path in **Settings → MAME & ROMs**.
 
 **No games showing up?**
 Check the ROM folder in settings, make sure the archives are `.zip` ROM sets,
@@ -241,6 +276,7 @@ The code is organised into a few friendly neighbourhoods:
 src/
 ├── app/            application state and frame loop
 ├── config/         atomic TOML configuration load/save
+├── i18n.rs         YAML language loading and translation
 ├── mame/           scanner, launcher, downloads, ROM set check, versions
 ├── models/         games, properties, filters and config types
 ├── ui/
@@ -248,6 +284,8 @@ src/
 │   ├── components/ game options, all MAME options, verification
 │   └── panels/     search, icons, history, software lists
 └── utils/          ROM/CHD and zip helpers
+
+assets/locales/     built-in languages as YAML (en, de, es, it, zh)
 ```
 
 Contributions are welcome: fork it, make a branch, add tests where it makes

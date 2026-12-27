@@ -6,7 +6,9 @@ use super::super::tokens::RedesignTokens;
 use super::super::widgets::{card_frame, section_header};
 use crate::app::MameApp;
 use crate::mame::romset_check::{RomCheckProgress, RomCheckStatus};
-use crate::mame::version_manager::{MameManagerStatus, fallback_packages, format_bytes};
+use crate::mame::version_manager::{
+    CAN_INSTALL_MAME, MameManagerStatus, fallback_packages, format_bytes,
+};
 use crate::{tr, trf};
 use eframe::egui;
 
@@ -263,23 +265,25 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
                 );
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let label = if best_active {
-                    tr!("Currently selected")
-                } else if best_installed {
-                    tr!("Use this MAME version")
-                } else {
-                    tr!("Download & use this version")
-                };
-                if ui
-                    .add_enabled(
-                        !best_active && !app.mame_versions.is_busy(),
-                        egui::Button::new(label)
-                            .corner_radius(egui::CornerRadius::same(RedesignTokens::RADIUS_MD)),
-                    )
-                    .clicked()
-                    && let Err(error) = app.mame_versions.start_download(&best.version)
-                {
-                    app.mame_versions.status = MameManagerStatus::Failed(error);
+                if CAN_INSTALL_MAME {
+                    let label = if best_active {
+                        tr!("Currently selected")
+                    } else if best_installed {
+                        tr!("Use this MAME version")
+                    } else {
+                        tr!("Download & use this version")
+                    };
+                    if ui
+                        .add_enabled(
+                            !best_active && !app.mame_versions.is_busy(),
+                            egui::Button::new(label)
+                                .corner_radius(egui::CornerRadius::same(RedesignTokens::RADIUS_MD)),
+                        )
+                        .clicked()
+                        && let Err(error) = app.mame_versions.start_download(&best.version)
+                    {
+                        app.mame_versions.status = MameManagerStatus::Failed(error);
+                    }
                 }
             });
         });
@@ -287,8 +291,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
         ui.label(
             egui::RichText::new(if best_active {
                 trf!("This release is already selected ({}).", best_installed_mame_version(app))
-            } else {
+            } else if CAN_INSTALL_MAME {
                 trf!("Currently selected MAME: {}. OxMameUI can download the matching version for you.", best_installed_mame_version(app))
+            } else {
+                trf!("Currently selected MAME: {}. Install the matching MAME version with your distribution's package manager.", best_installed_mame_version(app))
             })
             .size(11.5)
             .color(RedesignTokens::TEXT_FAINT()),
@@ -360,27 +366,32 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
                             .color(RedesignTokens::TEXT_SECONDARY()),
                     );
                     let active = selected_mame_matches_version(app, &result.version);
-                    let installed = app.mame_versions.is_version_installed(&result.version);
-                    let label = if active {
-                        tr!("In use")
-                    } else if installed {
-                        tr!("Use")
+                    if active {
+                        ui.label(tr!("In use"));
+                    } else if CAN_INSTALL_MAME {
+                        let installed = app.mame_versions.is_version_installed(&result.version);
+                        let label = if installed {
+                            tr!("Use")
+                        } else {
+                            tr!("Get & use")
+                        };
+                        if ui
+                            .add_enabled(
+                                !app.mame_versions.is_busy(),
+                                egui::Button::new(label).small(),
+                            )
+                            .clicked()
+                        {
+                            use_version = Some(result.version.clone());
+                        }
                     } else {
-                        tr!("Get & use")
-                    };
-                    if ui
-                        .add_enabled(
-                            !active && !app.mame_versions.is_busy(),
-                            egui::Button::new(label).small(),
-                        )
-                        .clicked()
-                    {
-                        use_version = Some(result.version.clone());
+                        ui.label("");
                     }
                     ui.end_row();
                 }
             });
-        if let Some(version) = use_version
+        if CAN_INSTALL_MAME
+            && let Some(version) = use_version
             && let Err(error) = app.mame_versions.start_download(&version)
         {
             app.mame_versions.status = MameManagerStatus::Failed(error);

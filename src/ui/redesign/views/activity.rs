@@ -11,7 +11,7 @@ use crate::mame::download_queue::DownloadState;
 use crate::mame::media_packs::MediaPackKind;
 use crate::mame::romset_check::{RomCheckProgress, RomCheckStatus};
 use crate::mame::support_files::SupportFileKind;
-use crate::mame::version_manager::{MameManagerStatus, format_bytes};
+use crate::mame::version_manager::{CAN_INSTALL_MAME, MameManagerStatus, format_bytes};
 use crate::models::LoadingStage;
 use crate::{tr, trf};
 use eframe::egui;
@@ -35,6 +35,10 @@ impl Task {
         Task::RomCheck,
         Task::Verification,
     ];
+
+    fn available(self) -> bool {
+        self != Task::MameDownload || CAN_INSTALL_MAME
+    }
 
     fn title(self) -> &'static str {
         match self {
@@ -140,8 +144,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp, ready: usize) {
                     );
                     ui.add_space(16.0);
 
-                    let (running, idle): (Vec<Task>, Vec<Task>) =
-                        Task::ALL.into_iter().partition(|task| task.is_running(app));
+                    let (running, idle): (Vec<Task>, Vec<Task>) = Task::ALL
+                        .into_iter()
+                        .filter(|task| task.available())
+                        .partition(|task| task.is_running(app));
 
                     section_header(ui, tr!("Running now"));
                     ui.add_space(8.0);

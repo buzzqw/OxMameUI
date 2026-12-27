@@ -4,6 +4,27 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
+## [1.0.16] - 2026-12-27
+
+### Changed
+
+- On Linux, MAME is now installed and updated with the distribution's package
+  manager. The first setup shows the command for the detected distribution and
+  **Settings → MAME & ROMs** lists commands for Debian/Ubuntu/Mint, Fedora,
+  openSUSE, Arch/Manjaro and Gentoo.
+- Automatic MAME download is available on Windows only. The Arch Linux package
+  downloader on Linux was removed because its binary needed Arch libraries that
+  are not present on other distributions.
+- The README, installation guide and manual document MAME installation on each
+  supported Linux distribution.
+- The ROM version check still compares against MAME releases, but on Linux it no
+  longer offers to download MAME.
+
+### Fixed
+
+- Downloading MAME on Linux no longer fails with missing shared libraries such
+  as `libutf8proc.so.3` on Debian, Ubuntu, Fedora, openSUSE or other systems.
+
 ## [1.0.15] - 2026-12-27
 
 ### Added
