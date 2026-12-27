@@ -292,7 +292,7 @@ fn ask(mame: &str, paths: &[OsString], subject: &Subject) -> Audit {
         }
         Err(error) => Audit {
             verdict: VerificationStatus::Failed,
-            failure: Some(format!("MAME could not be started: {error}")),
+            failure: Some(crate::trf!("MAME could not be started: {}", error)),
             ..unanswered(subject)
         },
     }
@@ -390,9 +390,9 @@ fn read_answer(subject: &Subject, answer: &str, success: bool) -> Audit {
             _ => {
                 let said = answer.trim();
                 audit.failure = Some(if said.is_empty() {
-                    "MAME gave no answer".to_owned()
+                    crate::tr!("MAME gave no answer").to_owned()
                 } else {
-                    format!("MAME gave no clear answer: {said}")
+                    crate::trf!("MAME gave no clear answer: {}", said)
                 });
                 VerificationStatus::Failed
             }

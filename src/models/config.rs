@@ -94,7 +94,7 @@ impl AppConfig {
             self.selected_mame_index = known;
         } else {
             self.add_mame(MameExecutable {
-                name: format!("MAME {version} (downloaded)"),
+                name: crate::trf!("MAME {} (downloaded)", version),
                 path: path.to_owned(),
                 version: version.to_owned(),
                 ..Default::default()

@@ -12,6 +12,7 @@ use super::library_grid::{
 };
 use crate::app::MameApp;
 use crate::models::{Game, RomStatus, TileArt};
+use crate::tr;
 use crate::ui::panels::artwork_loader::ArtworkType;
 use eframe::egui;
 use std::collections::HashMap;
@@ -146,7 +147,7 @@ fn rebuild(app: &MameApp, home: &mut HomeState) {
     };
     // The latest one already fills the top of the page.
     add(
-        "Keep playing",
+        tr!("Keep playing"),
         RedesignCollection::Played,
         None,
         played
@@ -157,14 +158,19 @@ fn rebuild(app: &MameApp, home: &mut HomeState) {
             .collect(),
     );
     favorites.truncate(PER_ROW);
-    add("Favorites", RedesignCollection::Favorites, None, favorites);
+    add(
+        tr!("Favorites"),
+        RedesignCollection::Favorites,
+        None,
+        favorites,
+    );
     let mut genres: Vec<_> = genres.into_iter().collect();
     genres.sort_unstable_by(|a, b| b.1.len().cmp(&a.1.len()).then(a.0.cmp(b.0)));
     for (genre, games) in genres.into_iter().take(GENRE_ROWS) {
         let some = sample(&app.games, &games, home.seed, PER_ROW);
         if genre.is_empty() {
             add(
-                "From your collection",
+                tr!("From your collection"),
                 RedesignCollection::Available,
                 None,
                 some,
@@ -224,31 +230,31 @@ fn empty(ui: &mut egui::Ui, app: &mut MameApp, state: &mut RedesignState) {
                 ui.add(egui::Spinner::new().size(34.0));
                 ui.add_space(12.0);
                 ui.label(
-                    egui::RichText::new("Looking at your games…")
+                    egui::RichText::new(tr!("Looking at your games…"))
                         .font(fonts::semibold(16.0))
                         .color(RedesignTokens::TEXT_SECONDARY()),
                 );
             }
             _ => {
                 ui.label(
-                    egui::RichText::new("No games ready to play yet")
+                    egui::RichText::new(tr!("No games ready to play yet"))
                         .font(fonts::bold(22.0))
                         .color(RedesignTokens::TEXT_BRIGHT()),
                 );
                 ui.add_space(6.0);
                 ui.label(
-                    egui::RichText::new("Tell OxMameUI where MAME and your ROMs are.")
+                    egui::RichText::new(tr!("Tell OxMameUI where MAME and your ROMs are."))
                         .font(fonts::regular(14.0))
                         .color(RedesignTokens::TEXT_MUTED()),
                 );
                 ui.add_space(14.0);
-                if accent_button(ui, "Set up").clicked() {
+                if accent_button(ui, tr!("Set up")).clicked() {
                     state.setup_open = true;
                 }
                 ui.add_space(8.0);
                 if text_link(
                     ui,
-                    "See every game MAME knows",
+                    tr!("See every game MAME knows"),
                     fonts::regular(13.0),
                     RedesignTokens::TEXT_SECONDARY(),
                 )
@@ -331,9 +337,9 @@ fn hero(
     ui.add_space(26.0);
     ui.label(
         egui::RichText::new(if played {
-            "Pick up where you left off"
+            tr!("Pick up where you left off")
         } else {
-            "How about this one?"
+            tr!("How about this one?")
         })
         .font(fonts::semibold(14.0))
         .color(RedesignTokens::TEXT_SECONDARY()),
@@ -361,7 +367,7 @@ fn hero(
     ui.add_space(12.0);
     ui.horizontal(|ui| {
         let play = egui::Button::new(
-            egui::RichText::new("▶  Play")
+            egui::RichText::new(tr!("▶  Play"))
                 .font(fonts::bold(17.0))
                 .color(RedesignTokens::ACCENT_TEXT()),
         )
@@ -377,11 +383,11 @@ fn hero(
             action.play = Some(index);
         }
         ui.spacing_mut().interact_size.y = 46.0;
-        if secondary_button(ui, "Details").clicked() {
+        if secondary_button(ui, tr!("Details")).clicked() {
             action.open_detail = Some(index);
         }
-        if secondary_button(ui, "🔀  Surprise me")
-            .on_hover_text("Another game from your collection")
+        if secondary_button(ui, tr!("🔀  Surprise me"))
+            .on_hover_text(tr!("Another game from your collection"))
             .clicked()
             && !state.home.candidates.is_empty()
         {
@@ -411,7 +417,7 @@ fn game_row(
         ui.add_space(8.0);
         if text_link(
             ui,
-            "See all",
+            tr!("See all"),
             fonts::semibold(13.0),
             RedesignTokens::TEXT_MUTED(),
         )

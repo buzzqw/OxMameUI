@@ -7,6 +7,7 @@ use crate::app::MameApp;
 use crate::mame::audit::{Audit, RomAudit};
 use crate::mame::audit_report::{ReportFormat, verdict_name};
 use crate::models::VerificationStatus;
+use crate::{tr, trf};
 use eframe::egui::{self, Color32, RichText};
 use std::time::Duration;
 
@@ -20,8 +21,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp, rom_match_open: &mut bool) {
         .inner_margin(egui::Margin::same(RedesignTokens::PAGE_PADDING as i8))
         .show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                tab_button(ui, rom_match_open, false, "Check game files");
-                tab_button(ui, rom_match_open, true, "Find the right MAME version");
+                tab_button(ui, rom_match_open, false, tr!("Check game files"));
+                tab_button(ui, rom_match_open, true, tr!("Find the right MAME version"));
             });
             ui.add_space(16.0);
             if *rom_match_open {
@@ -86,13 +87,14 @@ fn show_verification_page(ui: &mut egui::Ui, app: &mut MameApp, compact: bool) {
 fn show_page_heading(ui: &mut egui::Ui, version: &str) {
     ui.vertical(|ui| {
         ui.label(
-            egui::RichText::new("Check your games")
+            egui::RichText::new(tr!("Check your games"))
                 .font(fonts::bold(20.0))
                 .color(RedesignTokens::TEXT_BRIGHT()),
         );
         ui.label(
-            egui::RichText::new(format!(
-                "Makes sure your ROM files are what MAME {version} expects."
+            egui::RichText::new(trf!(
+                "Makes sure your ROM files are what MAME {} expects.",
+                version
             ))
             .font(fonts::regular(12.5))
             .color(RedesignTokens::TEXT_MUTED()),
@@ -107,24 +109,24 @@ fn restart_marker() -> egui::Id {
 fn show_page_actions(ui: &mut egui::Ui, app: &mut MameApp) {
     let audit = &mut app.rom_audit;
     if !audit.is_running() {
-        if accent_button(ui, "▶ Start check").clicked() {
+        if accent_button(ui, tr!("▶ Start check")).clicked() {
             audit.check_all(&app.config, &app.games);
         }
         return;
     }
 
     let pause_label = if audit.is_paused() {
-        "▶ Resume"
+        tr!("▶ Resume")
     } else {
-        "Pause"
+        tr!("Pause")
     };
     if accent_button(ui, pause_label).clicked() {
         audit.toggle_pause();
     }
-    if secondary_button(ui, "Stop").clicked() {
+    if secondary_button(ui, tr!("Stop")).clicked() {
         audit.stop();
     }
-    if secondary_button(ui, "⟲ Restart…").clicked() {
+    if secondary_button(ui, tr!("⟲ Restart…")).clicked() {
         ui.data_mut(|data| data.insert_temp(restart_marker(), true));
     }
 }
@@ -145,18 +147,18 @@ fn show_restart_confirmation(ui: &mut egui::Ui, app: &mut MameApp) {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(
-                    egui::RichText::new(
-                        "Restart from the beginning? The results gathered so far will be lost.",
-                    )
+                    egui::RichText::new(tr!(
+                        "Restart from the beginning? The results gathered so far will be lost."
+                    ))
                     .font(fonts::semibold(13.0))
                     .color(RedesignTokens::STATUS_WARN()),
                 );
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
-                    if accent_button(ui, "Keep going").clicked() {
+                    if accent_button(ui, tr!("Keep going")).clicked() {
                         dismiss = true;
                     }
-                    if secondary_button(ui, "Yes, restart").clicked() {
+                    if secondary_button(ui, tr!("Yes, restart")).clicked() {
                         audit.check_all(&app.config, &app.games);
                         dismiss = true;
                     }
@@ -176,16 +178,16 @@ pub(super) fn show_progress(ui: &mut egui::Ui, app: &mut MameApp) {
     let left = audit.total().saturating_sub(tally.checked);
 
     let (state, color) = if audit.is_paused() {
-        ("Paused", RedesignTokens::STATUS_WARN())
+        (tr!("Paused"), RedesignTokens::STATUS_WARN())
     } else if audit.is_running() {
-        ("Checking your games…", RedesignTokens::ACCENT())
+        (tr!("Checking your games…"), RedesignTokens::ACCENT())
     } else if audit.was_stopped() {
-        ("Stopped before the end", RedesignTokens::STATUS_WARN())
+        (tr!("Stopped before the end"), RedesignTokens::STATUS_WARN())
     } else if tally.checked > 0 {
-        ("Check finished", RedesignTokens::STATUS_OK())
+        (tr!("Check finished"), RedesignTokens::STATUS_OK())
     } else {
         (
-            "Press Start check to test all games that have files.",
+            tr!("Press Start check to test all games that have files."),
             RedesignTokens::TEXT_PRIMARY(),
         )
     };
@@ -195,13 +197,13 @@ pub(super) fn show_progress(ui: &mut egui::Ui, app: &mut MameApp) {
             .color(color),
     );
     if audit.total() > 0 {
-        let mut progress = format!(
+        let mut progress = trf!(
             "{} of {} games",
             format_count(tally.checked),
             format_count(audit.total())
         );
         if let Some(time) = audit.time_left() {
-            progress += &format!(" · about {} left", short_time(time));
+            progress += &trf!(" · about {} left", short_time(time));
         }
         ui.label(RichText::new(progress).color(RedesignTokens::TEXT_MUTED()));
         ui.add_space(6.0);
@@ -219,11 +221,15 @@ pub(super) fn show_progress(ui: &mut egui::Ui, app: &mut MameApp) {
             (tally.good, "good", RedesignTokens::STATUS_OK()),
             (
                 tally.warnings,
-                "with warnings",
+                tr!("with warnings"),
                 RedesignTokens::STATUS_WARN(),
             ),
-            (tally.bad, "with problems", RedesignTokens::STATUS_MISSING()),
-            (left, "still to check", RedesignTokens::TEXT_MUTED()),
+            (
+                tally.bad,
+                tr!("with problems"),
+                RedesignTokens::STATUS_MISSING(),
+            ),
+            (left, tr!("still to check"), RedesignTokens::TEXT_MUTED()),
         ] {
             ui.vertical(|ui| {
                 let color = if count == 0 {
@@ -241,14 +247,14 @@ pub(super) fn show_progress(ui: &mut egui::Ui, app: &mut MameApp) {
     if tally.checked > 0 {
         ui.add_space(10.0);
         ui.horizontal_wrapped(|ui| {
-            ui.label("Save the results as");
+            ui.label(tr!("Save the results as"));
             for format in ReportFormat::ALL {
                 let extension = format.extension();
                 if secondary_button(ui, &extension.to_uppercase()).clicked()
                     && let Err(error) = save_report(&app.rom_audit, format)
                 {
                     app.notifications
-                        .error_detailed("Report not saved", error.to_string());
+                        .error_detailed(tr!("Report not saved"), error.to_string());
                 }
             }
         });
@@ -270,9 +276,9 @@ fn save_report(audit: &RomAudit, format: ReportFormat) -> std::io::Result<()> {
 
 fn short_time(time: Duration) -> String {
     match time.as_secs() {
-        seconds @ 0..60 => format!("{} s", seconds.max(1)),
-        seconds @ 60..3600 => format!("{} min", seconds.div_ceil(60)),
-        seconds => format!("{} h {} min", seconds / 3600, seconds % 3600 / 60),
+        seconds @ 0..60 => trf!("{} s", seconds.max(1)),
+        seconds @ 60..3600 => trf!("{} min", seconds.div_ceil(60)),
+        seconds => trf!("{} h {} min", seconds / 3600, seconds % 3600 / 60),
     }
 }
 
@@ -293,8 +299,8 @@ fn reason(audit: &Audit) -> String {
     let counts = [
         (audit.missing.len(), "missing"),
         (audit.wrong.len(), "wrong"),
-        (audit.missing_disks.len(), "disk missing"),
-        (audit.extra.len(), "not needed"),
+        (audit.missing_disks.len(), tr!("disk missing")),
+        (audit.extra.len(), tr!("not needed")),
     ];
     let faults: Vec<_> = counts
         .iter()
@@ -305,10 +311,10 @@ fn reason(audit: &Audit) -> String {
         return faults.join(" · ");
     }
     match audit.verdict {
-        VerificationStatus::Verified => "All files are correct",
-        VerificationStatus::Warning => "Works, but no perfect copy of some files exists",
-        VerificationStatus::NotFound => "MAME found no files for it",
-        _ => "MAME says that the set is bad",
+        VerificationStatus::Verified => tr!("All files are correct"),
+        VerificationStatus::Warning => tr!("Works, but no perfect copy of some files exists"),
+        VerificationStatus::NotFound => tr!("MAME found no files for it"),
+        _ => tr!("MAME says that the set is bad"),
     }
     .to_owned()
 }
@@ -317,10 +323,10 @@ fn reason(audit: &Audit) -> String {
 fn files_at_fault(audit: &Audit) -> String {
     const SHOWN: usize = 15;
     let groups = [
-        ("Missing", &audit.missing),
-        ("Wrong", &audit.wrong),
-        ("Disk missing", &audit.missing_disks),
-        ("Not needed", &audit.extra),
+        (tr!("Missing"), &audit.missing),
+        (tr!("Wrong"), &audit.wrong),
+        (tr!("Disk missing"), &audit.missing_disks),
+        (tr!("Not needed"), &audit.extra),
     ];
     let mut lines: Vec<_> = groups
         .iter()
@@ -329,7 +335,7 @@ fn files_at_fault(audit: &Audit) -> String {
     if lines.len() > SHOWN {
         let more = lines.len() - SHOWN;
         lines.truncate(SHOWN);
-        lines.push(format!("and {more} more"));
+        lines.push(trf!("and {} more", more));
     }
     lines.join("\n")
 }
@@ -339,7 +345,10 @@ fn show_audits(ui: &mut egui::Ui, audit: &RomAudit) {
     ui.set_width(ui.available_width());
     let marker = egui::Id::new("verification_show_good");
     let mut show_good = ui.data(|data| data.get_temp(marker).unwrap_or(false));
-    if ui.checkbox(&mut show_good, "Show good games too").changed() {
+    if ui
+        .checkbox(&mut show_good, tr!("Show good games too"))
+        .changed()
+    {
         ui.data_mut(|data| data.insert_temp(marker, show_good));
     }
     ui.add_space(6.0);
@@ -348,9 +357,9 @@ fn show_audits(ui: &mut egui::Ui, audit: &RomAudit) {
     let shown: Vec<_> = audit.audits().iter().rev().filter(is_shown).collect();
     if shown.is_empty() {
         let text = if audit.audits().is_empty() {
-            "No game was checked yet."
+            tr!("No game was checked yet.")
         } else {
-            "No problems found."
+            tr!("No problems found.")
         };
         ui.label(RichText::new(text).color(RedesignTokens::TEXT_FAINT()));
         return;

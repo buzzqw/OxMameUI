@@ -11,6 +11,7 @@ use super::views::library_table::{CursorMove, cursor_position, fold_cursor, move
 use super::views::quick_search::QuickAction;
 use crate::app::MameApp;
 use crate::ui::components::game_properties::PropertiesTab;
+use crate::{tr, trf};
 use eframe::egui;
 
 const TABLE_PAGE_ROWS: isize = 10;
@@ -95,7 +96,7 @@ impl RedesignShell {
                 software_lists_canvas(ctx, |ui| {
                     let back = super::widgets::text_link(
                         ui,
-                        "← Library",
+                        tr!("← Library"),
                         super::fonts::semibold(12.0),
                         RedesignTokens::TEXT_SECONDARY(),
                     );
@@ -362,8 +363,8 @@ impl RedesignShell {
             .collect();
         app.set_favorites_for(&names, add);
         app.log_activity(
-            "Favorites",
-            format!(
+            tr!("Favorites"),
+            trf!(
                 "{} {} games",
                 if add { "Added" } else { "Removed" },
                 names.len()

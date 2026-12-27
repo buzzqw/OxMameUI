@@ -1,3 +1,4 @@
+use crate::{tr, trf};
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
@@ -272,8 +273,8 @@ fn draw_view_switch(ui: &mut egui::Ui, app: &mut MameApp, state: &mut RedesignSt
         ui.spacing_mut().item_spacing.x = 0.0;
         // Right to left, so the last one ends up on the left.
         for (value, label, hint, left) in [
-            (false, "☰", "List with all the details", false),
-            (true, "▦", "Pictures", true),
+            (false, "☰", tr!("List with all the details"), false),
+            (true, "▦", tr!("Pictures"), true),
         ] {
             let selected = grid == value;
             let radius = RedesignTokens::RADIUS_MD;
@@ -317,7 +318,7 @@ fn draw_random_button(ui: &mut egui::Ui, state: &mut RedesignState) {
             egui::Button::new(egui::RichText::new("🔀").font(fonts::regular(16.0)))
                 .min_size(egui::vec2(38.0, TOOLBAR_HEIGHT)),
         )
-        .on_hover_text("Pick a game at random from this list")
+        .on_hover_text(tr!("Pick a game at random from this list"))
         .clicked()
     {
         let pick = super::home::random_below(state.table_rows.len());
@@ -332,9 +333,9 @@ fn draw_random_button(ui: &mut egui::Ui, state: &mut RedesignState) {
 
 fn draw_filters_toggle(ui: &mut egui::Ui, state: &mut RedesignState) {
     let label = if state.narrow_sidebar_open {
-        "× Filters"
+        tr!("× Filters")
     } else {
-        "☰ Filters"
+        tr!("☰ Filters")
     };
     if ui
         .add_sized(
@@ -364,7 +365,10 @@ pub fn show_search_field(
         let search = ui.add_sized(
             [width.max(100.0), TOOLBAR_HEIGHT],
             egui::TextEdit::singleline(&mut state.search_text_buf)
-                .hint_text(egui::RichText::new(SEARCH_HINT).color(RedesignTokens::TEXT_MUTED()))
+                .hint_text(
+                    egui::RichText::new(crate::i18n::t(SEARCH_HINT))
+                        .color(RedesignTokens::TEXT_MUTED()),
+                )
                 .font(egui::FontSelection::FontId(fonts::regular(13.5)))
                 .vertical_align(egui::Align::Center)
                 .margin(egui::Margin {
@@ -395,7 +399,7 @@ pub fn show_search_field(
 /// Says how many sets are behind the listed games, when there are more.
 fn versions_hint(count: TitleCount) -> Option<String> {
     (count.versions > count.titles).then(|| {
-        format!(
+        trf!(
             "{} games, {} counting their other versions (clones)",
             format_count(count.titles),
             format_count(count.versions)
@@ -406,16 +410,16 @@ fn versions_hint(count: TitleCount) -> Option<String> {
 fn draw_result_count(ui: &mut egui::Ui, app: &MameApp, state: &RedesignState) {
     let mut hint = None;
     let text = match app.loading_stage {
-        LoadingStage::LoadingMame => "Loading MAME…".to_string(),
-        LoadingStage::ScanningRoms => "Scanning ROMs…".to_string(),
-        LoadingStage::Error => "Load failed".to_string(),
+        LoadingStage::LoadingMame => tr!("Loading MAME…").to_string(),
+        LoadingStage::ScanningRoms => tr!("Scanning ROMs…").to_string(),
+        LoadingStage::Error => tr!("Load failed").to_string(),
         LoadingStage::Idle | LoadingStage::Complete => {
             let count = state.listed;
             hint = versions_hint(count);
             if count.titles == 1 {
-                "1 game".to_string()
+                tr!("1 game").to_string()
             } else {
-                format!("{} games", format_count(count.titles))
+                trf!("{} games", format_count(count.titles))
             }
         }
     };
@@ -435,9 +439,9 @@ fn draw_refresh_button(ui: &mut egui::Ui, app: &mut MameApp) {
         LoadingStage::LoadingMame | LoadingStage::ScanningRoms
     );
     let hint = if app.loaded_from_cache {
-        "Scan the ROM folders again. This list comes from the saved scan."
+        tr!("Scan the ROM folders again. This list comes from the saved scan.")
     } else {
-        "Scan the ROM folders again"
+        tr!("Scan the ROM folders again")
     };
     let button = egui::Button::new(egui::RichText::new("↻").font(fonts::semibold(17.0)))
         .min_size(egui::vec2(38.0, TOOLBAR_HEIGHT));
@@ -455,7 +459,7 @@ fn draw_sort_control(ui: &mut egui::Ui, app: &mut MameApp, state: &mut RedesignS
     };
     let latest_first = super::library_table::shows_latest_first(state);
     let selected = if latest_first {
-        "Last played ↓".to_string()
+        tr!("Last played ↓").to_string()
     } else {
         format!("{} {}", sort_column_label(app.config.sort_column), arrow)
     };
@@ -465,7 +469,9 @@ fn draw_sort_control(ui: &mut egui::Ui, app: &mut MameApp, state: &mut RedesignS
         ui.spacing_mut().interact_size.y = 28.0;
         ui.add_space(4.0);
         if state.collection == RedesignCollection::Played
-            && ui.selectable_label(latest_first, "Last played").clicked()
+            && ui
+                .selectable_label(latest_first, tr!("Last played"))
+                .clicked()
         {
             state.latest_first = true;
             state.mark_table_dirty();
@@ -489,19 +495,19 @@ fn draw_sort_control(ui: &mut egui::Ui, app: &mut MameApp, state: &mut RedesignS
             .selectable_value(
                 &mut app.config.sort_direction,
                 SortDirection::Ascending,
-                "Ascending",
+                tr!("Ascending"),
             )
             .clicked();
         touched |= ui
             .selectable_value(
                 &mut app.config.sort_direction,
                 SortDirection::Descending,
-                "Descending",
+                tr!("Descending"),
             )
             .clicked();
     })
     .response
-    .on_hover_text("Sort order");
+    .on_hover_text(tr!("Sort order"));
 
     if touched && state.latest_first {
         state.latest_first = false;
@@ -516,11 +522,11 @@ fn draw_sort_control(ui: &mut egui::Ui, app: &mut MameApp, state: &mut RedesignS
 
 fn sort_column_label(column: SortColumn) -> &'static str {
     match column {
-        SortColumn::Name => "Title",
-        SortColumn::Year => "Year",
-        SortColumn::Manufacturer => "Maker",
-        SortColumn::Status => "Status",
-        SortColumn::Category => "Category",
+        SortColumn::Name => tr!("Title"),
+        SortColumn::Year => tr!("Year"),
+        SortColumn::Manufacturer => tr!("Maker"),
+        SortColumn::Status => tr!("Status"),
+        SortColumn::Category => tr!("Category"),
     }
 }
 
@@ -530,27 +536,28 @@ fn draw_view_menu(ui: &mut egui::Ui, app: &mut MameApp, state: &mut RedesignStat
     let mut columns_changed = false;
     let config = egui::containers::menu::MenuConfig::new()
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
-    let button =
-        egui::containers::menu::MenuButton::from_button(egui::Button::new(toolbar_label("View")))
-            .config(config);
+    let button = egui::containers::menu::MenuButton::from_button(egui::Button::new(toolbar_label(
+        tr!("View"),
+    )))
+    .config(config);
     button.ui(ui, |ui| {
         let preferences = &mut app.config.preferences;
         ui.set_min_width(210.0);
         ui.spacing_mut().interact_size.y = 26.0;
         egui::Frame::new().inner_margin(12).show(ui, |ui| {
             if preferences.modern_grid {
-                section_header(ui, "Picture");
+                section_header(ui, tr!("Picture"));
                 for (art, label) in [
-                    (TileArt::Screen, "Game screen"),
-                    (TileArt::Title, "Title screen"),
-                    (TileArt::Flyer, "Flyer"),
+                    (TileArt::Screen, tr!("Game screen")),
+                    (TileArt::Title, tr!("Title screen")),
+                    (TileArt::Flyer, tr!("Flyer")),
                 ] {
                     changed |= ui
                         .radio_value(&mut preferences.modern_tile_art, art, label)
                         .changed();
                 }
                 ui.add_space(6.0);
-                section_header(ui, "Size");
+                section_header(ui, tr!("Size"));
                 let slider = ui.add(
                     egui::Slider::new(
                         &mut preferences.modern_tile_width,
@@ -561,22 +568,24 @@ fn draw_view_menu(ui: &mut egui::Ui, app: &mut MameApp, state: &mut RedesignStat
                 state.scroll_to_cursor |= slider.changed();
                 changed |= slider.drag_stopped() || (slider.changed() && !slider.dragged());
             } else {
-                section_header(ui, "Columns");
+                section_header(ui, tr!("Columns"));
                 columns_changed |= ui
-                    .checkbox(&mut preferences.modern_show_maker, "Maker")
+                    .checkbox(&mut preferences.modern_show_maker, tr!("Maker"))
                     .changed();
                 columns_changed |= ui
-                    .checkbox(&mut preferences.modern_show_year, "Year")
+                    .checkbox(&mut preferences.modern_show_year, tr!("Year"))
                     .changed();
                 columns_changed |= ui
-                    .checkbox(&mut preferences.modern_show_set, "Set name")
+                    .checkbox(&mut preferences.modern_show_set, tr!("Set name"))
                     .changed();
             }
             ui.add_space(6.0);
             ui.separator();
             changed |= ui
-                .checkbox(&mut preferences.modern_show_preview, "Side panel")
-                .on_hover_text("Pictures and Play beside the games, when the window is wide enough")
+                .checkbox(&mut preferences.modern_show_preview, tr!("Side panel"))
+                .on_hover_text(tr!(
+                    "Pictures and Play beside the games, when the window is wide enough"
+                ))
                 .changed();
         });
     });
@@ -610,7 +619,7 @@ fn draw_active_filter_chips(
     let mut chips: Vec<(String, ChipKind)> = Vec::with_capacity(10);
     if !state.search_text_buf.trim().is_empty() {
         chips.push((
-            format!("Search: {}", state.search_text_buf.trim()),
+            trf!("Search: {}", state.search_text_buf.trim()),
             ChipKind::Search,
         ));
     }
@@ -630,23 +639,23 @@ fn draw_active_filter_chips(
         chips.push((decade.label(), ChipKind::Year));
     }
     if state.chd_only {
-        chips.push(("CHD games only".to_string(), ChipKind::Chd));
+        chips.push((tr!("CHD games only").to_string(), ChipKind::Chd));
     }
     if app.config.preferences.modern_working_only {
-        chips.push(("Working games only".to_string(), ChipKind::Working));
+        chips.push((tr!("Working games only").to_string(), ChipKind::Working));
     }
     if !state.collection.is_personal() {
         // Without genres "Games only" leaves nothing out: nothing to undo.
         if app.config.preferences.modern_games_only && app.config.catver_ini_path.is_some() {
-            chips.push(("Games only".to_string(), ChipKind::GamesOnly));
+            chips.push((tr!("Games only").to_string(), ChipKind::GamesOnly));
         }
         if app.config.preferences.modern_hide_gambling {
-            chips.push(("No slot machines".to_string(), ChipKind::NoGambling));
+            chips.push((tr!("No slot machines").to_string(), ChipKind::NoGambling));
         }
     }
     if !app.config.filter_settings.hide_romless_systems {
         chips.push((
-            "Including ROM-free systems".to_string(),
+            tr!("Including ROM-free systems").to_string(),
             ChipKind::ShowingRomless,
         ));
     }
@@ -671,7 +680,7 @@ fn draw_active_filter_chips(
                     .min_size(egui::vec2(0.0, 26.0))
                     .corner_radius(egui::CornerRadius::same(13)),
                 )
-                .on_hover_text("Remove this filter");
+                .on_hover_text(tr!("Remove this filter"));
             if response.clicked() {
                 match kind {
                     ChipKind::Search => {
@@ -724,19 +733,20 @@ fn draw_bulk_selection_bar(
     ui.add_space(5.0);
     ui.horizontal(|ui| {
         ui.label(
-            egui::RichText::new(format!(
-                "{selected} selected (Ctrl or Shift click to change)"
+            egui::RichText::new(trf!(
+                "{} selected (Ctrl or Shift click to change)",
+                selected
             ))
             .font(fonts::semibold(12.0))
             .color(RedesignTokens::ACCENT()),
         );
-        if ui.small_button("Add to favorites").clicked() {
+        if ui.small_button(tr!("Add to favorites")).clicked() {
             action.favorite_selection = Some(true);
         }
-        if ui.small_button("Remove from favorites").clicked() {
+        if ui.small_button(tr!("Remove from favorites")).clicked() {
             action.favorite_selection = Some(false);
         }
-        if ui.small_button("Clear selection").clicked() {
+        if ui.small_button(tr!("Clear selection")).clicked() {
             state.selected_games.clear();
             state.selection_anchor = None;
         }
@@ -996,11 +1006,11 @@ fn render_sidebar(
                 ui.add_space(12.0);
                 if text_link(
                     ui,
-                    "Get the stories of the games",
+                    tr!("Get the stories of the games"),
                     fonts::regular(12.0),
                     RedesignTokens::TEXT_MUTED(),
                 )
-                .on_hover_text("history.xml, in Settings")
+                .on_hover_text(tr!("history.xml, in Settings"))
                 .clicked()
                 {
                     action.open_pictures_settings = true;
@@ -1022,7 +1032,7 @@ fn render_sidebar_scroll(
     ui.add_space(14.0);
     ui.horizontal(|ui| {
         ui.add_space(10.0);
-        section_header(ui, "Collections");
+        section_header(ui, tr!("Collections"));
     });
     ui.add_space(4.0);
     let (favorites, played) = (stats.favorites.into(), stats.played.into());
@@ -1054,7 +1064,7 @@ fn render_sidebar_scroll(
     ui.add_space(14.0);
     ui.horizontal(|ui| {
         ui.add_space(10.0);
-        section_header(ui, "Filters");
+        section_header(ui, tr!("Filters"));
         let has_filters = state.selected_genre.is_some()
             || state.year_decade.is_some()
             || state.chd_only
@@ -1066,7 +1076,7 @@ fn render_sidebar_scroll(
                 ui.add_space(10.0);
                 if text_link(
                     ui,
-                    "Reset",
+                    tr!("Reset"),
                     fonts::semibold(11.0),
                     RedesignTokens::STATUS_NEUTRAL(),
                 )
@@ -1088,20 +1098,22 @@ fn render_sidebar_scroll(
         let games_only = has_genres && checkbox_row(
             ui,
             &mut preferences.modern_games_only,
-            "Games only",
+            tr!("Games only"),
             None,
         )
         .on_hover_text(
-            "Leaves out computers, consoles, instruments, tools and the like. Favorites and played games always show.",
+            tr!("Leaves out computers, consoles, instruments, tools and the like. Favorites and played games always show."),
         )
         .clicked();
         let no_gambling = checkbox_row(
             ui,
             &mut preferences.modern_hide_gambling,
-            "Hide slot machines",
+            tr!("Hide slot machines"),
             None,
         )
-        .on_hover_text("Leaves out slot machines, casino and betting games. Pinball stays.")
+        .on_hover_text(tr!(
+            "Leaves out slot machines, casino and betting games. Pinball stays."
+        ))
         .clicked();
         if games_only || no_gambling {
             action.filters_changed = true;
@@ -1113,10 +1125,10 @@ fn render_sidebar_scroll(
     if checkbox_row(
         ui,
         &mut app.config.preferences.modern_working_only,
-        "Working games only",
+        tr!("Working games only"),
         None,
     )
-    .on_hover_text("Leaves out games MAME cannot run properly yet")
+    .on_hover_text(tr!("Leaves out games MAME cannot run properly yet"))
     .clicked()
     {
         app.save_config();
@@ -1126,10 +1138,12 @@ fn render_sidebar_scroll(
     if checkbox_row(
         ui,
         &mut app.config.filter_settings.hide_romless_systems,
-        "Hide systems without ROMs",
+        tr!("Hide systems without ROMs"),
         None,
     )
-    .on_hover_text("Hides machines that need no ROM files, such as Pong or the Atari 2600.")
+    .on_hover_text(tr!(
+        "Hides machines that need no ROM files, such as Pong or the Atari 2600."
+    ))
     .clicked()
     {
         action.filters_changed = true;
@@ -1137,7 +1151,7 @@ fn render_sidebar_scroll(
     if checkbox_row(
         ui,
         &mut state.chd_only,
-        "CHD games only",
+        tr!("CHD games only"),
         Some(stats.chd_count),
     )
     .clicked()
@@ -1150,8 +1164,10 @@ fn render_sidebar_scroll(
     render_year_section(ui, state, &stats.decades, action);
 
     ui.add_space(12.0);
-    if sidebar_link_row(ui, "Software lists")
-        .on_hover_text("Cartridges, disks and tapes for the computers and consoles in MAME")
+    if sidebar_link_row(ui, tr!("Software lists"))
+        .on_hover_text(tr!(
+            "Cartridges, disks and tapes for the computers and consoles in MAME"
+        ))
         .clicked()
     {
         action.open_software_lists = true;
@@ -1167,7 +1183,7 @@ fn render_year_section(
 ) {
     ui.add_space(8.0);
     let year_hint = state.year_decade.map(YearDecade::label);
-    if collapsible_header(ui, "Year", &mut state.year_open, year_hint.as_deref()).clicked() {
+    if collapsible_header(ui, tr!("Year"), &mut state.year_open, year_hint.as_deref()).clicked() {
         state.year_open = !state.year_open;
     }
     if !state.year_open {
@@ -1214,7 +1230,7 @@ fn render_maker_section(
     ui.add_space(8.0);
     if collapsible_header(
         ui,
-        "Maker",
+        tr!("Maker"),
         &mut state.manufacturer_open,
         state.selected_manufacturer.as_deref(),
     )
@@ -1230,7 +1246,7 @@ fn render_maker_section(
         .show(ui, |ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut state.maker_query)
-                    .hint_text("Find a maker…")
+                    .hint_text(tr!("Find a maker…"))
                     .margin(egui::Margin::symmetric(8, 5))
                     .desired_width(f32::INFINITY),
             );
@@ -1301,7 +1317,7 @@ fn render_genre_section(
     ui.add_space(8.0);
     if collapsible_header(
         ui,
-        "Genre",
+        tr!("Genre"),
         &mut state.genre_open,
         state.selected_genre.as_deref(),
     )
@@ -1339,7 +1355,7 @@ fn render_genre_section(
             if state.genre_show_all {
                 if text_link(
                     ui,
-                    "Show fewer",
+                    tr!("Show fewer"),
                     fonts::semibold(12.0),
                     RedesignTokens::STATUS_NEUTRAL(),
                 )
@@ -1348,7 +1364,7 @@ fn render_genre_section(
                     state.genre_show_all = false;
                 }
             } else {
-                let label = format!("Show all {}", genres.len());
+                let label = trf!("Show all {}", genres.len());
                 if text_link(
                     ui,
                     &label,
@@ -1370,7 +1386,7 @@ fn render_genre_download(ui: &mut egui::Ui, app: &mut MameApp) {
         .inner_margin(egui::Margin::symmetric(10, 2))
         .show(ui, |ui| {
             ui.label(
-                egui::RichText::new("Browse by genre with a small free download.")
+                egui::RichText::new(tr!("Browse by genre with a small free download."))
                     .size(12.0)
                     .color(RedesignTokens::TEXT_MUTED()),
             );
@@ -1382,13 +1398,13 @@ fn render_genre_download(ui: &mut egui::Ui, app: &mut MameApp) {
             }
             if !active
                 && ui
-                    .button("Get genres")
-                    .on_hover_text("Downloads catver.ini for your MAME version")
+                    .button(tr!("Get genres"))
+                    .on_hover_text(tr!("Downloads catver.ini for your MAME version"))
                     .clicked()
             {
                 let version = super::settings::active_mame_version(app).unwrap_or_default();
                 if let Err(error) = app.support_files.start(&version, [SupportFileKind::CatVer]) {
-                    app.notifications.error_detailed("Genres", error);
+                    app.notifications.error_detailed(tr!("Genres"), error);
                 }
             }
         });

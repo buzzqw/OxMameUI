@@ -11,6 +11,7 @@ use super::library_grid::{maker_and_year, one_line, short_title, title_card};
 use crate::app::MameApp;
 use crate::models::{Game, RomStatus};
 use crate::ui::panels::artwork_loader::ArtworkType;
+use crate::{tr, trf};
 use eframe::egui;
 use std::collections::BTreeMap;
 
@@ -113,13 +114,13 @@ fn build(app: &MameApp, cabinet: &mut CabinetState) {
     }
 
     let mut lists = vec![
-        ("All games".to_string(), ready.clone()),
+        (tr!("All games").to_string(), ready.clone()),
         (
             RedesignCollection::Favorites.label().to_string(),
             favorites.into_iter().map(|(_, index)| index).collect(),
         ),
         (
-            "Played lately".to_string(),
+            tr!("Played lately").to_string(),
             played.into_iter().map(|(_, index)| index).collect(),
         ),
     ];
@@ -315,7 +316,7 @@ fn draw(
         ui.painter().text(
             screen.center(),
             egui::Align2::CENTER_CENTER,
-            "No games ready to play. Press Esc to go back.",
+            tr!("No games ready to play. Press Esc to go back."),
             fonts::semibold(24.0 * unit),
             RedesignTokens::TEXT_SECONDARY(),
         );
@@ -360,7 +361,7 @@ fn draw(
         ui.painter().text(
             screen.center(),
             egui::Align2::CENTER_CENTER,
-            format!("Playing {}", short_title(game)),
+            trf!("Playing {}", short_title(game)),
             fonts::bold(34.0 * unit),
             egui::Color32::WHITE,
         );
@@ -458,7 +459,7 @@ fn draw_wheel(
     painter.text(
         egui::pos2(rect.right(), rect.top() + 48.0 * unit),
         egui::Align2::RIGHT_TOP,
-        format!(
+        trf!(
             "{} of {}",
             format_count(cabinet.position + 1),
             format_count(list.games.len())
@@ -557,11 +558,10 @@ fn draw_game(
         .map_or(0, |stats| stats.play_count);
     let mut more = game.category.clone();
     if plays > 0 {
-        let times = if plays == 1 { "once" } else { "times" };
         let played = if plays == 1 {
-            format!("played {times}")
+            tr!("played once").to_string()
         } else {
-            format!("played {plays} {times}")
+            trf!("played {} times", plays)
         };
         more = if more.is_empty() {
             played
@@ -580,19 +580,19 @@ fn draw_game(
 fn draw_footer(ui: &mut egui::Ui, app: &MameApp, rect: egui::Rect, unit: f32) {
     let hints: [(&str, &str); 5] = if app.gamepad.is_connected() {
         [
-            ("A", "Play"),
-            ("X", "Favorite"),
-            ("← →", "Letter"),
-            ("LB RB", "List"),
-            ("B", "Leave"),
+            ("A", tr!("Play")),
+            ("X", tr!("Favorite")),
+            ("← →", tr!("Letter")),
+            (tr!("LB RB"), tr!("List")),
+            ("B", tr!("Leave")),
         ]
     } else {
         [
-            ("Enter", "Play"),
-            ("Space", "Favorite"),
-            ("← →", "Letter"),
-            ("Tab", "List"),
-            ("Esc", "Leave"),
+            (tr!("Enter"), tr!("Play")),
+            (tr!("Space"), tr!("Favorite")),
+            ("← →", tr!("Letter")),
+            (tr!("Tab"), tr!("List")),
+            (tr!("Esc"), tr!("Leave")),
         ]
     };
     let painter = ui.painter();

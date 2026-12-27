@@ -3,6 +3,7 @@
 use super::super::fonts;
 use super::super::tokens::RedesignTokens;
 use super::super::widgets::section_header;
+use crate::tr;
 use eframe::egui;
 
 const KEYS: [(&str, &[(&str, &str)]); 4] = [
@@ -60,7 +61,7 @@ pub fn show(ctx: &egui::Context, open: &mut bool) {
             let screen = ctx.screen_rect();
             ui.set_width((screen.width() - 80.0).clamp(260.0, 460.0));
             ui.label(
-                egui::RichText::new("Keys and buttons")
+                egui::RichText::new(tr!("Keys and buttons"))
                     .font(fonts::bold(20.0))
                     .color(RedesignTokens::TEXT_BRIGHT()),
             );
@@ -70,7 +71,7 @@ pub fn show(ctx: &egui::Context, open: &mut bool) {
                 .show(ui, |ui| {
                     for (title, keys) in KEYS {
                         ui.add_space(12.0);
-                        section_header(ui, title);
+                        section_header(ui, crate::i18n::t(title));
                         ui.add_space(4.0);
                         egui::Grid::new(title)
                             .num_columns(2)
@@ -84,7 +85,7 @@ pub fn show(ctx: &egui::Context, open: &mut bool) {
                                             .color(RedesignTokens::TEXT_PRIMARY()),
                                     );
                                     ui.label(
-                                        egui::RichText::new(*what)
+                                        egui::RichText::new(crate::i18n::t(what))
                                             .font(fonts::regular(13.0))
                                             .color(RedesignTokens::TEXT_SECONDARY()),
                                     );

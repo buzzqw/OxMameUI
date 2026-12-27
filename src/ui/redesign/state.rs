@@ -1,5 +1,6 @@
 //! Transient interface state owned by the modern redesign shell.
 
+use crate::{tr, trf};
 use std::collections::HashSet;
 
 use crate::models::{LoadingStage, RomStatus};
@@ -81,12 +82,12 @@ impl RedesignCollection {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::AllGames => "All games",
-            Self::Available => "Ready to play",
-            Self::Favorites => "Favorites",
-            Self::Played => "Played",
-            Self::Missing => "Missing ROMs",
-            Self::Issues => "With problems",
+            Self::AllGames => tr!("All games"),
+            Self::Available => tr!("Ready to play"),
+            Self::Favorites => tr!("Favorites"),
+            Self::Played => tr!("Played"),
+            Self::Missing => tr!("Missing ROMs"),
+            Self::Issues => tr!("With problems"),
         }
     }
 
@@ -134,7 +135,7 @@ impl YearDecade {
     }
 
     pub fn label(self) -> String {
-        format!("{}s", self.0)
+        trf!("{}s", self.0)
     }
 
     /// The first and the last year.

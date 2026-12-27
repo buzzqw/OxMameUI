@@ -1,6 +1,7 @@
 //! The application: its state, the frame, and what happens when something that
 //! runs beside the window is done.
 
+use crate::{tr, trf};
 mod loading;
 
 use crate::mame::GameExit;
@@ -139,18 +140,20 @@ impl MameApp {
 
     pub fn new(context: &eframe::CreationContext<'_>) -> Self {
         let ctx = &context.egui_ctx;
+        let saved = crate::config::load_config();
+        let language = crate::i18n::set_language(&saved.config.preferences.language);
+        let mut app = Self::with_config(saved.config, ctx);
+        app.config.preferences.language = language;
         // Before anything is drawn, as the styles name these fonts.
         RedesignTokens::install_fonts(ctx);
-
-        let saved = crate::config::load_config();
-        let mut app = Self::with_config(saved.config, ctx);
         app.gamepad = crate::ui::gamepad::Gamepad::start(ctx);
 
         // Settings that could not be read must not vanish silently, even when
         // the user wants no other messages.
         if let Some(notice) = saved.notice {
             eprintln!("Configuration: {notice}");
-            app.notifications.error_detailed("Configuration", notice);
+            app.notifications
+                .error_detailed(tr!("Configuration"), notice);
         }
 
         if app.config.mame_executables.is_empty() {
@@ -158,9 +161,10 @@ impl MameApp {
         } else if let Some(setup) = crate::mame::mame_home::complete(&mut app.config) {
             // The settings are from before the folders of MAME were shown.
             app.save_config();
-            let detail = format!("Places read from {}", setup.settings.display());
-            app.notifications.success("MAME folder", detail.clone());
-            app.log_activity("MAME folder", detail, true);
+            let detail = trf!("Places read from {}", setup.settings.display());
+            app.notifications
+                .success(tr!("MAME folder"), detail.clone());
+            app.log_activity(tr!("MAME folder"), detail, true);
         }
         app.load_at_start();
         app
@@ -232,15 +236,13 @@ impl MameApp {
         }
         self.save_config();
         self.log_activity(
-            format!("Downloaded {}", kind.label()),
+            trf!("Downloaded {}", kind.label()),
             format!("{note} — {saved}"),
             true,
         );
         if self.config.preferences.enable_toast_notifications {
-            self.notifications.success(
-                format!("{} ready", kind.label()),
-                format!("Saved to {saved}"),
-            );
+            self.notifications
+                .success(trf!("{} ready", kind.label()), trf!("Saved to {}", saved));
         }
     }
 
@@ -268,15 +270,13 @@ impl MameApp {
         self.redesign_shell.state.artwork_loader.clear_cache();
         self.save_config();
         self.log_activity(
-            format!("Downloaded {}", kind.label()),
+            trf!("Downloaded {}", kind.label()),
             format!("{note} — {saved}"),
             true,
         );
         if self.config.preferences.enable_toast_notifications {
-            self.notifications.success(
-                format!("{} ready", kind.label()),
-                format!("Saved to {saved}"),
-            );
+            self.notifications
+                .success(trf!("{} ready", kind.label()), trf!("Saved to {}", saved));
         }
     }
 
@@ -284,8 +284,8 @@ impl MameApp {
     /// select it and reload the library only when the active executable changed.
     fn on_downloaded_mame_ready(&mut self, version: &str, path: &str) {
         self.log_activity(
-            "MAME version",
-            format!("MAME {version} installed and selected"),
+            tr!("MAME version"),
+            trf!("MAME {} installed and selected", version),
             true,
         );
         let changed = self.config.use_downloaded_mame(path, version);
@@ -342,14 +342,15 @@ impl MameApp {
                 self.running_games += 1;
                 if self.config.preferences.enable_toast_notifications {
                     self.notifications
-                        .info("Launching", game.description.clone());
+                        .info(tr!("Launching"), game.description.clone());
                 }
             }
             // Shown even if the user wants no messages, as nothing else tells.
             Err(error) => {
                 eprintln!("{} could not be started: {error:#}", game.name);
                 let message = format!("{}\n{error:#}", game.description);
-                self.notifications.error_detailed("Launch failed", message);
+                self.notifications
+                    .error_detailed(tr!("Launch failed"), message);
             }
         }
     }
@@ -397,7 +398,7 @@ impl MameApp {
                         .map_or(exit.rom_name.as_str(), |game| game.description.as_str());
                     eprintln!("{game} ({}): {reason}", exit.rom_name);
                     self.notifications
-                        .error_detailed("MAME reported an error", format!("{game}\n{reason}"));
+                        .error_detailed(tr!("MAME reported an error"), format!("{game}\n{reason}"));
                 }
             }
         }
@@ -424,17 +425,19 @@ impl MameApp {
                     .results
                     .first()
                     .map(|best| {
-                        format!(
+                        trf!(
                             "Best match: MAME {} ({} of {} sets complete)",
-                            best.version, best.full_matches, best.checked_sets
+                            best.version,
+                            best.full_matches,
+                            best.checked_sets
                         )
                     })
-                    .unwrap_or_else(|| "Check completed".to_string());
-                self.log_activity("ROM set check", detail, true);
+                    .unwrap_or_else(|| tr!("Check completed").to_string());
+                self.log_activity(tr!("ROM set check"), detail, true);
             }
             crate::mame::romset_check::RomCheckStatus::Failed(error) => {
-                let message = format!("Failed: {error}");
-                self.log_activity("ROM set check", message, false);
+                let message = trf!("Failed: {}", error);
+                self.log_activity(tr!("ROM set check"), message, false);
             }
             _ => {}
         }
@@ -493,9 +496,9 @@ impl MameApp {
     /// What a scan found, with the number shown beside "Ready to play".
     fn library_summary(&self) -> String {
         match crate::ui::redesign::ready_to_play(self) {
-            0 => "No games ready to play in your ROM folders".to_string(),
-            1 => "1 game ready to play".to_string(),
-            count => format!(
+            0 => tr!("No games ready to play in your ROM folders").to_string(),
+            1 => tr!("1 game ready to play").to_string(),
+            count => trf!(
                 "{} games ready to play",
                 crate::ui::redesign::widgets::format_count(count)
             ),

@@ -168,9 +168,20 @@ what to do when a game does not start.
 | Select several games | `Ctrl` or `Shift` click | — |
 | Show all shortcuts | `F1` | — |
 
+### Languages
+
+The interface and its messages are available in English, Deutsch, Español,
+Italiano and 中文. Choose the language in **Settings → Appearance → Language**.
+Every language is a single YAML file: to add another one, copy
+`assets/locales/en.yaml`, translate its values and put the file in
+`~/.config/oxmameui/locales/` (or `~/.local/share/oxmameui/locales/`). It is
+picked up at the next start without rebuilding. See
+[docs/LANGUAGES.md](docs/LANGUAGES.md) for the format and font notes.
+
 ### Where things are on Linux
 
 - Settings: `~/.config/oxmameui/config.toml`
+- Extra languages: `~/.config/oxmameui/locales/*.yaml`
 - Downloads, other MAME versions and caches: `~/.local/share/oxmameui/`
 - ROMs, saves and pictures: the **MAME folder** in Settings, `~/mame` for a new
   setup

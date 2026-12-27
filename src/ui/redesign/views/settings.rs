@@ -18,6 +18,7 @@ use crate::models::{AppConfig, ScreenProperties, UI_SCALE_PRESETS, VideoMode};
 use crate::ui::components::advanced_mame_settings::{ALL_OPTIONS, OptionEntry};
 use crate::ui::components::game_properties::{PropertiesTab, controls_tab};
 use crate::ui::components::mame_finder;
+use crate::{tr, trf};
 use eframe::egui;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -237,6 +238,12 @@ const SETTINGS_SEARCH_INDEX: &[(&str, &str, SearchTarget, &str)] = &[
         "Software lists",
     ),
     (
+        "Language",
+        "language translation locale interface messages yaml",
+        Section(SettingsSection::Appearance),
+        "Language",
+    ),
+    (
         "Start page and animations",
         "home library first page motion transitions",
         Section(SettingsSection::Appearance),
@@ -271,20 +278,20 @@ static SETTINGS_SEARCH_HAYSTACKS: LazyLock<Vec<String>> = LazyLock::new(|| {
 fn target_label(target: SearchTarget) -> &'static str {
     match target {
         Section(section) => section_label(section),
-        RomMatch => "Verification",
-        GameOptions(_) => "Games",
+        RomMatch => tr!("Verification"),
+        GameOptions(_) => tr!("Games"),
     }
 }
 
 fn section_label(section: SettingsSection) -> &'static str {
     match section {
-        SettingsSection::Mame => "MAME & ROMs",
-        SettingsSection::Media => "Images & data",
-        SettingsSection::Defaults => "Game defaults",
-        SettingsSection::Shaders => "Video & shaders",
-        SettingsSection::Performance => "Performance",
-        SettingsSection::Input => "Controls",
-        SettingsSection::Appearance => "Appearance",
+        SettingsSection::Mame => tr!("MAME & ROMs"),
+        SettingsSection::Media => tr!("Images & data"),
+        SettingsSection::Defaults => tr!("Game defaults"),
+        SettingsSection::Shaders => tr!("Video & shaders"),
+        SettingsSection::Performance => tr!("Performance"),
+        SettingsSection::Input => tr!("Controls"),
+        SettingsSection::Appearance => tr!("Appearance"),
     }
 }
 
@@ -365,7 +372,7 @@ fn show_saved_toast(ui: &mut egui::Ui, action: &SettingsAction) {
                 .inner_margin(egui::Margin::symmetric(12, 6))
                 .show(ui, |ui| {
                     ui.label(
-                        egui::RichText::new("Saved")
+                        egui::RichText::new(tr!("Saved"))
                             .font(fonts::semibold(12.0))
                             .color(RedesignTokens::STATUS_OK()),
                     );
@@ -381,7 +388,8 @@ fn search_input(ui: &mut egui::Ui, search: &mut String) {
         ui.add(
             egui::TextEdit::singleline(search)
                 .hint_text(
-                    egui::RichText::new("Search settings…").color(RedesignTokens::TEXT_MUTED()),
+                    egui::RichText::new(tr!("Search settings…"))
+                        .color(RedesignTokens::TEXT_MUTED()),
                 )
                 .margin(egui::Margin::symmetric(10, 7))
                 .desired_width(ui.available_width()),
@@ -400,12 +408,12 @@ fn search_results(
     action: &mut SettingsAction,
 ) {
     ui.label(
-        egui::RichText::new("Settings search")
+        egui::RichText::new(tr!("Settings search"))
             .font(fonts::bold(18.0))
             .color(RedesignTokens::TEXT_BRIGHT()),
     );
     ui.label(
-        egui::RichText::new(format!("Results for “{}”", search.trim()))
+        egui::RichText::new(trf!("Results for “{}”", search.trim()))
             .size(12.0)
             .color(RedesignTokens::TEXT_MUTED()),
     );
@@ -432,9 +440,9 @@ fn search_results(
     let any_hits = !hits.is_empty();
     if !any_hits && options.is_empty() {
         ui.label(
-            egui::RichText::new(
-                "No setting matches that search. Try “input”, “rom”, “video”, “cheat” or “cache”.",
-            )
+            egui::RichText::new(tr!(
+                "No setting matches that search. Try “input”, “rom”, “video”, “cheat” or “cache”."
+            ))
             .size(12.5)
             .color(RedesignTokens::TEXT_MUTED()),
         );
@@ -450,7 +458,7 @@ fn search_results(
                         let response = sidebar_row(ui, false, |ui| {
                             ui.horizontal(|ui| {
                                 ui.label(
-                                    egui::RichText::new(title)
+                                    egui::RichText::new(crate::i18n::t(title))
                                         .font(fonts::regular(13.0))
                                         .color(RedesignTokens::TEXT_PRIMARY()),
                                 );
@@ -472,7 +480,10 @@ fn search_results(
                                     *section = destination;
                                     if !heading.is_empty() {
                                         ui.data_mut(|data| {
-                                            data.insert_temp(jump_heading_id(), heading);
+                                            data.insert_temp(
+                                                jump_heading_id(),
+                                                crate::i18n::t(heading),
+                                            );
                                         });
                                     }
                                 }
@@ -490,7 +501,7 @@ fn search_results(
             if any_hits {
                 ui.add_space(16.0);
             }
-            settings_header(ui, "MAME options");
+            settings_header(ui, tr!("MAME options"));
             ui.add_space(8.0);
             card(ui, |ui| {
                 for option in options {
@@ -563,6 +574,7 @@ fn desktop_sidebar(ui: &mut egui::Ui, section: &mut SettingsSection, search: &mu
 fn sidebar_entries(ui: &mut egui::Ui, section: &mut SettingsSection) {
     for (entry, label) in SIDEBAR_ENTRIES {
         let selected = entry_matches(entry, *section);
+        let label = crate::i18n::t(label);
         if sidebar_row(ui, selected, |ui| {
             ui.label(
                 egui::RichText::new(label)
@@ -586,6 +598,7 @@ fn compact_switcher(ui: &mut egui::Ui, section: &mut SettingsSection) {
         ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
         for (entry, label) in SIDEBAR_ENTRIES {
             let selected = entry_matches(entry, *section);
+            let label = crate::i18n::t(label);
             let mut button = egui::Button::new(
                 egui::RichText::new(label)
                     .font(fonts::semibold(12.0))
@@ -685,12 +698,12 @@ fn card(ui: &mut egui::Ui, contents: impl FnOnce(&mut egui::Ui)) {
 fn page_mame(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
     page_intro(
         ui,
-        "MAME & ROMs",
-        "Which MAME runs your games and where the ROMs are. Changes are saved immediately.",
+        tr!("MAME & ROMs"),
+        tr!("Which MAME runs your games and where the ROMs are. Changes are saved immediately."),
     );
     ui.add_space(16.0);
 
-    settings_header(ui, "Program and folders");
+    settings_header(ui, tr!("Program and folders"));
     ui.add_space(8.0);
     card(ui, |ui| {
         mame_executable_row(ui, app, action);
@@ -699,37 +712,37 @@ fn page_mame(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) 
         ui.add_space(8.0);
         path_list_row(
             ui,
-            "ROMs",
+            tr!("ROMs"),
             &mut app.config.rom_paths,
             Some(&mut app.config.rom_dirs),
-            "Select ROM Directory",
+            tr!("Select ROM Directory"),
             action,
             true,
         );
         ui.add_space(8.0);
         path_list_row(
             ui,
-            "CHDs",
+            tr!("CHDs"),
             &mut app.config.extra_rom_dirs,
             None,
-            "Select CHD Directory",
+            tr!("Select CHD Directory"),
             action,
             true,
         );
     });
     ui.add_space(16.0);
 
-    settings_header(ui, "Other MAME versions");
+    settings_header(ui, tr!("Other MAME versions"));
     ui.add_space(8.0);
     card(ui, |ui| mame_version_installer(ui, app, action));
     ui.add_space(16.0);
 
-    settings_header(ui, "Startup cache");
+    settings_header(ui, tr!("Startup cache"));
     ui.add_space(8.0);
     card(ui, |ui| startup_cache_card(ui, app, action));
     ui.add_space(16.0);
 
-    settings_header(ui, "Other MAME folders");
+    settings_header(ui, tr!("Other MAME folders"));
     ui.add_space(8.0);
     card(ui, |ui| mame_folder_rows(ui, app, action));
 }
@@ -740,10 +753,10 @@ fn mame_home_row(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActi
     let mut changed = None;
     if path_row(
         ui,
-        "MAME folder",
-        &optional_path_text(&current, "not set"),
-        "Browse...",
-    ) && let Some(folder) = pick_folder("Folder for MAME's files", current.as_ref())
+        tr!("MAME folder"),
+        &optional_path_text(&current, tr!("not set")),
+        tr!("Browse..."),
+    ) && let Some(folder) = pick_folder(tr!("Folder for MAME's files"), current.as_ref())
     {
         changed = Some(
             mame_home::change(&folder, &mut app.config)
@@ -755,29 +768,29 @@ fn mame_home_row(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActi
     ui.horizontal(|ui| {
         ui.label(
             egui::RichText::new(if setup.is_some() {
-                "Its mame.ini gave the places below. MAME still reads the other options from it. No file is ever moved."
+                tr!("Its mame.ini gave the places below. MAME still reads the other options from it. No file is ever moved.")
             } else {
-                "For saves, pictures and the rest. A new one gets all its folders. No file is ever moved."
+                tr!("For saves, pictures and the rest. A new one gets all its folders. No file is ever moved.")
             })
             .size(11.5)
             .color(RedesignTokens::TEXT_FAINT()),
         );
     });
     if let Some(setup) = setup
-        && secondary_button(ui, "Read mame.ini again")
-            .on_hover_text("Replace the places here with those in mame.ini")
+        && secondary_button(ui, tr!("Read mame.ini again"))
+            .on_hover_text(tr!("Replace the places here with those in mame.ini"))
             .clicked()
     {
         mame_home::adopt(&setup, &mut app.config);
-        changed = Some(Ok(format!("Read from {}", setup.settings.display())));
+        changed = Some(Ok(trf!("Read from {}", setup.settings.display())));
     }
     match changed {
         Some(Ok(detail)) => {
-            app.log_activity("MAME folder", detail, true);
+            app.log_activity(tr!("MAME folder"), detail, true);
             app.media_packs.invalidate_inventory();
             action.saved(true);
         }
-        Some(Err(error)) => app.notifications.error_detailed("MAME folder", error),
+        Some(Err(error)) => app.notifications.error_detailed(tr!("MAME folder"), error),
         None => {}
     }
 }
@@ -785,29 +798,31 @@ fn mame_home_row(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActi
 /// Folders that MAME otherwise chooses by itself.
 fn mame_folder_rows(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
     ui.label(
-        egui::RichText::new("Where MAME keeps its own files. Leave them unset to let MAME decide.")
-            .size(12.0)
-            .color(RedesignTokens::TEXT_MUTED()),
+        egui::RichText::new(tr!(
+            "Where MAME keeps its own files. Leave them unset to let MAME decide."
+        ))
+        .size(12.0)
+        .color(RedesignTokens::TEXT_MUTED()),
     );
     ui.add_space(8.0);
     let config = &mut app.config;
     path_list_row(
         ui,
-        "Software ROMs",
+        tr!("Software ROMs"),
         &mut config.software_rom_paths,
         None,
-        "Select Software ROM Directory",
+        tr!("Select Software ROM Directory"),
         action,
         false,
     );
     for (label, path) in [
-        ("Software files", &mut config.sw_path),
-        ("Controls (cfg)", &mut config.cfg_path),
-        ("NVRAM", &mut config.nvram_path),
-        ("Input recordings", &mut config.input_path),
-        ("Save states", &mut config.state_path),
-        ("Disk changes (diff)", &mut config.diff_path),
-        ("Comments", &mut config.comment_path),
+        (tr!("Software files"), &mut config.sw_path),
+        (tr!("Controls (cfg)"), &mut config.cfg_path),
+        (tr!("NVRAM"), &mut config.nvram_path),
+        (tr!("Input recordings"), &mut config.input_path),
+        (tr!("Save states"), &mut config.state_path),
+        (tr!("Disk changes (diff)"), &mut config.diff_path),
+        (tr!("Comments"), &mut config.comment_path),
     ] {
         ui.add_space(8.0);
         optional_folder_row(ui, label, path, label, action);
@@ -826,7 +841,7 @@ fn mame_folder_rows(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsA
         !config.software_rom_paths.is_empty() || folders.iter().any(|path| path.is_some());
     ui.add_space(10.0);
     let clear = ui
-        .add_enabled_ui(any_set, |ui| secondary_button(ui, "Let MAME decide"))
+        .add_enabled_ui(any_set, |ui| secondary_button(ui, tr!("Let MAME decide")))
         .inner;
     if clear.clicked() {
         config.software_rom_paths.clear();
@@ -838,34 +853,36 @@ fn mame_folder_rows(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsA
 fn page_media(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
     page_intro(
         ui,
-        "Images & data",
-        "Pictures, genres, histories and cheats for your games. Start as many downloads as you like and keep using the app.",
+        tr!("Images & data"),
+        tr!(
+            "Pictures, genres, histories and cheats for your games. Start as many downloads as you like and keep using the app."
+        ),
     );
     ui.add_space(16.0);
 
-    settings_header(ui, "Game pictures");
+    settings_header(ui, tr!("Game pictures"));
     ui.add_space(8.0);
     card(ui, |ui| artwork_rows(ui, app, action));
     ui.add_space(16.0);
 
-    settings_header(ui, "Data files");
+    settings_header(ui, tr!("Data files"));
     ui.add_space(8.0);
     card(ui, |ui| data_file_rows(ui, app, action));
     ui.add_space(16.0);
 
-    settings_header(ui, "Software lists");
+    settings_header(ui, tr!("Software lists"));
     ui.add_space(8.0);
     card(ui, |ui| {
         optional_folder_row(
             ui,
-            "List folder (hash)",
+            tr!("List folder (hash)"),
             &mut app.config.hash_path,
-            "Folder with MAME's hash files",
+            tr!("Folder with MAME's hash files"),
             action,
         );
         ui.label(
             egui::RichText::new(
-                "Cartridges, disks and tapes known to MAME. Without a folder here, the lists installed with MAME are used.",
+                tr!("Cartridges, disks and tapes known to MAME. Without a folder here, the lists installed with MAME are used."),
             )
             .size(11.5)
             .color(RedesignTokens::TEXT_FAINT()),
@@ -904,9 +921,9 @@ fn artwork_rows(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActio
             hint: &hint,
             path: Some(&path),
             status: match count {
-                Some(0) => "none yet".to_string(),
-                Some(count) => format!("{} pictures", format_count(count)),
-                None => "counting…".to_string(),
+                Some(0) => tr!("none yet").to_string(),
+                Some(count) => trf!("{} pictures", format_count(count)),
+                None => tr!("counting…").to_string(),
             },
             present: count.map(|count| count > 0),
             state: app.media_packs.state(kind),
@@ -916,8 +933,7 @@ fn artwork_rows(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActio
         match asset_row(ui, &row) {
             Some(AssetClick::Download) => requested.push(kind),
             Some(AssetClick::Browse) => {
-                if let Some(folder) =
-                    pick_folder(&format!("Folder for {}", kind.label()), Some(&path))
+                if let Some(folder) = pick_folder(&trf!("Folder for {}", kind.label()), Some(&path))
                 {
                     *media_path(&mut app.config, kind) = Some(folder);
                     app.media_packs.invalidate_inventory();
@@ -933,14 +949,14 @@ fn artwork_rows(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActio
     ui.add_space(4.0);
     optional_folder_row(
         ui,
-        "MAME artwork folder",
+        tr!("MAME artwork folder"),
         &mut app.config.artwork_path,
-        "Select Artwork Directory",
+        tr!("Select Artwork Directory"),
         action,
     );
     ui.label(
         egui::RichText::new(
-            "Downloads are added to the pictures you already have. Snapshots and title screens need the 7z command to unpack.",
+            tr!("Downloads are added to the pictures you already have. Snapshots and title screens need the 7z command to unpack."),
         )
         .size(11.0)
         .color(RedesignTokens::TEXT_FAINT()),
@@ -951,9 +967,9 @@ fn data_file_rows(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAct
     let version = active_mame_version(app);
     if version.is_none() {
         ui.label(
-            egui::RichText::new(
-                "Choose a MAME program in MAME & ROMs first: these files must match its version.",
-            )
+            egui::RichText::new(tr!(
+                "Choose a MAME program in MAME & ROMs first: these files must match its version."
+            ))
             .size(12.0)
             .color(RedesignTokens::STATUS_WARN()),
         );
@@ -983,8 +999,8 @@ fn data_file_rows(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAct
         let present = path.as_ref().map(|path| path.exists());
         let status = match present {
             Some(true) => "ready",
-            Some(false) => "file not found",
-            None => "not set",
+            Some(false) => tr!("file not found"),
+            None => tr!("not set"),
         }
         .to_string();
         let row = AssetRow {
@@ -1012,14 +1028,15 @@ fn data_file_rows(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAct
     if let Some(version) = version
         && let Err(error) = app.support_files.start(&version, requested)
     {
-        app.notifications.error_detailed("Support files", error);
+        app.notifications
+            .error_detailed(tr!("Support files"), error);
     }
 }
 
 fn download_missing_button(ui: &mut egui::Ui, missing: usize) -> bool {
     let label = match missing {
-        0 => "Download everything missing".to_string(),
-        count => format!("Download everything missing ({count})"),
+        0 => tr!("Download everything missing").to_string(),
+        count => trf!("Download everything missing ({})", count),
     };
     let clicked = ui
         .add_enabled(missing > 0, egui::Button::new(label))
@@ -1054,34 +1071,36 @@ pub(super) fn support_path(config: &mut AppConfig, kind: SupportFileKind) -> &mu
 
 fn support_hint(kind: SupportFileKind) -> &'static str {
     match kind {
-        SupportFileKind::CatVer => "The genre of each game, for the library filter",
-        SupportFileKind::History => "The story and trivia shown on a game's page",
-        SupportFileKind::Cheats => "Cheats for MAME's own cheat menu",
-        SupportFileKind::Hiscore => "High score notes shown on a game's page",
-        SupportFileKind::GameInit => "How to start games that need a first-time setup",
-        SupportFileKind::Command => "Special moves and button commands",
-        SupportFileKind::MameInfo => "Technical notes about each game's emulation",
+        SupportFileKind::CatVer => tr!("The genre of each game, for the library filter"),
+        SupportFileKind::History => tr!("The story and trivia shown on a game's page"),
+        SupportFileKind::Cheats => tr!("Cheats for MAME's own cheat menu"),
+        SupportFileKind::Hiscore => tr!("High score notes shown on a game's page"),
+        SupportFileKind::GameInit => tr!("How to start games that need a first-time setup"),
+        SupportFileKind::Command => tr!("Special moves and button commands"),
+        SupportFileKind::MameInfo => tr!("Technical notes about each game's emulation"),
     }
 }
 
 fn pick_support_file(kind: SupportFileKind, current: Option<&PathBuf>) -> Option<PathBuf> {
     match kind {
         SupportFileKind::Cheats => pick_folder(
-            "Select the folder with cheat.7z or cheat XML files",
+            tr!("Select the folder with cheat.7z or cheat XML files"),
             current,
         ),
         SupportFileKind::CatVer => pick_file(
-            "Select catver.ini or category.ini",
+            tr!("Select catver.ini or category.ini"),
             current,
-            &[("INI files", &["ini"])],
+            &[(tr!("INI files"), &["ini"])],
         ),
-        SupportFileKind::History => {
-            pick_file("Select history.xml", current, &[("XML files", &["xml"])])
-        }
-        _ => pick_file(
-            &format!("Select {}", kind.label()),
+        SupportFileKind::History => pick_file(
+            tr!("Select history.xml"),
             current,
-            &[("DAT files", &["dat"])],
+            &[(tr!("XML files"), &["xml"])],
+        ),
+        _ => pick_file(
+            &trf!("Select {}", kind.label()),
+            current,
+            &[(tr!("DAT files"), &["dat"])],
         ),
     }
 }
@@ -1127,27 +1146,27 @@ fn asset_row(ui: &mut egui::Ui, row: &AssetRow<'_>) -> Option<AssetClick> {
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
-                .button("Browse…")
-                .on_hover_text("Use a copy you already have")
+                .button(tr!("Browse…"))
+                .on_hover_text(tr!("Use a copy you already have"))
                 .clicked()
             {
                 click = Some(AssetClick::Browse);
             }
             if row.can_download {
                 let label = match (row.state, row.present) {
-                    (Some(DownloadState::Waiting), _) => "Waiting",
-                    (Some(DownloadState::Running(_)), _) => "Downloading",
-                    (Some(DownloadState::Failed(_)), _) => "Try again",
-                    (_, Some(true)) => "Update",
-                    _ => "Download",
+                    (Some(DownloadState::Waiting), _) => tr!("Waiting"),
+                    (Some(DownloadState::Running(_)), _) => tr!("Downloading"),
+                    (Some(DownloadState::Failed(_)), _) => tr!("Try again"),
+                    (_, Some(true)) => tr!("Update"),
+                    _ => tr!("Download"),
                 };
                 if ui.add_enabled(!active, egui::Button::new(label)).clicked() {
                     click = Some(AssetClick::Download);
                 }
             } else if let Some(page) = row.page
                 && ui
-                    .button("Open website")
-                    .on_hover_text(format!("There is no automatic download. {page}"))
+                    .button(tr!("Open website"))
+                    .on_hover_text(trf!("There is no automatic download. {}", page))
                     .clicked()
             {
                 let _ = webbrowser::open(page);
@@ -1185,7 +1204,7 @@ fn startup_cache_card(ui: &mut egui::Ui, app: &mut MameApp, action: &mut Setting
     match &info {
         Some((path, size)) => {
             ui.label(
-                egui::RichText::new(format!("Last scan cache: {}", format_bytes(*size)))
+                egui::RichText::new(trf!("Last scan cache: {}", format_bytes(*size)))
                     .font(fonts::semibold(12.5))
                     .color(RedesignTokens::TEXT_PRIMARY()),
             );
@@ -1197,9 +1216,9 @@ fn startup_cache_card(ui: &mut egui::Ui, app: &mut MameApp, action: &mut Setting
             );
             ui.label(
                 egui::RichText::new(if app.loaded_from_cache {
-                    "This session started from the cache. It is reused automatically while MAME, catver.ini and the ROM files are unchanged."
+                    tr!("This session started from the cache. It is reused automatically while MAME, catver.ini and the ROM files are unchanged.")
                 } else {
-                    "The next launch reuses this scan when MAME, catver.ini and the ROM files are unchanged."
+                    tr!("The next launch reuses this scan when MAME, catver.ini and the ROM files are unchanged.")
                 })
                 .size(11.5)
                 .color(RedesignTokens::TEXT_MUTED()),
@@ -1207,13 +1226,13 @@ fn startup_cache_card(ui: &mut egui::Ui, app: &mut MameApp, action: &mut Setting
         }
         None => {
             ui.label(
-                egui::RichText::new("No startup cache has been saved yet.")
+                egui::RichText::new(tr!("No startup cache has been saved yet."))
                     .font(fonts::semibold(12.5))
                     .color(RedesignTokens::TEXT_PRIMARY()),
             );
             ui.label(
                 egui::RichText::new(
-                    "A completed scan is saved automatically and reused until MAME or the ROM files change.",
+                    tr!("A completed scan is saved automatically and reused until MAME or the ROM files change."),
                 )
                 .size(11.5)
                 .color(RedesignTokens::TEXT_MUTED()),
@@ -1222,25 +1241,27 @@ fn startup_cache_card(ui: &mut egui::Ui, app: &mut MameApp, action: &mut Setting
     }
     ui.add_space(8.0);
     ui.horizontal(|ui| {
-        if secondary_button(ui, "Rebuild now").clicked() {
+        if secondary_button(ui, tr!("Rebuild now")).clicked() {
             action.save_config = true;
             action.rescan_needed = true;
             app.metadata_source = None;
-            app.log_activity("Startup cache", "Full rescan requested", true);
+            app.log_activity(tr!("Startup cache"), tr!("Full rescan requested"), true);
         }
         if ui
-            .add_enabled(info.is_some(), egui::Button::new("Clear cache"))
-            .on_hover_text("Delete the saved scan; the next launch scans everything again")
+            .add_enabled(info.is_some(), egui::Button::new(tr!("Clear cache")))
+            .on_hover_text(tr!(
+                "Delete the saved scan; the next launch scans everything again"
+            ))
             .clicked()
         {
             match crate::mame::session_cache::clear_cache() {
                 Ok(_) => {
                     app.loaded_from_cache = false;
-                    app.log_activity("Startup cache", "Saved scan cache removed", true);
+                    app.log_activity(tr!("Startup cache"), tr!("Saved scan cache removed"), true);
                 }
                 Err(error) => app
                     .notifications
-                    .error_detailed("Startup cache", format!("{error:#}")),
+                    .error_detailed(tr!("Startup cache"), format!("{error:#}")),
             }
         }
     });
@@ -1248,17 +1269,17 @@ fn startup_cache_card(ui: &mut egui::Ui, app: &mut MameApp, action: &mut Setting
 
 fn mame_executable_row(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
     let current = app.config.mame().map(|mame| PathBuf::from(&mame.path));
-    let shown = optional_path_text(&current, "not set");
-    if !path_row(ui, "MAME executable", &shown, "Browse...") {
+    let shown = optional_path_text(&current, tr!("not set"));
+    if !path_row(ui, tr!("MAME executable"), &shown, tr!("Browse...")) {
         return;
     }
     let start = current.unwrap_or_else(|| Path::new(mame_finder::folder_to_browse()).join("mame"));
     let filters: &[(&str, &[&str])] = if cfg!(windows) {
-        &[("Programs", &["exe"])]
+        &[(tr!("Programs"), &["exe"])]
     } else {
         &[]
     };
-    let Some(chosen) = pick_file("Select MAME Executable", Some(&start), filters) else {
+    let Some(chosen) = pick_file(tr!("Select MAME Executable"), Some(&start), filters) else {
         return;
     };
     let program = mame_finder::program_at(&chosen.display().to_string());
@@ -1268,8 +1289,9 @@ fn mame_executable_row(ui: &mut egui::Ui, app: &mut MameApp, action: &mut Settin
             action.saved(true);
         }
         Err(error) => {
-            let reason = format!("{program} is not a working MAME. {error}");
-            app.notifications.error_detailed("MAME executable", reason);
+            let reason = trf!("{} is not a working MAME. {}", program, error);
+            app.notifications
+                .error_detailed(tr!("MAME executable"), reason);
         }
     }
 }
@@ -1292,31 +1314,29 @@ pub(super) fn active_mame_version(app: &MameApp) -> Option<String> {
 fn mame_version_installer(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
     if !CAN_INSTALL_MAME {
         ui.label(
-            egui::RichText::new(
-                "Download MAME from its own site, unpack it, then choose it above.",
-            )
+            egui::RichText::new(tr!(
+                "Download MAME from its own site, unpack it, then choose it above."
+            ))
             .size(12.0)
             .color(RedesignTokens::TEXT_MUTED()),
         );
         ui.add_space(8.0);
-        if secondary_button(ui, "Open mamedev.org").clicked()
+        if secondary_button(ui, tr!("Open mamedev.org")).clicked()
             && let Err(error) = webbrowser::open(MAME_DOWNLOAD_PAGE)
         {
-            app.log_activity("MAME download", error.to_string(), false);
+            app.log_activity(tr!("MAME download"), error.to_string(), false);
         }
         return;
     }
     app.mame_versions.request_versions_if_needed();
     ui.label(
-        egui::RichText::new("Install another MAME version automatically")
+        egui::RichText::new(tr!("Install another MAME version automatically"))
             .font(fonts::semibold(13.0))
             .color(RedesignTokens::TEXT_PRIMARY()),
     );
     ui.label(
         egui::RichText::new(
-            format!(
-                "Downloads the selected release from {MAME_SOURCE} into OxMameUI's own data folder and uses it. Any other MAME on this computer is not changed."
-            ),
+            trf!("Downloads the selected release from {} into OxMameUI's own data folder and uses it. Any other MAME on this computer is not changed.", MAME_SOURCE),
         )
         .size(11.5)
         .color(RedesignTokens::TEXT_MUTED()),
@@ -1331,16 +1351,16 @@ fn mame_version_installer(ui: &mut egui::Ui, app: &mut MameApp, action: &mut Set
             }
             MameManagerStatus::Failed(error) => {
                 ui.label(
-                    egui::RichText::new(format!("Could not load versions: {error}"))
+                    egui::RichText::new(trf!("Could not load versions: {}", error))
                         .size(12.0)
                         .color(RedesignTokens::STATUS_MISSING()),
                 );
-                if secondary_button(ui, "Retry").clicked() {
+                if secondary_button(ui, tr!("Retry")).clicked() {
                     app.mame_versions.request_versions();
                 }
             }
             _ => {
-                if secondary_button(ui, "Load versions").clicked() {
+                if secondary_button(ui, tr!("Load versions")).clicked() {
                     app.mame_versions.request_versions();
                 }
             }
@@ -1365,21 +1385,21 @@ fn mame_version_installer(ui: &mut egui::Ui, app: &mut MameApp, action: &mut Set
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
                 ui.label(
-                    egui::RichText::new("MAME version")
+                    egui::RichText::new(tr!("MAME version"))
                         .size(13.0)
                         .color(RedesignTokens::TEXT_SECONDARY()),
                 );
             },
         );
         egui::ComboBox::from_id_salt("mame_download_version")
-            .selected_text(format!("MAME {chosen}"))
+            .selected_text(trf!("MAME {}", chosen))
             .width(180.0)
             .show_ui(ui, |ui| {
                 for package in &app.mame_versions.packages {
                     let label = if app.mame_versions.is_version_installed(&package.version) {
-                        format!("MAME {}  (installed)", package.version)
+                        trf!("MAME {}  (installed)", package.version)
                     } else {
-                        format!("MAME {}", package.version)
+                        trf!("MAME {}", package.version)
                     };
                     ui.selectable_value(&mut chosen, package.version.clone(), label);
                 }
@@ -1387,9 +1407,9 @@ fn mame_version_installer(ui: &mut egui::Ui, app: &mut MameApp, action: &mut Set
 
         let installed = app.mame_versions.is_version_installed(&chosen);
         let button_label = if installed {
-            "Use this version"
+            tr!("Use this version")
         } else {
-            "Download & use"
+            tr!("Download & use")
         };
         let enabled = !busy && !chosen.is_empty();
         if ui
@@ -1417,16 +1437,14 @@ fn mame_version_installer(ui: &mut egui::Ui, app: &mut MameApp, action: &mut Set
         }
         MameManagerStatus::Installed { version, .. } => {
             ui.label(
-                egui::RichText::new(format!(
-                    "MAME {version} is installed in OxMameUI's data folder and selected. Change the ROM paths above if needed."
-                ))
+                egui::RichText::new(trf!("MAME {} is installed in OxMameUI's data folder and selected. Change the ROM paths above if needed.", version))
                 .size(12.0)
                 .color(RedesignTokens::STATUS_OK()),
             );
         }
         MameManagerStatus::Failed(error) => {
             ui.label(
-                egui::RichText::new(format!("Download failed: {error}"))
+                egui::RichText::new(trf!("Download failed: {}", error))
                     .size(12.0)
                     .color(RedesignTokens::STATUS_MISSING()),
             );
@@ -1434,16 +1452,18 @@ fn mame_version_installer(ui: &mut egui::Ui, app: &mut MameApp, action: &mut Set
         MameManagerStatus::Idle => {
             if app.mame_versions.is_version_installed(&chosen) {
                 ui.label(
-                    egui::RichText::new(format!(
-                        "MAME {chosen} is already downloaded. Choose “Use this version” to activate it."
+                    egui::RichText::new(trf!(
+                        "MAME {} is already downloaded. Choose “Use this version” to activate it.",
+                        chosen
                     ))
                     .size(12.0)
                     .color(RedesignTokens::TEXT_MUTED()),
                 );
             } else {
                 ui.label(
-                    egui::RichText::new(format!(
-                        "Versions from 0.258 onwards are available. {MAME_SIZES}"
+                    egui::RichText::new(trf!(
+                        "Versions from 0.258 onwards are available. {}",
+                        MAME_SIZES
                     ))
                     .size(11.5)
                     .color(RedesignTokens::TEXT_FAINT()),
@@ -1469,12 +1489,14 @@ pub(super) fn mame_download_progress(ui: &mut egui::Ui, status: &MameManagerStat
             let (fraction, text) = match total {
                 Some(total) if *total > 0 => (
                     *downloaded as f32 / *total as f32,
-                    format!(
-                        "Downloading MAME {version}: {done} of {}",
+                    trf!(
+                        "Downloading MAME {}: {} of {}",
+                        version,
+                        done,
                         format_bytes(*total)
                     ),
                 ),
-                _ => (0.0, format!("Downloading MAME {version}: {done}")),
+                _ => (0.0, trf!("Downloading MAME {}: {}", version, done)),
             };
             ui.add(
                 egui::ProgressBar::new(fraction.clamp(0.0, 1.0))
@@ -1486,7 +1508,7 @@ pub(super) fn mame_download_progress(ui: &mut egui::Ui, status: &MameManagerStat
             ui.horizontal(|ui| {
                 ui.spinner();
                 ui.label(
-                    egui::RichText::new(format!("Installing MAME {version}…"))
+                    egui::RichText::new(trf!("Installing MAME {}…", version))
                         .size(12.0)
                         .color(RedesignTokens::TEXT_MUTED()),
                 );
@@ -1500,7 +1522,7 @@ fn loading_versions_row(ui: &mut egui::Ui) {
     ui.horizontal(|ui| {
         ui.spinner();
         ui.label(
-            egui::RichText::new("Loading available MAME versions…")
+            egui::RichText::new(tr!("Loading available MAME versions…"))
                 .size(12.0)
                 .color(RedesignTokens::TEXT_MUTED()),
         );
@@ -1520,7 +1542,7 @@ fn installed_mame_list(
     ui.separator();
     ui.add_space(6.0);
     ui.label(
-        egui::RichText::new("MAME versions downloaded by OxMameUI")
+        egui::RichText::new(tr!("MAME versions downloaded by OxMameUI"))
             .font(fonts::semibold(12.0))
             .color(RedesignTokens::TEXT_SECONDARY()),
     );
@@ -1534,7 +1556,7 @@ fn installed_mame_list(
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
                 ui.label(
-                    egui::RichText::new(format!(
+                    egui::RichText::new(trf!(
                         "MAME {}  ·  {}",
                         item.version,
                         format_bytes(item.size_bytes)
@@ -1552,21 +1574,21 @@ fn installed_mame_list(
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if active {
                     ui.label(
-                        egui::RichText::new("Selected")
+                        egui::RichText::new(tr!("Selected"))
                             .font(fonts::semibold(11.5))
                             .color(RedesignTokens::STATUS_OK()),
                     );
                 } else {
                     if ui
-                        .add_enabled(!busy, egui::Button::new("Use").small())
-                        .on_hover_text("Select this MAME version and rescan the library")
+                        .add_enabled(!busy, egui::Button::new(tr!("Use")).small())
+                        .on_hover_text(tr!("Select this MAME version and rescan the library"))
                         .clicked()
                     {
                         use_item = Some((item.version.clone(), item.path.clone()));
                     }
                     if ui
-                        .add_enabled(!busy, egui::Button::new("Remove").small())
-                        .on_hover_text("Delete this downloaded copy and free disk space")
+                        .add_enabled(!busy, egui::Button::new(tr!("Remove")).small())
+                        .on_hover_text(tr!("Delete this downloaded copy and free disk space"))
                         .clicked()
                     {
                         remove_item = Some((item.version.clone(), item.path.clone()));
@@ -1589,7 +1611,7 @@ fn installed_mame_list(
 fn remove_downloaded_mame(app: &mut MameApp, version: &str, path: &Path) {
     if let Err(error) = app.mame_versions.remove_installed(version) {
         app.notifications
-            .error_detailed("Remove MAME version", error);
+            .error_detailed(tr!("Remove MAME version"), error);
         return;
     }
     app.config.forget_mame(&path.display().to_string());
@@ -1632,8 +1654,8 @@ fn optional_folder_row(
 /// A row with a folder and a button to choose another. Returns whether one was
 /// chosen.
 fn choose_folder(ui: &mut egui::Ui, label: &str, path: &mut Option<PathBuf>, title: &str) -> bool {
-    let shown = optional_path_text(path, "not set");
-    if !path_row(ui, label, &shown, "Browse...") {
+    let shown = optional_path_text(path, tr!("not set"));
+    if !path_row(ui, label, &shown, tr!("Browse...")) {
         return false;
     }
     let chosen = pick_folder(title, path.as_ref());
@@ -1662,7 +1684,7 @@ fn pick_folder(title: &str, current: Option<&PathBuf>) -> Option<PathBuf> {
 }
 
 fn pick_file(title: &str, current: Option<&PathBuf>, kinds: &[(&str, &[&str])]) -> Option<PathBuf> {
-    let all: &[(&str, &[&str])] = &[("All files", &["*"])];
+    let all: &[(&str, &[&str])] = &[(tr!("All files"), &["*"])];
     let add = |dialog: rfd::FileDialog, (name, endings): &(&str, &[&str])| {
         dialog.add_filter(*name, endings)
     };
@@ -1712,7 +1734,7 @@ fn path_field(ui: &mut egui::Ui, path: &str, width: f32) {
     (ui.painter()).rect(field, corners, fill, border, egui::StrokeKind::Inside);
 
     // Not every text here is a path.
-    let is_path = !["not set", "same as"]
+    let is_path = ![tr!("not set"), tr!("same as")]
         .iter()
         .any(|words| path.starts_with(words));
     let is_there = is_path && Path::new(path).exists();
@@ -1734,7 +1756,7 @@ fn path_field(ui: &mut egui::Ui, path: &str, width: f32) {
     ui.painter().galley(at, text, color);
 
     if is_path && !is_there {
-        response.on_hover_text(format!("Path not found: {path}"));
+        response.on_hover_text(trf!("Path not found: {}", path));
     } else if is_cut {
         response.on_hover_text(path);
     }
@@ -1773,29 +1795,32 @@ fn color_swatch(ui: &mut egui::Ui, color: egui::Color32, selected: bool) -> egui
 fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
     page_intro(
         ui,
-        "Appearance",
-        "Choose how large the interface is and its colors.",
+        tr!("Appearance"),
+        tr!("Choose how large the interface is and its colors."),
     );
     ui.add_space(16.0);
+
+    language_section(ui, app, action);
+    ui.add_space(18.0);
 
     interface_size_section(ui, app, action);
     ui.add_space(18.0);
 
     ui.add_space(16.0);
-    settings_header(ui, "Colors");
+    settings_header(ui, tr!("Colors"));
     ui.add_space(8.0);
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
         ui.horizontal_wrapped(|ui| {
             for (light, black, title, hint) in [
-                (false, false, "Dark", "Easy on the eyes"),
+                (false, false, tr!("Dark"), tr!("Easy on the eyes")),
                 (
                     false,
                     true,
-                    "Black",
-                    "Pure black, for OLED screens and dark rooms",
+                    tr!("Black"),
+                    tr!("Pure black, for OLED screens and dark rooms"),
                 ),
-                (true, false, "Light", "For bright rooms"),
+                (true, false, tr!("Light"), tr!("For bright rooms")),
             ] {
                 let preferences = &mut app.config.preferences;
                 let selected = preferences.modern_light_theme == light
@@ -1814,14 +1839,14 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
                     preferences.modern_light_theme = light;
                     preferences.modern_black_theme = black;
                     action.style_changed = true;
-                    app.log_activity("Appearance", format!("Colors set to {title}"), true);
+                    app.log_activity(tr!("Appearance"), trf!("Colors set to {}", title), true);
                 }
                 ui.add_space(14.0);
             }
         });
         ui.separator();
         ui.label(
-            egui::RichText::new("Main color")
+            egui::RichText::new(tr!("Main color"))
                 .font(fonts::semibold(13.0))
                 .color(RedesignTokens::TEXT_PRIMARY()),
         );
@@ -1829,7 +1854,7 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
             for accent in &ACCENTS {
                 let selected = app.config.preferences.modern_accent == accent.key;
                 if color_swatch(ui, accent.color(), selected)
-                    .on_hover_text(accent.label)
+                    .on_hover_text(crate::i18n::t(accent.label))
                     .clicked()
                     && !selected
                 {
@@ -1841,16 +1866,16 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
     });
 
     ui.add_space(18.0);
-    settings_header(ui, "Behavior");
+    settings_header(ui, tr!("Behavior"));
     ui.add_space(8.0);
     card(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.label(
-                egui::RichText::new("Start on")
+                egui::RichText::new(tr!("Start on"))
                     .font(fonts::regular(13.0))
                     .color(RedesignTokens::TEXT_PRIMARY()),
             );
-            for (home, label) in [(true, "Home"), (false, "Library")] {
+            for (home, label) in [(true, tr!("Home")), (false, tr!("Library"))] {
                 let start = &mut app.config.preferences.modern_start_home;
                 action.save_config |= ui.radio_value(start, home, label).changed();
             }
@@ -1859,21 +1884,21 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
         action.style_changed |= ui
             .checkbox(
                 &mut app.config.preferences.modern_animations,
-                "Short animations",
+                tr!("Short animations"),
             )
-            .on_hover_text("Fades and slides of about a sixth of a second")
+            .on_hover_text(tr!("Fades and slides of about a sixth of a second"))
             .changed();
         action.save_config |= ui
             .checkbox(
                 &mut app.config.preferences.enable_toast_notifications,
-                "Notifications",
+                tr!("Notifications"),
             )
-            .on_hover_text("Short messages in a corner. Errors are always shown")
+            .on_hover_text(tr!("Short messages in a corner. Errors are always shown"))
             .changed();
     });
 
     ui.add_space(14.0);
-    if secondary_button(ui, "Reset appearance").clicked() {
+    if secondary_button(ui, tr!("Reset appearance")).clicked() {
         app.config.preferences.ui_scale = 1.0;
         app.config.preferences.modern_light_theme = false;
         app.config.preferences.modern_black_theme = false;
@@ -1883,7 +1908,7 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
         app.config.preferences.enable_toast_notifications = true;
         action.style_changed = true;
         action.save_config = true;
-        app.log_activity("Appearance", "Size and theme reset", true);
+        app.log_activity(tr!("Appearance"), tr!("Size and theme reset"), true);
     }
 
     if action.style_changed {
@@ -1891,14 +1916,67 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
     }
 }
 
+fn language_section(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
+    settings_header(ui, tr!("Language"));
+    ui.add_space(4.0);
+    card(ui, |ui| {
+        let current = app.config.preferences.language.clone();
+        let languages = crate::i18n::languages();
+        let current_name = languages
+            .iter()
+            .find(|(code, _)| *code == current)
+            .map(|(_, name)| name.clone())
+            .unwrap_or_else(|| current.clone());
+        let mut chosen = current.clone();
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                egui::RichText::new(tr!("Interface and messages"))
+                    .font(fonts::regular(13.0))
+                    .color(RedesignTokens::TEXT_PRIMARY()),
+            );
+            egui::ComboBox::from_id_salt("settings_language")
+                .selected_text(current_name)
+                .show_ui(ui, |ui| {
+                    for (code, name) in &languages {
+                        ui.selectable_value(&mut chosen, code.clone(), name.as_str());
+                    }
+                });
+        });
+        if chosen != current && !chosen.is_empty() {
+            let applied = crate::i18n::set_language(&chosen);
+            app.config.preferences.language = applied.clone();
+            action.save_config = true;
+            action.style_changed = true;
+            let language_name = languages
+                .iter()
+                .find(|(code, _)| *code == applied)
+                .map(|(_, name)| name.clone())
+                .unwrap_or(applied);
+            app.log_activity(
+                tr!("Language"),
+                crate::trf!("Language set to {}", language_name),
+                true,
+            );
+        }
+        ui.add_space(4.0);
+        ui.label(
+            egui::RichText::new(tr!(
+                "Texts come from YAML files. Add another language by putting its YAML file in the locales folder."
+            ))
+            .size(11.5)
+            .color(RedesignTokens::TEXT_FAINT()),
+        );
+    });
+}
+
 fn interface_size_section(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
-    settings_header(ui, "Interface size");
+    settings_header(ui, tr!("Interface size"));
     ui.add_space(4.0);
     ui.label(
-        egui::RichText::new(
+        egui::RichText::new(tr!(
             "Makes all text, lists and pictures larger. Ctrl + and Ctrl − change it \
-             from anywhere, and Ctrl 0 returns to normal.",
-        )
+             from anywhere, and Ctrl 0 returns to normal."
+        ))
         .size(12.0)
         .color(RedesignTokens::TEXT_MUTED()),
     );
@@ -1912,14 +1990,14 @@ fn interface_size_section(ui: &mut egui::Ui, app: &mut MameApp, action: &mut Set
     let mut wanted = now;
     ui.horizontal_wrapped(|ui| {
         for (index, (name, preset)) in UI_SCALE_PRESETS.iter().enumerate() {
-            let label = format!("{name}  {:.0}%", preset * 100.0);
+            let label = format!("{}  {:.0}%", crate::i18n::t(name), preset * 100.0);
             ui.selectable_value(&mut wanted, Some(index), label);
         }
     });
     if now.is_none() {
         // The keys can set any size.
         ui.add_space(4.0);
-        let size = format!("Current size: {:.0}%", *scale * 100.0);
+        let size = format!("{}: {:.0}%", tr!("Current size"), *scale * 100.0);
         let size = egui::RichText::new(size).size(12.0);
         ui.label(size.color(RedesignTokens::TEXT_MUTED()));
     }
@@ -1932,54 +2010,62 @@ fn interface_size_section(ui: &mut egui::Ui, app: &mut MameApp, action: &mut Set
 fn page_defaults(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
     page_intro(
         ui,
-        "Game defaults",
-        "Settings applied to every game unless that game has its own options. Choose a category to edit the defaults.",
+        tr!("Game defaults"),
+        tr!(
+            "Settings applied to every game unless that game has its own options. Choose a category to edit the defaults."
+        ),
     );
     ui.add_space(8.0);
-    if secondary_button(ui, "Reset all game defaults").clicked() {
+    if secondary_button(ui, tr!("Reset all game defaults")).clicked() {
         app.config.default_game_properties = crate::models::GameProperties::default();
         action.save_config = true;
-        app.log_activity("Game defaults", "All default game options reset", true);
+        app.log_activity(
+            tr!("Game defaults"),
+            tr!("All default game options reset"),
+            true,
+        );
     }
     ui.add_space(12.0);
 
-    settings_header(ui, "Edit defaults for all games");
+    settings_header(ui, tr!("Edit defaults for all games"));
     ui.add_space(8.0);
     card(ui, |ui| {
         let categories = [
             (
-                "Display",
-                "Window or full screen, resolution, proportions, scaling, rotation and monitors.",
+                tr!("Display"),
+                tr!(
+                    "Window or full screen, resolution, proportions, scaling, rotation and monitors."
+                ),
                 PropertiesTab::Display,
             ),
             (
-                "Picture",
-                "Brightness, contrast, gamma, sharpness and overlay effects.",
+                tr!("Picture"),
+                tr!("Brightness, contrast, gamma, sharpness and overlay effects."),
                 PropertiesTab::Picture,
             ),
             (
-                "Speed & sync",
-                "Game speed, frame skipping, vertical sync and input delay.",
+                tr!("Speed & sync"),
+                tr!("Game speed, frame skipping, vertical sync and input delay."),
                 PropertiesTab::Screen,
             ),
             (
-                "Sound",
-                "Sound system, volume, sample rate and delay.",
+                tr!("Sound"),
+                tr!("Sound system, volume, sample rate and delay."),
                 PropertiesTab::Sound,
             ),
             (
-                "Launch",
-                "Cheats, rewind, resume, extra MAME arguments and debugging.",
+                tr!("Launch"),
+                tr!("Cheats, rewind, resume, extra MAME arguments and debugging."),
                 PropertiesTab::Miscellaneous,
             ),
             (
-                "Renderer",
-                "OpenGL and GLSL shaders, BGFX screen effects.",
+                tr!("Renderer"),
+                tr!("OpenGL and GLSL shaders, BGFX screen effects."),
                 PropertiesTab::Advanced,
             ),
             (
-                "System drivers",
-                "SDL video, rendering and audio drivers.",
+                tr!("System drivers"),
+                tr!("SDL video, rendering and audio drivers."),
                 PropertiesTab::SDLDrivers,
             ),
         ];
@@ -1994,8 +2080,10 @@ fn page_defaults(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActi
         ui.add_space(8.0);
         let all = default_category_row(
             ui,
-            "All MAME options",
-            "Every other option: recording, artwork, vector screens, input devices, plugins, scripts, network and more.",
+            tr!("All MAME options"),
+            tr!(
+                "Every other option: recording, artwork, vector screens, input devices, plugins, scripts, network and more."
+            ),
         );
         if all.clicked() {
             action.open_all_options = Some(String::new());
@@ -2003,14 +2091,14 @@ fn page_defaults(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActi
     });
     ui.add_space(16.0);
 
-    settings_header(ui, "Current defaults");
+    settings_header(ui, tr!("Current defaults"));
     ui.add_space(8.0);
     card(ui, |ui| current_defaults_summary(ui, app));
 
     ui.add_space(12.0);
     ui.label(
         egui::RichText::new(
-            "Per-game overrides: right-click any game in the Library, or open a game and choose Game options. Game-specific settings always win over these defaults.",
+            tr!("Per-game overrides: right-click any game in the Library, or open a game and choose Game options. Game-specific settings always win over these defaults."),
         )
         .size(11.5)
         .color(RedesignTokens::TEXT_FAINT()),
@@ -2020,26 +2108,26 @@ fn page_defaults(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActi
 fn current_defaults_summary(ui: &mut egui::Ui, app: &MameApp) {
     let defaults = &app.config.default_game_properties;
     let window_mode = if defaults.display.run_in_window {
-        "windowed"
+        tr!("windowed")
     } else {
-        "fullscreen"
+        tr!("fullscreen")
     };
     default_summary_row(
         ui,
-        "Video",
-        &format!(
-            "{} · {} · aspect {}:{} · gamma {:.2}",
+        tr!("Video"),
+        &trf!(
+            "{} · {} · aspect {}:{} · gamma {}",
             defaults.display.video_mode.label(),
             window_mode,
             defaults.miscellaneous.aspect_ratio.0,
             defaults.miscellaneous.aspect_ratio.1,
-            defaults.display.gamma_correction
+            format!("{:.2}", defaults.display.gamma_correction)
         ),
     );
     default_summary_row(
         ui,
-        "Audio",
-        &format!(
+        tr!("Audio"),
+        &trf!(
             "{} · {} Hz · volume {} dB",
             defaults.sound.sound_mode.label(),
             defaults.sound.sample_rate,
@@ -2047,43 +2135,45 @@ fn current_defaults_summary(ui: &mut egui::Ui, app: &MameApp) {
         ),
     );
     let frameskip = if defaults.screen.auto_frameskip {
-        "auto frameskip".to_string()
+        tr!("auto frameskip").to_string()
     } else {
-        format!("frameskip {}", defaults.screen.frameskip_value)
+        trf!("frameskip {}", defaults.screen.frameskip_value)
     };
     default_summary_row(
         ui,
-        "Performance",
-        &format!(
-            "{:.2}x speed · {} · low latency {}",
-            defaults.screen.emulation_speed,
+        tr!("Performance"),
+        &trf!(
+            "{}x speed · {} · low latency {}",
+            format!("{:.2}", defaults.screen.emulation_speed),
             frameskip,
             if defaults.screen.low_latency {
-                "on"
+                tr!("on")
             } else {
-                "off"
+                tr!("off")
             }
         ),
     );
     let args = defaults.miscellaneous.custom_args.trim();
     default_summary_row(
         ui,
-        "Extra arguments",
-        if args.is_empty() { "none" } else { args },
+        tr!("Extra arguments"),
+        if args.is_empty() { tr!("none") } else { args },
     );
     default_summary_row(
         ui,
-        "Input map",
+        tr!("Input map"),
         defaults
             .osd_options
             .controller_map_file
             .as_deref()
-            .unwrap_or("MAME default"),
+            .unwrap_or(tr!("MAME default")),
     );
 }
 
 fn default_category_row(ui: &mut egui::Ui, name: &str, hint: &str) -> egui::Response {
-    control_row(ui, name, hint, 430.0, |ui| secondary_button(ui, "Edit…"))
+    control_row(ui, name, hint, 430.0, |ui| {
+        secondary_button(ui, tr!("Edit…"))
+    })
 }
 
 /// A setting with what it does and, at the right, something to change it. In
@@ -2145,8 +2235,10 @@ fn default_summary_row(ui: &mut egui::Ui, label: &str, value: &str) {
 fn page_input(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
     page_intro(
         ui,
-        "Controls",
-        "Keys, keyboards, mice, joysticks and light guns for every game, unless that game has its own options.",
+        tr!("Controls"),
+        tr!(
+            "Keys, keyboards, mice, joysticks and light guns for every game, unless that game has its own options."
+        ),
     );
     ui.add_space(16.0);
 
@@ -2158,7 +2250,7 @@ fn page_input(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction)
         &mut defaults.sdl_options,
         &mut defaults.miscellaneous,
     );
-    if secondary_button(ui, "Go back to MAME's own keys").clicked() {
+    if secondary_button(ui, tr!("Go back to MAME's own keys")).clicked() {
         defaults.osd_options.keyboard_bindings = default_keyboard_bindings();
         defaults.osd_options.use_keyboard_bindings = false;
     }
@@ -2168,7 +2260,7 @@ fn page_input(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction)
     ui.add_space(12.0);
     ui.label(
         egui::RichText::new(
-            "Per-game overrides: right-click a game in the Library and choose Controls. OxMameUI stores the keys as a managed controller file and passes it only while “Use OxMameUI keyboard defaults” is enabled.",
+            tr!("Per-game overrides: right-click a game in the Library and choose Controls. OxMameUI stores the keys as a managed controller file and passes it only while “Use OxMameUI keyboard defaults” is enabled."),
         )
         .size(11.5)
         .color(RedesignTokens::TEXT_FAINT()),
@@ -2178,11 +2270,11 @@ fn page_input(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction)
 fn page_performance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
     page_intro(
         ui,
-        "Performance",
-        "Passed to MAME as command-line options at launch.",
+        tr!("Performance"),
+        tr!("Passed to MAME as command-line options at launch."),
     );
     ui.add_space(8.0);
-    let reset = secondary_button(ui, "Reset performance defaults").clicked();
+    let reset = secondary_button(ui, tr!("Reset performance defaults")).clicked();
     let performance = &mut app.config.preferences.performance;
     let screen = &mut app.config.default_game_properties.screen;
     let before = (performance.clone(), screen.clone());
@@ -2200,25 +2292,25 @@ fn page_performance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsA
     }
     ui.add_space(12.0);
 
-    settings_header(ui, "Emulation (passed to MAME)");
+    settings_header(ui, tr!("Emulation (passed to MAME)"));
     ui.add_space(2.0);
     on_off_row(
         ui,
-        "Automatic MAME performance",
-        "Enable MAME autoframeskip (up to 3) and OpenGL when video is Automatic",
+        tr!("Automatic MAME performance"),
+        tr!("Enable MAME autoframeskip (up to 3) and OpenGL when video is Automatic"),
         &mut performance.auto_mame_performance,
     );
     on_off_row(
         ui,
-        "Auto frameskip",
-        "Skip frames automatically to keep full speed",
+        tr!("Auto frameskip"),
+        tr!("Skip frames automatically to keep full speed"),
         &mut screen.auto_frameskip,
     );
     let frames = egui::DragValue::new(&mut screen.frameskip_value).range(0..=10);
     number_row(
         ui,
-        "Frameskip value",
-        "Manual frameskip when auto is off (0-10)",
+        tr!("Frameskip value"),
+        tr!("Manual frameskip when auto is off (0-10)"),
         frames,
     );
     let speed = egui::DragValue::new(&mut screen.emulation_speed)
@@ -2227,30 +2319,30 @@ fn page_performance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsA
         .suffix("x");
     number_row(
         ui,
-        "Emulation speed",
-        "Global speed multiplier (0.10x - 2.00x)",
+        tr!("Emulation speed"),
+        tr!("Global speed multiplier (0.10x - 2.00x)"),
         speed,
     );
     on_off_row(
         ui,
-        "Sleep when idle",
-        "Yield CPU time when emulation is ahead",
+        tr!("Sleep when idle"),
+        tr!("Yield CPU time when emulation is ahead"),
         &mut screen.sleep_when_idle,
     );
     on_off_row(
         ui,
-        "Low latency",
-        "Reduce input lag, may cost performance",
+        tr!("Low latency"),
+        tr!("Reduce input lag, may cost performance"),
         &mut screen.low_latency,
     );
 
     ui.add_space(10.0);
-    settings_header(ui, "Library");
+    settings_header(ui, tr!("Library"));
     ui.add_space(2.0);
     on_off_row(
         ui,
-        "Icons in the list",
-        "Read the small icons of the games that are on screen",
+        tr!("Icons in the list"),
+        tr!("Read the small icons of the games that are on screen"),
         &mut performance.enable_lazy_icons,
     );
 
@@ -2258,12 +2350,16 @@ fn page_performance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsA
         action.save_config = true;
     }
     if reset {
-        app.log_activity("Performance", "Performance defaults restored", true);
+        app.log_activity(
+            tr!("Performance"),
+            tr!("Performance defaults restored"),
+            true,
+        );
     }
 }
 
 fn on_off_row(ui: &mut egui::Ui, name: &str, hint: &str, value: &mut bool) {
-    let label = if *value { "On" } else { "Off" };
+    let label = if *value { tr!("On") } else { tr!("Off") };
     control_row(ui, name, hint, 360.0, |ui| ui.checkbox(value, label));
     ui.separator();
 }
@@ -2276,8 +2372,8 @@ fn number_row(ui: &mut egui::Ui, name: &str, hint: &str, value: egui::DragValue<
 fn page_shaders(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
     page_intro(
         ui,
-        "Video & shaders",
-        "Default video output and BGFX screen chain passed to MAME when a game starts.",
+        tr!("Video & shaders"),
+        tr!("Default video output and BGFX screen chain passed to MAME when a game starts."),
     );
     ui.add_space(16.0);
 
@@ -2290,7 +2386,7 @@ fn page_shaders(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActio
         .screen_chains
         .clone();
     let mut chosen_mode = old_mode;
-    settings_header(ui, "Video output");
+    settings_header(ui, tr!("Video output"));
     ui.add_space(8.0);
     card(ui, |ui| {
         ui.horizontal(|ui| {
@@ -2299,7 +2395,7 @@ fn page_shaders(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActio
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
                     ui.label(
-                        egui::RichText::new("Video mode")
+                        egui::RichText::new(tr!("Video mode"))
                             .size(13.0)
                             .color(RedesignTokens::TEXT_SECONDARY()),
                     );
@@ -2309,18 +2405,18 @@ fn page_shaders(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActio
                 .selected_text(chosen_mode.label())
                 .width(170.0)
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut chosen_mode, VideoMode::Auto, "Auto");
-                    ui.selectable_value(&mut chosen_mode, VideoMode::OpenGL, "OpenGL");
+                    ui.selectable_value(&mut chosen_mode, VideoMode::Auto, tr!("Auto"));
+                    ui.selectable_value(&mut chosen_mode, VideoMode::OpenGL, tr!("OpenGL"));
                     #[cfg(target_os = "windows")]
                     {
-                        ui.selectable_value(&mut chosen_mode, VideoMode::Direct3D, "Direct3D");
+                        ui.selectable_value(&mut chosen_mode, VideoMode::Direct3D, tr!("Direct3D"));
                     }
-                    ui.selectable_value(&mut chosen_mode, VideoMode::BGFX, "Bgfx");
-                    ui.selectable_value(&mut chosen_mode, VideoMode::Software, "Software");
+                    ui.selectable_value(&mut chosen_mode, VideoMode::BGFX, tr!("Bgfx"));
+                    ui.selectable_value(&mut chosen_mode, VideoMode::Software, tr!("Software"));
                 });
         });
         ui.label(
-            egui::RichText::new("Auto lets MAME choose the best available output.")
+            egui::RichText::new(tr!("Auto lets MAME choose the best available output."))
                 .size(11.5)
                 .color(RedesignTokens::TEXT_MUTED()),
         );
@@ -2332,7 +2428,7 @@ fn page_shaders(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActio
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
                     ui.label(
-                        egui::RichText::new("BGFX screen chain")
+                        egui::RichText::new(tr!("BGFX screen chain"))
                             .size(13.0)
                             .color(RedesignTokens::TEXT_SECONDARY()),
                     );
@@ -2348,12 +2444,12 @@ fn page_shaders(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActio
                         .screen_chains,
                 )
                 .desired_width(240.0)
-                .hint_text("default"),
+                .hint_text(tr!("default")),
             );
         });
         ui.label(
             egui::RichText::new(
-                "Name of a chain installed by your MAME build, or \"default\" for MAME's own choice.",
+                tr!("Name of a chain installed by your MAME build, or \"default\" for MAME's own choice."),
             )
             .size(11.5)
             .color(RedesignTokens::TEXT_MUTED()),
@@ -2368,9 +2464,9 @@ fn page_shaders(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActio
         if chosen_mode != VideoMode::BGFX && custom_bgfx_chain(&chain).is_some() {
             ui.add_space(8.0);
             ui.label(
-                egui::RichText::new(
-                    "This chain is saved but stays inactive until the video mode is set to BGFX.",
-                )
+                egui::RichText::new(tr!(
+                    "This chain is saved but stays inactive until the video mode is set to BGFX."
+                ))
                 .size(12.0)
                 .color(RedesignTokens::STATUS_WARN()),
             );
@@ -2399,7 +2495,7 @@ fn page_shaders(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActio
     );
     let reset_clicked = ui
         .add_enabled_ui(can_reset, |ui| {
-            secondary_button(ui, "Reset video & BGFX overrides")
+            secondary_button(ui, tr!("Reset video & BGFX overrides"))
         })
         .inner
         .clicked();
@@ -2414,26 +2510,28 @@ fn page_shaders(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActio
     }
 
     ui.add_space(16.0);
-    settings_header(ui, "Good to know");
+    settings_header(ui, tr!("Good to know"));
     ui.add_space(8.0);
     card(ui, |ui| {
         ui.label(
             egui::RichText::new(
-                "OxMameUI passes these settings to MAME; MAME itself applies them when the game starts.",
+                tr!("OxMameUI passes these settings to MAME; MAME itself applies them when the game starts."),
             )
             .size(12.0)
             .color(RedesignTokens::TEXT_SECONDARY()),
         );
         ui.add_space(6.0);
         ui.label(
-            egui::RichText::new("Use only screen chains installed by your MAME package.")
-                .size(12.0)
-                .color(RedesignTokens::TEXT_MUTED()),
+            egui::RichText::new(tr!(
+                "Use only screen chains installed by your MAME package."
+            ))
+            .size(12.0)
+            .color(RedesignTokens::TEXT_MUTED()),
         );
         ui.add_space(6.0);
         ui.label(
             egui::RichText::new(
-                "Per-game video overrides are available from the Game options button on a game's page.",
+                tr!("Per-game video overrides are available from the Game options button on a game's page."),
             )
             .size(12.0)
             .color(RedesignTokens::TEXT_MUTED()),
@@ -2459,6 +2557,7 @@ mod tests {
     fn heading_exists(heading: &str) -> bool {
         heading.is_empty()
             || SETTINGS_SOURCE.contains(&format!("settings_header(ui, \"{heading}\")"))
+            || SETTINGS_SOURCE.contains(&format!("settings_header(ui, tr!(\"{heading}\"))"))
     }
 
     #[test]

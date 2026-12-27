@@ -12,6 +12,7 @@ use crate::mame::support_files::SupportFileKind;
 use crate::mame::version_manager::{CAN_INSTALL_MAME, MAME_SIZES, MAME_SOURCE, MameManagerStatus};
 use crate::models::MameExecutable;
 use crate::ui::components::mame_finder::{self, FoundMame};
+use crate::{tr, trf};
 use eframe::egui;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -64,7 +65,7 @@ pub fn show(ctx: &egui::Context, app: &mut MameApp, state: &mut SetupState) -> S
         start_scan: false,
     };
 
-    egui::Window::new("Set up OxMameUI")
+    egui::Window::new(tr!("Set up OxMameUI"))
         .collapsible(false)
         .auto_sized()
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
@@ -80,27 +81,27 @@ pub fn show(ctx: &egui::Context, app: &mut MameApp, state: &mut SetupState) -> S
             let (number, title, text) = match state.step {
                 Step::Mame => (
                     1,
-                    "MAME",
-                    "MAME is the program that runs the games. OxMameUI needs one to work with.",
+                    tr!("MAME"),
+                    tr!("MAME is the program that runs the games. OxMameUI needs one to work with."),
                 ),
                 Step::Folder => (
                     2,
-                    "MAME folder",
-                    "One folder for your ROMs, saves and pictures. Every place can be changed later in Settings.",
+                    tr!("MAME folder"),
+                    tr!("One folder for your ROMs, saves and pictures. Every place can be changed later in Settings."),
                 ),
                 Step::Extras => (
                     3,
-                    "Pictures and data",
-                    "Optional files that make the library nicer. They download while you go on; Settings has more.",
+                    tr!("Pictures and data"),
+                    tr!("Optional files that make the library nicer. They download while you go on; Settings has more."),
                 ),
                 Step::Roms => (
                     4,
-                    "Your games",
-                    "Games are ROM files, usually .zip. OxMameUI does not include or download them: copy yours in this folder.",
+                    tr!("Your games"),
+                    tr!("Games are ROM files, usually .zip. OxMameUI does not include or download them: copy yours in this folder."),
                 ),
             };
             ui.label(
-                egui::RichText::new(format!("Step {number} of 4"))
+                egui::RichText::new(trf!("Step {} of 4", number))
                     .size(12.0)
                     .color(RedesignTokens::TEXT_MUTED()),
             );
@@ -166,7 +167,7 @@ fn selected_mame(app: &MameApp) -> Option<&MameExecutable> {
 
 fn buttons(ui: &mut egui::Ui, app: &mut MameApp, state: &mut SetupState, action: &mut SetupAction) {
     ui.horizontal(|ui| {
-        if state.step != Step::Mame && secondary_button(ui, "Back").clicked() {
+        if state.step != Step::Mame && secondary_button(ui, tr!("Back")).clicked() {
             state.error = None;
             state.step = match state.step {
                 Step::Mame | Step::Folder => Step::Mame,
@@ -174,14 +175,14 @@ fn buttons(ui: &mut egui::Ui, app: &mut MameApp, state: &mut SetupState, action:
                 Step::Roms => Step::Extras,
             };
         }
-        if secondary_button(ui, "Skip setup").clicked() {
+        if secondary_button(ui, tr!("Skip setup")).clicked() {
             action.close = true;
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let label = if state.step == Step::Roms {
-                "Finish"
+                tr!("Finish")
             } else {
-                "Next"
+                tr!("Next")
             };
             let ready = state.step != Step::Mame || selected_mame(app).is_some();
             let next = ui
@@ -226,17 +227,17 @@ fn mame_step(
         Some((path, version)) => {
             path_label(ui, path, true);
             let version = version.split_whitespace().next().unwrap_or_default();
-            note(ui, &format!("MAME {version} is ready."));
+            note(ui, &trf!("MAME {} is ready.", version));
         }
         None if searching => {
             ui.horizontal(|ui| {
                 ui.spinner();
-                note(ui, "Looking for MAME on this computer…");
+                note(ui, tr!("Looking for MAME on this computer…"));
             });
         }
         None => note(
             ui,
-            "There is no MAME on this computer, or it is in an unusual place.",
+            tr!("There is no MAME on this computer, or it is in an unusual place."),
         ),
     }
     ui.add_space(8.0);
@@ -244,18 +245,20 @@ fn mame_step(
     ui.horizontal(|ui| {
         if CAN_INSTALL_MAME && found.is_none() && !searching {
             let download = ui
-                .add_enabled_ui(!busy, |ui| accent_button(ui, "Download MAME"))
+                .add_enabled_ui(!busy, |ui| accent_button(ui, tr!("Download MAME")))
                 .inner
-                .on_hover_text(format!(
-                    "Get the newest version from {MAME_SOURCE}. {MAME_SIZES}"
+                .on_hover_text(trf!(
+                    "Get the newest version from {}. {}",
+                    MAME_SOURCE,
+                    MAME_SIZES
                 ));
             if download.clicked() {
                 app.mame_versions.download_latest();
             }
         }
-        if secondary_button(ui, "Choose it…").clicked()
+        if secondary_button(ui, tr!("Choose it…")).clicked()
             && let Some(path) = rfd::FileDialog::new()
-                .set_title("Select MAME executable")
+                .set_title(tr!("Select MAME executable"))
                 .set_directory(mame_finder::folder_to_browse())
                 .pick_file()
         {
@@ -265,13 +268,17 @@ fn mame_step(
                     state.error = None;
                     set_mame_executable(app, &path, &version);
                 }
-                Err(error) => state.error = Some(format!("This is not a working MAME. {error}")),
+                Err(error) => state.error = Some(trf!("This is not a working MAME. {}", error)),
             }
         }
-        if found.is_none() && !searching && !busy && secondary_button(ui, "Look again").clicked() {
+        if found.is_none()
+            && !searching
+            && !busy
+            && secondary_button(ui, tr!("Look again")).clicked()
+        {
             state.searched = false;
         }
-        if secondary_button(ui, "Other versions…").clicked() {
+        if secondary_button(ui, tr!("Other versions…")).clicked() {
             action.open_directories = true;
         }
     });
@@ -287,7 +294,9 @@ fn mame_step(
     if cfg!(target_os = "linux") && found.is_none() && !searching {
         note(
             ui,
-            "On Linux, the “mame” package of your distribution is the best choice: install it, then press Look again. Download MAME is for Arch Linux and its relatives.",
+            tr!(
+                "On Linux, the “mame” package of your distribution is the best choice: install it, then press Look again. Download MAME is for Arch Linux and its relatives."
+            ),
         );
     }
 }
@@ -318,7 +327,7 @@ fn look_for_mame(ui: &egui::Ui, app: &mut MameApp, state: &mut SetupState) {
                 && selected_mame(app).is_none()
             {
                 set_mame_executable(app, &first.path, &first.version);
-                app.log_activity("Setup", format!("Found MAME at {}", first.path), true);
+                app.log_activity(tr!("Setup"), trf!("Found MAME at {}", first.path), true);
             }
             state.finder = None;
         }
@@ -351,20 +360,17 @@ fn folder_step(ui: &mut egui::Ui, app: &MameApp, state: &mut SetupState) {
     }
     let setups = state.setups.as_deref().unwrap_or_default();
     for (index, (setup, _)) in setups.iter().enumerate() {
-        let label = format!("Use the one I have: {}", setup.folder.display());
+        let label = trf!("Use the one I have: {}", setup.folder.display());
         ui.radio_value(&mut state.chosen, Some(index), label)
-            .on_hover_text(format!("Read from {}", setup.settings.display()));
+            .on_hover_text(trf!("Read from {}", setup.settings.display()));
     }
     if !setups.is_empty() {
-        ui.radio_value(&mut state.chosen, None, "Make a new folder");
+        ui.radio_value(&mut state.chosen, None, tr!("Make a new folder"));
         ui.add_space(8.0);
     }
 
     if let Some((setup, places)) = state.chosen.and_then(|index| setups.get(index)) {
-        note(
-            ui,
-            &format!("Places read from {}:", setup.settings.display()),
-        );
+        note(ui, &trf!("Places read from {}:", setup.settings.display()));
         ui.add_space(4.0);
         egui::ScrollArea::vertical()
             .max_height(230.0)
@@ -390,14 +396,14 @@ fn folder_step(ui: &mut egui::Ui, app: &MameApp, state: &mut SetupState) {
         ui.add_space(4.0);
         note(
             ui,
-            "Your files stay where they are, and mame.ini is not changed.",
+            tr!("Your files stay where they are, and mame.ini is not changed."),
         );
     } else {
         path_label(ui, &state.new_folder.display().to_string(), true);
         ui.add_space(6.0);
-        if secondary_button(ui, "Change…").clicked()
+        if secondary_button(ui, tr!("Change…")).clicked()
             && let Some(folder) = rfd::FileDialog::new()
-                .set_title("Folder for MAME's files")
+                .set_title(tr!("Folder for MAME's files"))
                 .pick_folder()
         {
             state.new_folder = folder;
@@ -405,7 +411,9 @@ fn folder_step(ui: &mut egui::Ui, app: &MameApp, state: &mut SetupState) {
         ui.add_space(6.0);
         note(
             ui,
-            "OxMameUI makes it, with the folders for ROMs, saves, controls, pictures and the rest inside. Files that are already there are kept.",
+            tr!(
+                "OxMameUI makes it, with the folders for ROMs, saves, controls, pictures and the rest inside. Files that are already there are kept."
+            ),
         );
     }
 }
@@ -415,11 +423,11 @@ fn use_folder(app: &mut MameApp, state: &SetupState) -> Result<(), String> {
     match state.chosen.and_then(|index| setups.get(index)) {
         Some((setup, _)) => mame_home::adopt(setup, &mut app.config),
         None => mame_home::create(&state.new_folder, &mut app.config)
-            .map_err(|error| format!("Could not make {}: {error}", state.new_folder.display()))?,
+            .map_err(|error| trf!("Could not make {}: {}", state.new_folder.display(), error))?,
     }
     let folder = app.config.home_path.as_deref().unwrap_or(Path::new(""));
     let folder = folder.display().to_string();
-    app.log_activity("MAME folder", folder, true);
+    app.log_activity(tr!("MAME folder"), folder, true);
     app.media_packs.invalidate_inventory();
     app.save_config();
     Ok(())
@@ -463,14 +471,14 @@ fn extras_step(ui: &mut egui::Ui, app: &mut MameApp, state: &mut SetupState) {
         }
     });
     if extras.files.is_empty() && extras.pictures.is_empty() {
-        note(ui, "You already have all of them.");
+        note(ui, tr!("You already have all of them."));
         return;
     }
     for (kind, wanted) in &mut extras.files {
         let label = match kind {
-            SupportFileKind::CatVer => "Genres of the games (~3 MB)",
-            SupportFileKind::History => "History of the games (~60 MB)",
-            _ => "Cheats (~4 MB; turns cheats on)",
+            SupportFileKind::CatVer => tr!("Genres of the games (~3 MB)"),
+            SupportFileKind::History => tr!("History of the games (~60 MB)"),
+            _ => tr!("Cheats (~4 MB; turns cheats on)"),
         };
         checkbox_row(ui, wanted, label, None);
     }
@@ -478,9 +486,9 @@ fn extras_step(ui: &mut egui::Ui, app: &mut MameApp, state: &mut SetupState) {
         let packed = matches!(kind, MediaPackKind::Snap | MediaPackKind::Titles);
         let available = extras.can_unpack || !packed;
         *wanted &= available;
-        let mut label = format!("{} ({})", kind.label(), kind.approx_size());
+        let mut label = trf!("{} ({})", kind.label(), kind.approx_size());
         if !available {
-            label.push_str(" — needs the 7-Zip program (7z)");
+            label.push_str(tr!(" — needs the 7-Zip program (7z)"));
         }
         ui.add_enabled_ui(available, |ui| checkbox_row(ui, wanted, &label, None));
     }
@@ -501,7 +509,8 @@ fn start_downloads(app: &mut MameApp, state: &mut SetupState) {
         && let Some(version) = active_mame_version(app)
         && let Err(error) = app.support_files.start(&version, files)
     {
-        app.notifications.error_detailed("Support files", error);
+        app.notifications
+            .error_detailed(tr!("Support files"), error);
     }
     app.media_packs.start(&app.config, pictures);
 }
@@ -523,7 +532,7 @@ fn roms_step(ui: &mut egui::Ui, app: &mut MameApp, state: &mut SetupState) {
     }
     let count = state.rom_count.as_ref().map_or(0, |(_, count, _)| *count);
     let text = folder.as_ref().map_or_else(
-        || "Not chosen yet".to_string(),
+        || tr!("Not chosen yet").to_string(),
         |folder| folder.display().to_string(),
     );
     path_label(ui, &text, folder.is_some());
@@ -531,23 +540,23 @@ fn roms_step(ui: &mut egui::Ui, app: &mut MameApp, state: &mut SetupState) {
     note(
         ui,
         &match count {
-            0 => "No games in it yet.".to_string(),
-            1 => "1 file found.".to_string(),
-            count => format!("{} files found.", format_count(count)),
+            0 => tr!("No games in it yet.").to_string(),
+            1 => tr!("1 file found.").to_string(),
+            count => trf!("{} files found.", format_count(count)),
         },
     );
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         if let Some(folder) = &folder
-            && secondary_button(ui, "Open the folder").clicked()
+            && secondary_button(ui, tr!("Open the folder")).clicked()
         {
             state.error = crate::utils::process::open_folder(folder)
                 .err()
-                .map(|error| format!("Could not open the folder: {error}"));
+                .map(|error| trf!("Could not open the folder: {}", error));
         }
-        if secondary_button(ui, "Use another folder…").clicked()
+        if secondary_button(ui, tr!("Use another folder…")).clicked()
             && let Some(folder) = rfd::FileDialog::new()
-                .set_title("Select ROM folder")
+                .set_title(tr!("Select ROM folder"))
                 .pick_folder()
         {
             assign_rom_folder(&mut app.config.rom_paths, &mut app.config.rom_dirs, folder);
@@ -558,9 +567,9 @@ fn roms_step(ui: &mut egui::Ui, app: &mut MameApp, state: &mut SetupState) {
     note(
         ui,
         if count == 0 {
-            "You can finish now and copy the games later: then press Refresh in the Library."
+            tr!("You can finish now and copy the games later: then press Refresh in the Library.")
         } else {
-            "Finish starts the first scan. It takes longer than the next ones."
+            tr!("Finish starts the first scan. It takes longer than the next ones.")
         },
     );
 }

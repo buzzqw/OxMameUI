@@ -13,6 +13,7 @@ use crate::mame::romset_check::{RomCheckProgress, RomCheckStatus};
 use crate::mame::support_files::SupportFileKind;
 use crate::mame::version_manager::{MameManagerStatus, format_bytes};
 use crate::models::LoadingStage;
+use crate::{tr, trf};
 use eframe::egui;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -37,12 +38,12 @@ impl Task {
 
     fn title(self) -> &'static str {
         match self {
-            Task::Library => "Library scan",
-            Task::MameDownload => "MAME version download",
-            Task::SupportFiles => "Data files",
-            Task::Artwork => "Game pictures",
-            Task::RomCheck => "Which MAME version fits my ROMs",
-            Task::Verification => "ROM check",
+            Task::Library => tr!("Library scan"),
+            Task::MameDownload => tr!("MAME version download"),
+            Task::SupportFiles => tr!("Data files"),
+            Task::Artwork => tr!("Game pictures"),
+            Task::RomCheck => tr!("Which MAME version fits my ROMs"),
+            Task::Verification => tr!("ROM check"),
         }
     }
 
@@ -63,28 +64,30 @@ impl Task {
     fn status(self, app: &mut MameApp) -> (&'static str, egui::Color32) {
         match self {
             Task::Library => match app.loading_stage {
-                LoadingStage::Idle => ("Not started", RedesignTokens::TEXT_MUTED()),
-                LoadingStage::LoadingMame => ("Loading MAME data", RedesignTokens::STATUS_WARN()),
-                LoadingStage::ScanningRoms => ("Scanning ROMs", RedesignTokens::STATUS_WARN()),
-                LoadingStage::Complete if app.loaded_from_cache => {
-                    ("Loaded from cache", RedesignTokens::STATUS_OK())
+                LoadingStage::Idle => (tr!("Not started"), RedesignTokens::TEXT_MUTED()),
+                LoadingStage::LoadingMame => {
+                    (tr!("Loading MAME data"), RedesignTokens::STATUS_WARN())
                 }
-                LoadingStage::Complete => ("Ready", RedesignTokens::STATUS_OK()),
-                LoadingStage::Error => ("Failed", RedesignTokens::STATUS_MISSING()),
+                LoadingStage::ScanningRoms => (tr!("Scanning ROMs"), RedesignTokens::STATUS_WARN()),
+                LoadingStage::Complete if app.loaded_from_cache => {
+                    (tr!("Loaded from cache"), RedesignTokens::STATUS_OK())
+                }
+                LoadingStage::Complete => (tr!("Ready"), RedesignTokens::STATUS_OK()),
+                LoadingStage::Error => (tr!("Failed"), RedesignTokens::STATUS_MISSING()),
             },
             Task::MameDownload => status_style_mame(&app.mame_versions.status),
             Task::SupportFiles => downloads_summary(&data_file_downloads(app)),
             Task::Artwork => downloads_summary(&artwork_downloads(app)),
             Task::RomCheck => match &app.rom_check.status {
-                RomCheckStatus::Idle => ("Idle", RedesignTokens::TEXT_MUTED()),
-                RomCheckStatus::Running => ("Running", RedesignTokens::STATUS_WARN()),
-                RomCheckStatus::Done => ("Completed", RedesignTokens::STATUS_OK()),
-                RomCheckStatus::Failed(_) => ("Failed", RedesignTokens::STATUS_MISSING()),
+                RomCheckStatus::Idle => (tr!("Idle"), RedesignTokens::TEXT_MUTED()),
+                RomCheckStatus::Running => (tr!("Running"), RedesignTokens::STATUS_WARN()),
+                RomCheckStatus::Done => (tr!("Completed"), RedesignTokens::STATUS_OK()),
+                RomCheckStatus::Failed(_) => (tr!("Failed"), RedesignTokens::STATUS_MISSING()),
             },
             Task::Verification => match (app.rom_audit.is_running(), app.rom_audit.is_paused()) {
-                (true, true) => ("Paused", RedesignTokens::STATUS_WARN()),
-                (true, false) => ("Running", RedesignTokens::STATUS_WARN()),
-                _ => ("Idle", RedesignTokens::TEXT_MUTED()),
+                (true, true) => (tr!("Paused"), RedesignTokens::STATUS_WARN()),
+                (true, false) => (tr!("Running"), RedesignTokens::STATUS_WARN()),
+                _ => (tr!("Idle"), RedesignTokens::TEXT_MUTED()),
             },
         }
     }
@@ -97,13 +100,17 @@ impl Task {
                 ui,
                 RedesignTokens::ACCENT(),
                 &data_file_downloads(app),
-                "Genres, histories, cheats and high scores: get them in Settings → Images & data.",
+                tr!(
+                    "Genres, histories, cheats and high scores: get them in Settings → Images & data."
+                ),
             ),
             Task::Artwork => downloads_body(
                 ui,
                 RedesignTokens::ACCENT(),
                 &artwork_downloads(app),
-                "Snapshots, title screens, flyers and icons: get them in Settings → Images & data.",
+                tr!(
+                    "Snapshots, title screens, flyers and icons: get them in Settings → Images & data."
+                ),
             ),
             Task::RomCheck => rom_check_body(ui, app),
             Task::Verification => verification_body(ui, app),
@@ -120,25 +127,27 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp, ready: usize) {
                 .show(ui, |ui| {
                     ui.set_max_width(ui.available_width().min(860.0));
                     ui.label(
-                        egui::RichText::new("Activity")
+                        egui::RichText::new(tr!("Activity"))
                             .font(fonts::bold(20.0))
                             .color(RedesignTokens::TEXT_BRIGHT()),
                     );
                     ui.label(
-                        egui::RichText::new("What the app is doing now, and what it has done.")
-                            .size(12.5)
-                            .color(RedesignTokens::TEXT_MUTED()),
+                        egui::RichText::new(tr!(
+                            "What the app is doing now, and what it has done."
+                        ))
+                        .size(12.5)
+                        .color(RedesignTokens::TEXT_MUTED()),
                     );
                     ui.add_space(16.0);
 
                     let (running, idle): (Vec<Task>, Vec<Task>) =
                         Task::ALL.into_iter().partition(|task| task.is_running(app));
 
-                    section_header(ui, "Running now");
+                    section_header(ui, tr!("Running now"));
                     ui.add_space(8.0);
                     if running.is_empty() {
                         ui.label(
-                            egui::RichText::new("Nothing is running right now.")
+                            egui::RichText::new(tr!("Nothing is running right now."))
                                 .size(12.5)
                                 .color(RedesignTokens::TEXT_MUTED()),
                         );
@@ -149,7 +158,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp, ready: usize) {
                     }
 
                     ui.add_space(14.0);
-                    section_header(ui, "Tasks");
+                    section_header(ui, tr!("Tasks"));
                     ui.add_space(8.0);
                     card_frame().show(ui, |ui| {
                         ui.set_width(ui.available_width());
@@ -162,7 +171,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp, ready: usize) {
                     });
 
                     ui.add_space(18.0);
-                    section_header(ui, "Recent activity");
+                    section_header(ui, tr!("Recent activity"));
                     ui.add_space(8.0);
                     history_card(ui, app);
                     ui.add_space(24.0);
@@ -205,7 +214,7 @@ fn idle_row(ui: &mut egui::Ui, app: &mut MameApp, task: Task, ready: usize) {
         task_heading(ui, task, status, 13.0);
         if task == Task::Library {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if secondary_button(ui, "Refresh / rescan").clicked() {
+                if secondary_button(ui, tr!("Refresh / rescan")).clicked() {
                     app.on_refresh_clicked();
                 }
             });
@@ -244,7 +253,7 @@ fn history_card(ui: &mut egui::Ui, app: &MameApp) {
     card_frame().show(ui, |ui| {
         ui.set_width(ui.available_width());
         if app.activity_log.is_empty() {
-            muted(ui, "No completed jobs yet.");
+            muted(ui, tr!("No completed jobs yet."));
             return;
         }
         for (index, item) in app.activity_log.iter().enumerate() {
@@ -276,7 +285,7 @@ fn history_card(ui: &mut egui::Ui, app: &MameApp) {
 fn library_scan_body(ui: &mut egui::Ui, app: &mut MameApp, ready: usize) {
     match app.loading_stage {
         LoadingStage::LoadingMame => {
-            spinner_line(ui, "Reading the list of games from MAME…");
+            spinner_line(ui, tr!("Reading the list of games from MAME…"));
         }
         LoadingStage::ScanningRoms => {
             let (current, total) = app.loading_progress;
@@ -285,16 +294,16 @@ fn library_scan_body(ui: &mut egui::Ui, app: &mut MameApp, ready: usize) {
                     ui,
                     current as f32 / total as f32,
                     RedesignTokens::ACCENT(),
-                    format!("Scanning ROM files {current}/{total}"),
+                    trf!("Scanning ROM files {}/{}", current, total),
                 );
             } else {
-                spinner_line(ui, "Looking through your ROM folders…");
+                spinner_line(ui, tr!("Looking through your ROM folders…"));
             }
         }
         LoadingStage::Complete => {
             muted(
                 ui,
-                format!(
+                trf!(
                     "{} games ready to play · {} machines known to MAME · {} cache",
                     format_bytes_count(ready),
                     format_bytes_count(app.games.len()),
@@ -306,12 +315,12 @@ fn library_scan_body(ui: &mut egui::Ui, app: &mut MameApp, ready: usize) {
             );
         }
         LoadingStage::Idle => {
-            muted(ui, "No scan has started yet.");
+            muted(ui, tr!("No scan has started yet."));
         }
         LoadingStage::Error => {
             ui.label(
                 egui::RichText::new(
-                    "The last load failed. Check the MAME path and ROM folders in Settings → MAME & ROMs, then refresh.",
+                    tr!("The last load failed. Check the MAME path and ROM folders in Settings → MAME & ROMs, then refresh."),
                 )
                 .color(RedesignTokens::STATUS_MISSING()),
             );
@@ -322,10 +331,10 @@ fn library_scan_body(ui: &mut egui::Ui, app: &mut MameApp, ready: usize) {
 fn mame_download_body(ui: &mut egui::Ui, app: &mut MameApp) {
     match &app.mame_versions.status {
         MameManagerStatus::Idle => {
-            muted(ui, "Choose a version in Settings → MAME & ROMs.");
+            muted(ui, tr!("Choose a version in Settings → MAME & ROMs."));
         }
         MameManagerStatus::LoadingVersions => {
-            spinner_line(ui, "Loading available MAME versions…");
+            spinner_line(ui, tr!("Loading available MAME versions…"));
         }
         MameManagerStatus::Downloading {
             version,
@@ -340,18 +349,19 @@ fn mame_download_body(ui: &mut egui::Ui, app: &mut MameApp) {
                 ui,
                 fraction,
                 RedesignTokens::ACCENT(),
-                format!(
-                    "MAME {version}: {} of {}",
+                trf!(
+                    "MAME {}: {} of {}",
+                    version,
                     format_bytes(*downloaded),
                     total.map(format_bytes).unwrap_or_else(|| "?".to_string())
                 ),
             );
         }
         MameManagerStatus::Extracting { version } => {
-            spinner_line(ui, format!("Installing MAME {version}…"));
+            spinner_line(ui, trf!("Installing MAME {}…", version));
         }
         MameManagerStatus::Installed { version, path } => {
-            muted(ui, format!("MAME {version} is ready and selected."));
+            muted(ui, trf!("MAME {} is ready and selected.", version));
             ui.label(
                 egui::RichText::new(path)
                     .monospace()
@@ -361,7 +371,7 @@ fn mame_download_body(ui: &mut egui::Ui, app: &mut MameApp) {
         }
         MameManagerStatus::Failed(error) => {
             ui.label(
-                egui::RichText::new(format!("Download failed: {error}"))
+                egui::RichText::new(trf!("Download failed: {}", error))
                     .color(RedesignTokens::STATUS_MISSING()),
             );
         }
@@ -369,7 +379,7 @@ fn mame_download_body(ui: &mut egui::Ui, app: &mut MameApp) {
     if app.mame_versions.is_busy() {
         muted(
             ui,
-            "Downloads run in the background; you can keep using the app.",
+            tr!("Downloads run in the background; you can keep using the app."),
         );
     }
 }
@@ -394,13 +404,16 @@ fn artwork_downloads(app: &MameApp) -> Downloads<'_> {
 fn downloads_summary(downloads: &Downloads<'_>) -> (&'static str, egui::Color32) {
     let any = |test: fn(&DownloadState) -> bool| downloads.iter().any(|(_, state)| test(state));
     if downloads.is_empty() {
-        ("Idle", RedesignTokens::TEXT_MUTED())
+        (tr!("Idle"), RedesignTokens::TEXT_MUTED())
     } else if any(DownloadState::is_active) {
-        ("Downloading", RedesignTokens::STATUS_WARN())
+        (tr!("Downloading"), RedesignTokens::STATUS_WARN())
     } else if any(|state| matches!(state, DownloadState::Failed(_))) {
-        ("Some downloads failed", RedesignTokens::STATUS_MISSING())
+        (
+            tr!("Some downloads failed"),
+            RedesignTokens::STATUS_MISSING(),
+        )
     } else {
-        ("Completed", RedesignTokens::STATUS_OK())
+        (tr!("Completed"), RedesignTokens::STATUS_OK())
     }
 }
 
@@ -423,7 +436,7 @@ fn rom_check_body(ui: &mut egui::Ui, app: &mut MameApp) {
     let hue = RedesignTokens::ACCENT();
     match &app.rom_check.progress {
         Some(RomCheckProgress::Scanning) => {
-            spinner_line(ui, "Reading your ROM files…");
+            spinner_line(ui, tr!("Reading your ROM files…"));
         }
         Some(RomCheckProgress::Downloading {
             version,
@@ -440,8 +453,11 @@ fn rom_check_body(ui: &mut egui::Ui, app: &mut MameApp) {
                 ui,
                 fraction,
                 hue,
-                format!(
-                    "MAME {version} data ({index}/{total}): {} of {}",
+                trf!(
+                    "MAME {} data ({}/{}): {} of {}",
+                    version,
+                    index,
+                    total,
                     format_bytes(*downloaded),
                     total_bytes
                         .map(format_bytes)
@@ -456,7 +472,7 @@ fn rom_check_body(ui: &mut egui::Ui, app: &mut MameApp) {
         }) => {
             spinner_line(
                 ui,
-                format!("Comparing against MAME {version} ({index}/{total})…"),
+                trf!("Comparing against MAME {} ({}/{})…", version, index, total),
             );
         }
         None => {}
@@ -465,20 +481,25 @@ fn rom_check_body(ui: &mut egui::Ui, app: &mut MameApp) {
         RomCheckStatus::Idle => {
             muted(
                 ui,
-                "Compare your collection with several MAME versions in Verification → Find the right MAME version.",
+                tr!(
+                    "Compare your collection with several MAME versions in Verification → Find the right MAME version."
+                ),
             );
         }
         RomCheckStatus::Running => {
             if app.rom_check.results.is_empty() {
-                muted(ui, "No versions compared yet…");
+                muted(ui, tr!("No versions compared yet…"));
             }
         }
         RomCheckStatus::Done => {
             if let Some(best) = app.rom_check.results.first() {
                 ui.label(
-                    egui::RichText::new(format!(
-                        "Best match: MAME {} — {} of {} sets complete ({:.1}% of ROMs matched).",
-                        best.version, best.full_matches, best.checked_sets, best.match_percent
+                    egui::RichText::new(trf!(
+                        "Best match: MAME {} — {} of {} sets complete ({}% of ROMs matched).",
+                        best.version,
+                        best.full_matches,
+                        best.checked_sets,
+                        format!("{:.1}", best.match_percent)
                     ))
                     .color(RedesignTokens::STATUS_OK()),
                 );
@@ -486,7 +507,7 @@ fn rom_check_body(ui: &mut egui::Ui, app: &mut MameApp) {
         }
         RomCheckStatus::Failed(error) => {
             ui.label(
-                egui::RichText::new(format!("Check failed: {error}"))
+                egui::RichText::new(trf!("Check failed: {}", error))
                     .color(RedesignTokens::STATUS_MISSING()),
             );
         }
@@ -497,7 +518,7 @@ fn verification_body(ui: &mut egui::Ui, app: &mut MameApp) {
     if !app.rom_audit.is_running() {
         muted(
             ui,
-            "Start it from Verification, or from a game's detail page / right-click menu.",
+            tr!("Start it from Verification, or from a game's detail page / right-click menu."),
         );
         return;
     }
@@ -505,10 +526,10 @@ fn verification_body(ui: &mut egui::Ui, app: &mut MameApp) {
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         let paused = app.rom_audit.is_paused();
-        if accent_button(ui, if paused { "Resume" } else { "Pause" }).clicked() {
+        if accent_button(ui, if paused { tr!("Resume") } else { tr!("Pause") }).clicked() {
             app.rom_audit.toggle_pause();
         }
-        if secondary_button(ui, "Stop").clicked() {
+        if secondary_button(ui, tr!("Stop")).clicked() {
             app.rom_audit.stop();
         }
     });
@@ -516,12 +537,16 @@ fn verification_body(ui: &mut egui::Ui, app: &mut MameApp) {
 
 fn status_style_mame(status: &MameManagerStatus) -> (&'static str, egui::Color32) {
     match status {
-        MameManagerStatus::Idle => ("Idle", RedesignTokens::TEXT_MUTED()),
-        MameManagerStatus::LoadingVersions => ("Loading versions", RedesignTokens::STATUS_WARN()),
-        MameManagerStatus::Downloading { .. } => ("Downloading", RedesignTokens::STATUS_WARN()),
-        MameManagerStatus::Extracting { .. } => ("Installing", RedesignTokens::STATUS_WARN()),
-        MameManagerStatus::Installed { .. } => ("Ready", RedesignTokens::STATUS_OK()),
-        MameManagerStatus::Failed(_) => ("Failed", RedesignTokens::STATUS_MISSING()),
+        MameManagerStatus::Idle => (tr!("Idle"), RedesignTokens::TEXT_MUTED()),
+        MameManagerStatus::LoadingVersions => {
+            (tr!("Loading versions"), RedesignTokens::STATUS_WARN())
+        }
+        MameManagerStatus::Downloading { .. } => {
+            (tr!("Downloading"), RedesignTokens::STATUS_WARN())
+        }
+        MameManagerStatus::Extracting { .. } => (tr!("Installing"), RedesignTokens::STATUS_WARN()),
+        MameManagerStatus::Installed { .. } => (tr!("Ready"), RedesignTokens::STATUS_OK()),
+        MameManagerStatus::Failed(_) => (tr!("Failed"), RedesignTokens::STATUS_MISSING()),
     }
 }
 

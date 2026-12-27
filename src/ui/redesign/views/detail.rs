@@ -8,6 +8,7 @@ use crate::app::MameApp;
 use crate::models::{AppConfig, Game, RomStatus};
 use crate::ui::panels::HistoryPanel;
 use crate::ui::panels::artwork_loader::{ArtworkLoader, ArtworkType};
+use crate::{tr, trf};
 use eframe::egui;
 use std::borrow::Cow;
 
@@ -93,7 +94,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp, state: &mut RedesignState) -> 
                 ui.set_min_height(38.0);
                 if text_link(
                     ui,
-                    "← Back",
+                    tr!("← Back"),
                     fonts::semibold(12.0),
                     RedesignTokens::TEXT_SECONDARY(),
                 )
@@ -103,8 +104,8 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp, state: &mut RedesignState) -> 
                     action.back = true;
                 }
                 for (symbol, step, hint) in [
-                    ("‹", -1, "Previous game in the list (←)"),
-                    ("›", 1, "Next game in the list (→)"),
+                    ("‹", -1, tr!("Previous game in the list (←)")),
+                    ("›", 1, tr!("Next game in the list (→)")),
                 ] {
                     let response = ui
                         .add(
@@ -147,10 +148,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp, state: &mut RedesignState) -> 
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 for (tab, label) in [
-                    (DetailTab::Overview, "Overview"),
-                    (DetailTab::Media, "Media"),
-                    (DetailTab::History, "History"),
-                    (DetailTab::Rom, "ROM & status"),
+                    (DetailTab::Overview, tr!("Overview")),
+                    (DetailTab::Media, tr!("Media")),
+                    (DetailTab::History, tr!("History")),
+                    (DetailTab::Rom, tr!("ROM & status")),
                 ] {
                     let selected = state.detail_tab == tab;
                     let button = egui::Button::new(
@@ -228,7 +229,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp, state: &mut RedesignState) -> 
     // Enlarged artwork viewer opened from the small artwork boxes.
     if let Some((label, texture)) = state.detail_zoom.take() {
         let mut open = true;
-        egui::Window::new(format!("Artwork preview — {label}"))
+        egui::Window::new(trf!("Artwork preview — {}", label))
             .open(&mut open)
             .collapsible(false)
             .resizable(true)
@@ -352,7 +353,10 @@ fn show_overview_artwork(
     zoom: &mut Option<(String, egui::TextureHandle)>,
 ) {
     let width = ui.available_width();
-    for (label, texture, max_height) in [("Marquee", marquee, 230.0), ("Screen", screen, 560.0)] {
+    for (label, texture, max_height) in [
+        (tr!("Marquee"), marquee, 230.0),
+        (tr!("Screen"), screen, 560.0),
+    ] {
         if let Some(texture) = texture {
             let size = fitted_size(texture.size_vec2(), egui::vec2(width, max_height));
             if artwork_box(ui, label, size, Some(texture)).clicked() {
@@ -362,7 +366,7 @@ fn show_overview_artwork(
         }
     }
     if loading {
-        artwork_box(ui, "Loading artwork…", egui::vec2(width, 60.0), None);
+        artwork_box(ui, tr!("Loading artwork…"), egui::vec2(width, 60.0), None);
     }
 }
 
@@ -389,7 +393,7 @@ fn show_media(ui: &mut egui::Ui, app: &MameApp, state: &mut RedesignState, game:
         );
         match loaded {
             Some(texture) if artwork_type == ArtworkType::Marquee => marquee = Some(texture),
-            Some(texture) => tiles.push((label, texture)),
+            Some(texture) => tiles.push((crate::i18n::t(label), texture)),
             None if any_artwork_loading(&state.artwork_loader, game, &[artwork_type]) => {
                 loading = true;
             }
@@ -400,8 +404,8 @@ fn show_media(ui: &mut egui::Ui, app: &MameApp, state: &mut RedesignState, game:
     if let Some(texture) = marquee.as_ref() {
         let size = fitted_size(texture.size_vec2(), egui::vec2(ui.available_width(), 230.0));
         ui.vertical_centered(|ui| {
-            if artwork_box(ui, "Marquee", size, Some(texture)).clicked() {
-                state.detail_zoom = Some(("Marquee".to_string(), texture.clone()));
+            if artwork_box(ui, tr!("Marquee"), size, Some(texture)).clicked() {
+                state.detail_zoom = Some((tr!("Marquee").to_string(), texture.clone()));
             }
         });
         ui.add_space(GRID_GAP);
@@ -414,7 +418,7 @@ fn show_media(ui: &mut egui::Ui, app: &MameApp, state: &mut RedesignState, game:
     if loading {
         artwork_box(
             ui,
-            "Loading artwork…",
+            tr!("Loading artwork…"),
             egui::vec2(ui.available_width(), 60.0),
             None,
         );
@@ -422,13 +426,13 @@ fn show_media(ui: &mut egui::Ui, app: &MameApp, state: &mut RedesignState, game:
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(
-                egui::RichText::new("No artwork found for this game")
+                egui::RichText::new(tr!("No artwork found for this game"))
                     .font(fonts::semibold(13.0))
                     .color(RedesignTokens::TEXT_PRIMARY()),
             );
             ui.label(
                 egui::RichText::new(
-                    "Add artwork roots or MAME EXTRAs packs in Settings → Images & data. Snapshots, titles, marquees, flyers, cabinets and PCBs are shown here automatically.",
+                    tr!("Add artwork roots or MAME EXTRAs packs in Settings → Images & data. Snapshots, titles, marquees, flyers, cabinets and PCBs are shown here automatically."),
                 )
                 .size(12.0)
                 .color(RedesignTokens::TEXT_MUTED()),
@@ -475,8 +479,8 @@ fn show_artwork_grid(
 }
 
 fn show_action_controls(ui: &mut egui::Ui, action: &mut DetailAction, is_favorite: bool) {
-    if accent_button(ui, "▶ Play")
-        .on_hover_text("Launch this game in MAME")
+    if accent_button(ui, tr!("▶ Play"))
+        .on_hover_text(tr!("Launch this game in MAME"))
         .clicked()
     {
         action.play = true;
@@ -498,23 +502,23 @@ fn show_action_controls(ui: &mut egui::Ui, action: &mut DetailAction, is_favorit
             ),
         )
         .on_hover_text(if is_favorite {
-            "Remove from favorites (Space)"
+            tr!("Remove from favorites (Space)")
         } else {
-            "Add to favorites (Space)"
+            tr!("Add to favorites (Space)")
         });
     if star_response.clicked() {
         action.toggle_favorite = true;
     }
     ui.add_space(8.0);
-    if secondary_button(ui, "Game options")
-        .on_hover_text("Per-game video, audio, controller and MAME options")
+    if secondary_button(ui, tr!("Game options"))
+        .on_hover_text(tr!("Per-game video, audio, controller and MAME options"))
         .clicked()
     {
         action.configure = true;
     }
     ui.add_space(8.0);
-    if secondary_button(ui, "Verify ROM")
-        .on_hover_text("Verify just this game's ROM set")
+    if secondary_button(ui, tr!("Verify ROM"))
+        .on_hover_text(tr!("Verify just this game's ROM set"))
         .clicked()
     {
         action.verify = true;
@@ -530,8 +534,13 @@ fn show_info_card(ui: &mut egui::Ui, app: &MameApp, game: &Game, narrow: bool) {
             140.0
         };
 
-        info_row(ui, "ROM set", &format!("{}.zip", game.name), label_width);
-        info_status_row(ui, "Status", game.status, label_width);
+        info_row(
+            ui,
+            tr!("ROM set"),
+            &format!("{}.zip", game.name),
+            label_width,
+        );
+        info_status_row(ui, tr!("Status"), game.status, label_width);
         if game.is_clone {
             if let Some(parent) = &game.parent {
                 let parent_title = app
@@ -542,7 +551,7 @@ fn show_info_card(ui: &mut egui::Ui, app: &MameApp, game: &Game, narrow: bool) {
                     .unwrap_or(parent);
                 info_row(
                     ui,
-                    "Clone of",
+                    tr!("Clone of"),
                     &format!("{parent} — {parent_title}"),
                     label_width,
                 );
@@ -555,18 +564,18 @@ fn show_info_card(ui: &mut egui::Ui, app: &MameApp, game: &Game, narrow: bool) {
                 .count();
             if clones > 0 {
                 let text = if clones == 1 {
-                    "1 other version".to_string()
+                    tr!("1 other version").to_string()
                 } else {
-                    format!("{clones} other versions")
+                    trf!("{} other versions", clones)
                 };
-                info_row(ui, "Clones", &text, label_width);
+                info_row(ui, tr!("Clones"), &text, label_width);
             }
         }
-        info_row(ui, "Driver", &game.driver, label_width);
+        info_row(ui, tr!("Driver"), &game.driver, label_width);
         info_driver_row(ui, &game.driver_status, label_width);
-        info_row(ui, "Category", &game.category, label_width);
+        info_row(ui, tr!("Category"), &game.category, label_width);
         let plays = (app.config.game_stats.get(&game.name)).map_or(0, |stats| stats.play_count);
-        info_row(ui, "Play count", &plays.to_string(), label_width);
+        info_row(ui, tr!("Play count"), &plays.to_string(), label_width);
     });
 }
 
@@ -576,7 +585,7 @@ fn show_rom_status_card(ui: &mut egui::Ui, app: &MameApp, game: &Game) {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
             ui.label(
-                egui::RichText::new("ROM set status")
+                egui::RichText::new(tr!("ROM set status"))
                     .font(fonts::bold(11.0))
                     .color(RedesignTokens::TEXT_FAINT()),
             );
@@ -600,9 +609,14 @@ fn show_rom_status_card(ui: &mut egui::Ui, app: &MameApp, game: &Game) {
         ui.add_space(6.0);
 
         let label_width = adaptive_info_label_width(ui.available_width());
-        info_row(ui, "ROM set", &format!("{}.zip", game.name), label_width);
+        info_row(
+            ui,
+            tr!("ROM set"),
+            &format!("{}.zip", game.name),
+            label_width,
+        );
         let rom_folders = if app.config.rom_paths.is_empty() {
-            "none configured".to_string()
+            tr!("none configured").to_string()
         } else {
             app.config
                 .rom_paths
@@ -611,11 +625,11 @@ fn show_rom_status_card(ui: &mut egui::Ui, app: &MameApp, game: &Game) {
                 .collect::<Vec<_>>()
                 .join("  ·  ")
         };
-        info_row(ui, "ROM folders", &rom_folders, label_width);
+        info_row(ui, tr!("ROM folders"), &rom_folders, label_width);
         if game.is_clone {
             info_row(
                 ui,
-                "Parent set",
+                tr!("Parent set"),
                 game.parent.as_deref().unwrap_or("unknown"),
                 label_width,
             );
@@ -623,26 +637,26 @@ fn show_rom_status_card(ui: &mut egui::Ui, app: &MameApp, game: &Game) {
         let chd = if game.requires_chd {
             game.chd_name
                 .as_deref()
-                .map(|name| format!("Required — {name}.chd"))
-                .unwrap_or_else(|| "Required (disk image)".to_string())
+                .map(|name| trf!("Required — {}.chd", name))
+                .unwrap_or_else(|| tr!("Required (disk image)").to_string())
         } else {
-            "Not required".to_string()
+            tr!("Not required").to_string()
         };
-        info_row(ui, "CHD", &chd, label_width);
-        info_row(ui, "Driver", &game.driver, label_width);
+        info_row(ui, tr!("CHD"), &chd, label_width);
+        info_row(ui, tr!("Driver"), &game.driver, label_width);
         info_driver_row(ui, &game.driver_status, label_width);
         let verification = game
             .verification_status
             .map(|status| status.description())
-            .unwrap_or("Not verified yet");
-        info_row(ui, "Verification", verification, label_width);
+            .unwrap_or(tr!("Not verified yet"));
+        info_row(ui, tr!("Verification"), verification, label_width);
         let stats = app.config.game_stats.get(&game.name);
         info_row(
             ui,
-            "Last played",
+            tr!("Last played"),
             stats
                 .and_then(|stats| stats.last_played.as_deref())
-                .unwrap_or("Never"),
+                .unwrap_or(tr!("Never")),
             label_width,
         );
     });
@@ -655,32 +669,35 @@ fn status_explanation(game: &Game) -> Cow<'static, str> {
             .iter()
             .map(|set| format!("{set}.zip"))
             .collect();
-        return format!(
-            "The game also needs files that are not in the configured ROM folders: {}. Copy them beside the game, then refresh the library.",
-            files.join(", ")
-        )
+        return trf!("The game also needs files that are not in the configured ROM folders: {}. Copy them beside the game, then refresh the library.", files.join(", "))
         .into();
     }
     let text = match game.status {
         RomStatus::Available => {
-            "The ROM set is present and can be launched. Use Play to start it in MAME."
+            tr!("The ROM set is present and can be launched. Use Play to start it in MAME.")
         }
         RomStatus::Missing => {
-            "The ROM set file is missing from the configured ROM folders. Add the set, check the ROM path, or use Verification → Find the right MAME version to find the MAME version that matches your collection."
+            tr!(
+                "The ROM set file is missing from the configured ROM folders. Add the set, check the ROM path, or use Verification → Find the right MAME version to find the MAME version that matches your collection."
+            )
         }
         RomStatus::Incorrect => {
-            "The set exists but contains files that do not match the selected MAME version. Verify the ROM or check which MAME release fits your collection."
+            tr!(
+                "The set exists but contains files that do not match the selected MAME version. Verify the ROM or check which MAME release fits your collection."
+            )
         }
         RomStatus::ChdRequired => {
-            "The ROM files are present, but this machine also needs a CHD disk image."
+            tr!("The ROM files are present, but this machine also needs a CHD disk image.")
         }
         RomStatus::ChdMissing => {
-            "The ROM files are present, but the required CHD disk image is missing from the configured CHD folders."
+            tr!(
+                "The ROM files are present, but the required CHD disk image is missing from the configured CHD folders."
+            )
         }
         RomStatus::NotWorking | RomStatus::Preliminary => {
-            "The set is present, but MAME marks this driver as not fully working."
+            tr!("The set is present, but MAME marks this driver as not fully working.")
         }
-        RomStatus::Unknown => "Run a scan or verification to learn the status of this set.",
+        RomStatus::Unknown => tr!("Run a scan or verification to learn the status of this set."),
     };
     text.into()
 }
@@ -695,7 +712,7 @@ fn show_history_card(
     card_frame().show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.label(
-            egui::RichText::new("History")
+            egui::RichText::new(tr!("History"))
                 .font(fonts::bold(11.0))
                 .color(RedesignTokens::TEXT_FAINT()),
         );
@@ -746,17 +763,17 @@ fn info_row(ui: &mut egui::Ui, label: &str, value: &str, label_width: f32) {
 
 fn driver_status_sentence(raw: &str) -> (&str, egui::Color32) {
     match raw {
-        "good" => ("Works well in MAME", RedesignTokens::STATUS_OK()),
+        "good" => (tr!("Works well in MAME"), RedesignTokens::STATUS_OK()),
         "imperfect" => (
-            "Playable, with some graphics or sound flaws",
+            tr!("Playable, with some graphics or sound flaws"),
             RedesignTokens::STATUS_WARN(),
         ),
         "preliminary" => (
-            "Does not work properly yet",
+            tr!("Does not work properly yet"),
             RedesignTokens::STATUS_MISSING(),
         ),
         "" => (
-            "MAME does not say how well it works",
+            tr!("MAME does not say how well it works"),
             RedesignTokens::STATUS_NEUTRAL(),
         ),
         other => (other, RedesignTokens::STATUS_NEUTRAL()),
@@ -769,7 +786,7 @@ fn info_driver_row(ui: &mut egui::Ui, raw: &str, label_width: f32) {
         label_cell(
             ui,
             label_width,
-            egui::RichText::new("Emulation")
+            egui::RichText::new(tr!("Emulation"))
                 .font(fonts::regular(13.0))
                 .color(RedesignTokens::TEXT_MUTED()),
         );
@@ -782,7 +799,7 @@ fn info_driver_row(ui: &mut egui::Ui, raw: &str, label_width: f32) {
             )
             .wrap(),
         )
-        .on_hover_text(format!("MAME driver status: {raw}"));
+        .on_hover_text(trf!("MAME driver status: {}", raw));
     });
     ui.separator();
 }
@@ -928,7 +945,7 @@ fn artwork_box(
         egui::StrokeKind::Inside,
     );
     if texture.is_some() {
-        response.on_hover_text("Click to enlarge")
+        response.on_hover_text(tr!("Click to enlarge"))
     } else {
         response
     }

@@ -3,6 +3,7 @@
 use super::{fonts, tokens::RedesignTokens};
 use crate::mame::download_queue::{DownloadProgress, DownloadState};
 use crate::mame::version_manager::format_bytes;
+use crate::{tr, trf};
 use eframe::egui;
 
 pub fn section_header(ui: &mut egui::Ui, label: &str) {
@@ -204,7 +205,7 @@ fn status_line(ui: &mut egui::Ui, text: String, color: egui::Color32) {
 fn running_download(ui: &mut egui::Ui, progress: &DownloadProgress, hue: egui::Color32) {
     let total = progress.total_bytes.filter(|total| *total > 0);
     let amount = match total {
-        Some(total) => format!(
+        Some(total) => trf!(
             " {} of {}",
             format_bytes(progress.downloaded),
             format_bytes(total)
@@ -228,14 +229,14 @@ pub fn download_status(ui: &mut egui::Ui, state: &DownloadState, hue: egui::Colo
     match state {
         DownloadState::Waiting => status_line(
             ui,
-            "Waiting for another download to finish".to_string(),
+            tr!("Waiting for another download to finish").to_string(),
             RedesignTokens::TEXT_MUTED(),
         ),
         DownloadState::Running(progress) => running_download(ui, progress, hue),
         DownloadState::Done(note) => status_line(ui, note.clone(), RedesignTokens::STATUS_OK()),
         DownloadState::Failed(error) => status_line(
             ui,
-            format!("Could not download: {error}"),
+            trf!("Could not download: {}", error),
             RedesignTokens::STATUS_MISSING(),
         ),
     }

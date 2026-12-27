@@ -193,8 +193,9 @@ impl MameVersionManager {
                 let _ = tx.send(result);
             });
         if let Err(error) = spawned {
-            self.status = MameManagerStatus::Failed(format!(
-                "Could not start the MAME version list download: {error}"
+            self.status = MameManagerStatus::Failed(crate::trf!(
+                "Could not start the MAME version list download: {}",
+                error
             ));
             self.versions_rx = None;
         }
@@ -230,10 +231,10 @@ impl MameVersionManager {
 
     pub fn start_download(&mut self, version: &str) -> std::result::Result<(), String> {
         if !CAN_INSTALL_MAME {
-            return Err(format!("Get this version from {MAME_DOWNLOAD_PAGE}"));
+            return Err(crate::trf!("Get this version from {}", MAME_DOWNLOAD_PAGE));
         }
         if self.is_busy() {
-            return Err("A MAME download is already in progress.".to_string());
+            return Err(crate::tr!("A MAME download is already in progress.").to_string());
         }
         let package = self
             .packages
@@ -245,7 +246,9 @@ impl MameVersionManager {
                     .into_iter()
                     .find(|package| package.version == version)
             })
-            .ok_or_else(|| format!("MAME {version} is not available in the download list."))?;
+            .ok_or_else(|| {
+                crate::trf!("MAME {} is not available in the download list.", version)
+            })?;
 
         if let Some(path) = installed_mame_path(&package.version) {
             let path = path.display().to_string();
@@ -302,8 +305,10 @@ impl MameVersionManager {
                 }
             });
         if let Err(error) = spawned {
-            self.status =
-                MameManagerStatus::Failed(format!("Could not start the MAME download: {error}"));
+            self.status = MameManagerStatus::Failed(crate::trf!(
+                "Could not start the MAME download: {}",
+                error
+            ));
             self.task_rx = None;
         }
         Ok(())
@@ -316,8 +321,9 @@ impl MameVersionManager {
             match rx.try_recv() {
                 Ok(Ok(packages)) => {
                     if packages.is_empty() {
-                        self.status =
-                            MameManagerStatus::Failed("No MAME versions were found.".to_string());
+                        self.status = MameManagerStatus::Failed(
+                            crate::tr!("No MAME versions were found.").to_string(),
+                        );
                     } else {
                         self.packages = packages;
                         self.selected_version = self
@@ -343,7 +349,7 @@ impl MameVersionManager {
                 }
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.status = MameManagerStatus::Failed(
-                        "The version list could not be loaded.".to_string(),
+                        crate::tr!("The version list could not be loaded.").to_string(),
                     );
                     self.versions_rx = None;
                 }
@@ -397,7 +403,7 @@ impl MameVersionManager {
                     Err(mpsc::TryRecvError::Disconnected) => {
                         if self.is_busy() {
                             self.status = MameManagerStatus::Failed(
-                                "The MAME download stopped unexpectedly.".to_string(),
+                                crate::tr!("The MAME download stopped unexpectedly.").to_string(),
                             );
                         }
                         self.task_rx = None;
@@ -457,19 +463,20 @@ fn is_safe_filename(name: &str) -> bool {
 
 fn remove_installed_in(root: &Path, version: &str) -> std::result::Result<(), String> {
     if !is_valid_version(version) {
-        return Err(format!("Invalid MAME version '{version}'."));
+        return Err(crate::trf!("Invalid MAME version '{}'.", version));
     }
     let target = root.join(version);
     let is_dir = fs::symlink_metadata(&target)
         .map(|metadata| metadata.file_type().is_dir())
         .unwrap_or(false);
     if !is_dir {
-        return Err(format!(
-            "MAME {version} is not installed in OxMameUI's folder."
+        return Err(crate::trf!(
+            "MAME {} is not installed in OxMameUI's folder.",
+            version
         ));
     }
     std::fs::remove_dir_all(&target)
-        .map_err(|error| format!("Could not remove {}: {error}", target.display()))
+        .map_err(|error| crate::trf!("Could not remove {}: {}", target.display(), error))
 }
 
 /// All standalone MAME copies downloaded by OxMameUI, newest first.
@@ -831,11 +838,21 @@ fn check_it_starts(program: &Path, version: &str) -> Result<()> {
         Err(error) => error.to_string(),
     };
     let advice = if cfg!(windows) {
-        "Try another version."
+        crate::tr!("Try another version.")
     } else {
-        "Install the “mame” package of your Linux distribution instead, then press “Look again”."
+        crate::tr!(
+            "Install the “mame” package of your Linux distribution instead, then press “Look again”."
+        )
     };
-    bail!("MAME {version} does not run on this computer. {advice} ({reason})")
+    bail!(
+        "{}",
+        crate::trf!(
+            "MAME {} does not run on this computer. {} ({})",
+            version,
+            advice,
+            reason
+        )
+    )
 }
 
 fn remove_path(path: &Path) {

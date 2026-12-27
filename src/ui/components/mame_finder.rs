@@ -1,5 +1,6 @@
 //! Finds the MAME programs on this computer.
 
+use crate::{tr, trf};
 use std::collections::HashSet;
 use std::env::consts::EXE_SUFFIX;
 use std::path::{Path, PathBuf};
@@ -129,18 +130,18 @@ pub fn program_at(chosen: &str) -> String {
 pub fn mame_version(chosen: &str) -> Result<String, String> {
     let program = program_at(chosen);
     if !Path::new(&program).exists() {
-        return Err("There is no such file.".to_owned());
+        return Err(tr!("There is no such file.").to_owned());
     }
     let answer = crate::utils::process::command(&program)
         .arg("-version")
         .output()
-        .map_err(|error| format!("It cannot be started: {error}"))?;
+        .map_err(|error| trf!("It cannot be started: {}", error))?;
     if answer.status.success() {
         Ok(version_in(&String::from_utf8_lossy(&answer.stdout)))
     } else {
         let messages = String::from_utf8_lossy(&answer.stderr);
         let reason = messages.lines().find(|line| !line.trim().is_empty());
-        Err(format!(
+        Err(trf!(
             "It failed: {}",
             reason.unwrap_or("no reason given").trim()
         ))
@@ -159,7 +160,7 @@ fn version_in(answer: &str) -> String {
     let version = lines().find(|line| line.starts_with(|first: char| first.is_ascii_digit()));
     version
         .or_else(|| lines().next())
-        .unwrap_or("Unknown version")
+        .unwrap_or(tr!("Unknown version"))
         .to_owned()
 }
 

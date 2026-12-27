@@ -13,6 +13,7 @@ use crate::models::{Game, SortColumn, SortDirection};
 use crate::ui::components::game_properties::PropertiesTab;
 use crate::ui::panels::IconCache;
 use crate::ui::panels::artwork_loader::ArtworkType;
+use crate::{tr, trf};
 use eframe::egui;
 use egui_extras::{Column, TableBuilder};
 use std::cmp::Ordering;
@@ -39,11 +40,11 @@ enum TableColumn {
 impl TableColumn {
     fn heading(self) -> &'static str {
         match self {
-            Self::Title => "Title",
-            Self::Manufacturer => "Maker",
-            Self::Year => "Year",
-            Self::Set => "Set",
-            Self::Status => "Status",
+            Self::Title => tr!("Title"),
+            Self::Manufacturer => tr!("Maker"),
+            Self::Year => tr!("Year"),
+            Self::Set => tr!("Set"),
+            Self::Status => tr!("Status"),
             Self::Star => "★",
             Self::Expand | Self::Icon => "",
         }
@@ -179,7 +180,7 @@ pub fn ready_or_message(
 
     match app.loading_stage {
         LoadingStage::LoadingMame => {
-            show_loading_notice(ui, "Loading MAME database…", true);
+            show_loading_notice(ui, tr!("Loading MAME database…"), true);
             return false;
         }
         LoadingStage::ScanningRoms => {
@@ -190,11 +191,11 @@ pub fn ready_or_message(
                 if total > 0 {
                     ui.add(
                         egui::ProgressBar::new(current as f32 / total as f32)
-                            .text(format!("Scanning ROMs {current}/{total}"))
+                            .text(trf!("Scanning ROMs {}/{}", current, total))
                             .desired_width(320.0),
                     );
                 } else {
-                    ui.label(muted_text("Scanning ROM files…"));
+                    ui.label(muted_text(tr!("Scanning ROM files…")));
                 }
             });
             return false;
@@ -202,13 +203,13 @@ pub fn ready_or_message(
         LoadingStage::Error => {
             show_loading_notice(
                 ui,
-                "Failed to load games. Check MAME path in Settings → MAME & ROMs.",
+                tr!("Failed to load games. Check MAME path in Settings → MAME & ROMs."),
                 false,
             );
             return false;
         }
         LoadingStage::Idle if app.games.is_empty() => {
-            show_loading_notice(ui, "Waiting for MAME configuration…", true);
+            show_loading_notice(ui, tr!("Waiting for MAME configuration…"), true);
             return false;
         }
         LoadingStage::Complete | LoadingStage::Idle => {}
@@ -224,15 +225,15 @@ pub fn ready_or_message(
             ui.add_space((ui.available_height() * 0.28).max(24.0));
             ui.label(muted_text(match state.collection {
                 RedesignCollection::Favorites if no_search => {
-                    "No favorites yet. Click ☆ on a game to keep it here."
+                    tr!("No favorites yet. Click ☆ on a game to keep it here.")
                 }
                 RedesignCollection::Played if no_search => {
-                    "Nothing played yet. Games appear here after you play them."
+                    tr!("Nothing played yet. Games appear here after you play them.")
                 }
-                _ => "No games match this search or filter.",
+                _ => tr!("No games match this search or filter."),
             }));
             ui.add_space(10.0);
-            if secondary_button(ui, "Clear search & filters").clicked() {
+            if secondary_button(ui, tr!("Clear search & filters")).clicked() {
                 action.clear_filters = true;
             }
         });
@@ -765,7 +766,7 @@ fn draw_sort_header(
             color
         },
     );
-    if response.on_hover_text("Sort by this column").clicked() {
+    if response.on_hover_text(tr!("Sort by this column")).clicked() {
         app.config.sort_column = sort;
         app.config.sort_direction = if active && ascending {
             SortDirection::Descending
@@ -1231,24 +1232,24 @@ pub fn show_game_context_menu(
     );
     ui.separator();
 
-    if menu_entry(ui, "▶ Play").clicked() {
+    if menu_entry(ui, tr!("▶ Play")).clicked() {
         action.play = Some(game_index);
         ui.close();
     }
-    if menu_entry(ui, "Open details").clicked() {
+    if menu_entry(ui, tr!("Open details")).clicked() {
         action.open_detail = Some(game_index);
         ui.close();
     }
 
     ui.separator();
-    section_header(ui, "Options for this game");
+    section_header(ui, tr!("Options for this game"));
     ui.add_space(2.0);
     for (label, tab) in [
-        ("Controls…", PropertiesTab::OSDOptions),
-        ("Sound…", PropertiesTab::Sound),
-        ("Display…", PropertiesTab::Display),
-        ("Speed & sync…", PropertiesTab::Screen),
-        ("All game options…", PropertiesTab::Display),
+        (tr!("Controls…"), PropertiesTab::OSDOptions),
+        (tr!("Sound…"), PropertiesTab::Sound),
+        (tr!("Display…"), PropertiesTab::Display),
+        (tr!("Speed & sync…"), PropertiesTab::Screen),
+        (tr!("All game options…"), PropertiesTab::Display),
     ] {
         if menu_entry(ui, label).clicked() {
             action.open_properties = Some((game_index, tab));
@@ -1258,15 +1259,15 @@ pub fn show_game_context_menu(
 
     ui.separator();
     let favorite_label = if is_favorite {
-        "Remove from favorites"
+        tr!("Remove from favorites")
     } else {
-        "Add to favorites"
+        tr!("Add to favorites")
     };
     if menu_entry(ui, favorite_label).clicked() {
         action.toggle_favorite = Some(game.name.clone());
         ui.close();
     }
-    if menu_entry(ui, "Verify ROM").clicked() {
+    if menu_entry(ui, tr!("Verify ROM")).clicked() {
         action.verify = Some(game_index);
         ui.close();
     }

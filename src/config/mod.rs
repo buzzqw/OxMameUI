@@ -336,7 +336,6 @@ const RETIRED_SETTINGS: &[&str] = &[
     "preferences.confirm_exit",
     "preferences.fullscreen",
     "preferences.joystick_selection",
-    "preferences.language",
     // Read under its new name, `modern_games_only`.
     "preferences.modern_arcade_only",
     "preferences.performance.enable_fps_limit",

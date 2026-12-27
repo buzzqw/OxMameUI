@@ -1,3 +1,4 @@
+use crate::{tr, trf};
 use std::ops::RangeInclusive;
 
 use crate::models::AppConfig;
@@ -300,7 +301,7 @@ impl AdvancedMameSettingsDialog {
                 };
                 region(ui, top.shrink2(egui::vec2(20.0, 8.0)), row, &mut |ui| {
                     ui.label(
-                        egui::RichText::new("All MAME options")
+                        egui::RichText::new(tr!("All MAME options"))
                             .font(fonts::semibold(16.0))
                             .color(RedesignTokens::TEXT_BRIGHT()),
                     );
@@ -309,7 +310,7 @@ impl AdvancedMameSettingsDialog {
                             egui::TextEdit::singleline(&mut self.search_text)
                                 .desired_width(240.0)
                                 .margin(egui::Margin::symmetric(10, 7))
-                                .hint_text("Search options…"),
+                                .hint_text(tr!("Search options…")),
                         );
                     });
                 });
@@ -330,23 +331,26 @@ impl AdvancedMameSettingsDialog {
                     },
                 );
                 region(ui, bottom.shrink2(egui::vec2(20.0, 8.0)), row, &mut |ui| {
-                    if secondary_button(ui, "Reset").clicked() {
+                    if secondary_button(ui, tr!("Reset")).clicked() {
                         self.restore_defaults();
                     }
-                    if secondary_button(ui, "Export…").clicked() {
+                    if secondary_button(ui, tr!("Export…")).clicked() {
                         self.export_settings();
                     }
-                    if secondary_button(ui, "Import…").clicked() {
+                    if secondary_button(ui, tr!("Import…")).clicked() {
                         self.import_settings();
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let changed = self.dirty;
                         save = ui
-                            .add_enabled_ui(changed, |ui| accent_button(ui, "Save"))
+                            .add_enabled_ui(changed, |ui| accent_button(ui, tr!("Save")))
                             .inner
                             .clicked();
-                        close = secondary_button(ui, if changed { "Cancel" } else { "Close" })
-                            .clicked();
+                        close = secondary_button(
+                            ui,
+                            if changed { tr!("Cancel") } else { tr!("Close") },
+                        )
+                        .clicked();
                         ui.add(
                             egui::Label::new(
                                 egui::RichText::new(&self.preview_text)
@@ -380,7 +384,7 @@ impl AdvancedMameSettingsDialog {
                 for group in NAVIGATION {
                     ui.add_space(8.0);
                     ui.label(
-                        egui::RichText::new(group.title)
+                        egui::RichText::new(crate::i18n::t(group.title))
                             .size(11.5)
                             .color(RedesignTokens::TEXT_MUTED()),
                     );
@@ -392,7 +396,7 @@ impl AdvancedMameSettingsDialog {
                             RedesignTokens::TEXT_SECONDARY()
                         };
                         let row = sidebar_row(ui, selected, |ui| {
-                            let text = egui::RichText::new(page.label)
+                            let text = egui::RichText::new(crate::i18n::t(page.label))
                                 .font(fonts::semibold(13.0))
                                 .color(color);
                             ui.add(egui::Label::new(text).selectable(false));
@@ -445,8 +449,8 @@ impl AdvancedMameSettingsDialog {
 
     fn export_settings(&self) {
         let Some(path) = rfd::FileDialog::new()
-            .set_title("Export Advanced MAME Settings")
-            .add_filter("JSON files", &["json"])
+            .set_title(tr!("Export Advanced MAME Settings"))
+            .add_filter(tr!("JSON files"), &["json"])
             .set_file_name("oxmameui-mame-settings.json")
             .save_file()
         else {
@@ -459,8 +463,8 @@ impl AdvancedMameSettingsDialog {
 
     fn import_settings(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .set_title("Import Advanced MAME Settings")
-            .add_filter("JSON files", &["json"])
+            .set_title(tr!("Import Advanced MAME Settings"))
+            .add_filter(tr!("JSON files"), &["json"])
             .pick_file()
         else {
             return;
@@ -586,7 +590,7 @@ fn check_tracked(
     dirty: &mut bool,
 ) {
     option_row(ui, name, description, |ui| {
-        if ui.checkbox(value, "Enabled").changed() {
+        if ui.checkbox(value, tr!("Enabled")).changed() {
             *dirty = true;
         }
     });
@@ -622,9 +626,9 @@ fn browse_row(
     option_row(ui, name, description, |ui| {
         ui.horizontal(|ui| {
             let mut changed = ui.add(path_edit(value, ui.available_width())).changed();
-            if ui.button("Browse").clicked()
+            if ui.button(tr!("Browse")).clicked()
                 && let Some(path) = rfd::FileDialog::new()
-                    .set_title(format!("Select {}", name.trim_start_matches('-')))
+                    .set_title(trf!("Select {}", name.trim_start_matches('-')))
                     .pick_file()
             {
                 let picked = path.display().to_string();
@@ -667,9 +671,9 @@ fn optional_browse_row(
         ui.horizontal(|ui| {
             let mut text = value.clone().unwrap_or_default();
             let mut changed = ui.add(path_edit(&mut text, ui.available_width())).changed();
-            if ui.button("Browse").clicked()
+            if ui.button(tr!("Browse")).clicked()
                 && let Some(path) = rfd::FileDialog::new()
-                    .set_title(format!("Select {}", name.trim_start_matches('-')))
+                    .set_title(trf!("Select {}", name.trim_start_matches('-')))
                     .pick_file()
             {
                 let picked = path.display().to_string();
@@ -792,22 +796,22 @@ fn draw_page(ui: &mut egui::Ui, page: &str, properties: &mut GameProperties, dir
 fn page_core_config(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "Core Configuration Options",
-        "Control how MAME loads and saves configuration files",
+        tr!("Core Configuration Options"),
+        tr!("Control how MAME loads and saves configuration files"),
     );
 
     option_group(ui, None, |ui| {
         check_tracked(
             ui,
             "-readconfig",
-            "enable loading of configuration files",
+            tr!("enable loading of configuration files"),
             &mut p.miscellaneous.read_config,
             dirty,
         );
         check_tracked(
             ui,
             "-writeconfig",
-            "write configuration to (driver).ini on exit",
+            tr!("write configuration to (driver).ini on exit"),
             &mut p.miscellaneous.write_config,
             dirty,
         );
@@ -817,36 +821,36 @@ fn page_core_config(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool)
 fn page_core_state(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "Core State/Playback Options",
-        "Configure save states, recording, and playback features",
+        tr!("Core State/Playback Options"),
+        tr!("Configure save states, recording, and playback features"),
     );
 
-    option_group(ui, Some("Save States"), |ui| {
+    option_group(ui, Some(tr!("Save States")), |ui| {
         optional_text_row(
             ui,
             "-state",
-            "saved state to load",
+            tr!("saved state to load"),
             &mut p.miscellaneous.state_name,
             dirty,
         );
         check_tracked(
             ui,
             "-autosave",
-            "automatically restore state on start and save on exit for supported systems",
+            tr!("automatically restore state on start and save on exit for supported systems"),
             &mut p.miscellaneous.auto_save,
             dirty,
         );
         check_tracked(
             ui,
             "-rewind",
-            "enable rewind savestates",
+            tr!("enable rewind savestates"),
             &mut p.miscellaneous.rewind,
             dirty,
         );
         option_row(
             ui,
             "-rewind_capacity",
-            "rewind buffer size in megabytes",
+            tr!("rewind buffer size in megabytes"),
             |ui| {
                 if ui
                     .add(
@@ -862,25 +866,25 @@ fn page_core_state(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) 
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("Recording & Playback"), |ui| {
+    option_group(ui, Some(tr!("Recording & Playback")), |ui| {
         optional_browse_row(
             ui,
             "-playback",
-            "playback an input file",
+            tr!("playback an input file"),
             &mut p.miscellaneous.playback_file,
             dirty,
         );
         optional_browse_row(
             ui,
             "-record",
-            "record an input file",
+            tr!("record an input file"),
             &mut p.miscellaneous.record_file,
             dirty,
         );
         check_tracked(
             ui,
             "-exit_after_playback",
-            "close the program at the end of playback",
+            tr!("close the program at the end of playback"),
             &mut p.miscellaneous.exit_after,
             dirty,
         );
@@ -888,11 +892,11 @@ fn page_core_state(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) 
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("Artwork Options"), |ui| {
+    option_group(ui, Some(tr!("Artwork Options")), |ui| {
         check_tracked(
             ui,
             "-burnin",
-            "show burn-in effects",
+            tr!("show burn-in effects"),
             &mut p.miscellaneous.burnin,
             dirty,
         );
@@ -902,22 +906,22 @@ fn page_core_state(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) 
 fn page_core_performance(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "Core Performance Options",
-        "Optimize MAME's performance and emulation speed",
+        tr!("Core Performance Options"),
+        tr!("Optimize MAME's performance and emulation speed"),
     );
 
-    option_group(ui, Some("Frame Control"), |ui| {
+    option_group(ui, Some(tr!("Frame Control")), |ui| {
         check_tracked(
             ui,
             "-autoframeskip",
-            "enable automatic frameskip adjustment to maintain emulation speed",
+            tr!("enable automatic frameskip adjustment to maintain emulation speed"),
             &mut p.screen.auto_frameskip,
             dirty,
         );
         option_row(
             ui,
             "-frameskip",
-            "set frameskip to fixed value, 0-10 (upper limit with autoframeskip)",
+            tr!("set frameskip to fixed value, 0-10 (upper limit with autoframeskip)"),
             |ui| {
                 if ui
                     .add(egui::DragValue::new(&mut p.screen.frameskip_value).range(0..=10))
@@ -930,7 +934,7 @@ fn page_core_performance(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut 
         option_row(
             ui,
             "-seconds_to_run",
-            "number of emulated seconds to run before automatically exiting",
+            tr!("number of emulated seconds to run before automatically exiting"),
             |ui| {
                 let mut seconds = p.screen.seconds_to_run;
                 if ui
@@ -945,21 +949,21 @@ fn page_core_performance(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut 
         check_tracked(
             ui,
             "-throttle",
-            "throttle emulation to keep system running in sync with real time",
+            tr!("throttle emulation to keep system running in sync with real time"),
             &mut p.display.throttle,
             dirty,
         );
         check_tracked(
             ui,
             "-sleep",
-            "enable sleeping, which gives time back to other applications when idle",
+            tr!("enable sleeping, which gives time back to other applications when idle"),
             &mut p.screen.sleep_when_idle,
             dirty,
         );
         slider_tracked(
             ui,
             "-speed",
-            "controls the speed of gameplay, relative to realtime; smaller numbers are slower",
+            tr!("controls the speed of gameplay, relative to realtime; smaller numbers are slower"),
             &mut p.screen.emulation_speed,
             0.1..=10.0,
             0.1,
@@ -968,14 +972,16 @@ fn page_core_performance(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut 
         check_tracked(
             ui,
             "-refreshspeed",
-            "automatically adjust emulation speed to keep the emulated refresh rate slower than the host screen",
+            tr!(
+                "automatically adjust emulation speed to keep the emulated refresh rate slower than the host screen"
+            ),
             &mut p.screen.refresh_speed,
             dirty,
         );
         check_tracked(
             ui,
             "-lowlatency",
-            "draws new frame before throttling to reduce input latency",
+            tr!("draws new frame before throttling to reduce input latency"),
             &mut p.screen.low_latency,
             dirty,
         );
@@ -985,57 +991,59 @@ fn page_core_performance(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut 
 fn page_core_render(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "Core Render Options",
-        "Configure rendering and scaling options",
+        tr!("Core Render Options"),
+        tr!("Configure rendering and scaling options"),
     );
 
-    option_group(ui, Some("Scaling Options"), |ui| {
+    option_group(ui, Some(tr!("Scaling Options")), |ui| {
         check_tracked(
             ui,
             "-keepaspect",
-            "maintain aspect ratio when scaling to fill output screen/window",
+            tr!("maintain aspect ratio when scaling to fill output screen/window"),
             &mut p.display.enforce_aspect_ratio,
             dirty,
         );
         check_tracked(
             ui,
             "-unevenstretch",
-            "allow non-integer ratios when scaling to fill output screen/window horizontally or vertically",
+            tr!(
+                "allow non-integer ratios when scaling to fill output screen/window horizontally or vertically"
+            ),
             &mut p.display.use_non_integer_scaling,
             dirty,
         );
         check_tracked(
             ui,
             "-unevenstretchx",
-            "allow non-integer ratios when scaling to fill output screen/window horizontally",
+            tr!("allow non-integer ratios when scaling to fill output screen/window horizontally"),
             &mut p.display.stretch_only_x_axis,
             dirty,
         );
         check_tracked(
             ui,
             "-unevenstretchy",
-            "allow non-integer ratios when scaling to fill output screen/window vertically",
+            tr!("allow non-integer ratios when scaling to fill output screen/window vertically"),
             &mut p.display.stretch_only_y_axis,
             dirty,
         );
         check_tracked(
             ui,
             "-autostretchxy",
-            "automatically apply -unevenstretchx/y based on source native orientation",
+            tr!("automatically apply -unevenstretchx/y based on source native orientation"),
             &mut p.display.auto_select_stretch_axis,
             dirty,
         );
         check_tracked(
             ui,
             "-intoverscan",
-            "allow overscan on integer scaled targets",
+            tr!("allow overscan on integer scaled targets"),
             &mut p.display.overscan_on_targets,
             dirty,
         );
         option_row(
             ui,
             "-intscalex",
-            "set horizontal integer scale factor",
+            tr!("set horizontal integer scale factor"),
             |ui| {
                 if ui
                     .add(egui::DragValue::new(&mut p.display.horizontal_scale_factor).range(0..=10))
@@ -1048,7 +1056,7 @@ fn page_core_render(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool)
         option_row(
             ui,
             "-intscaley",
-            "set vertical integer scale factor",
+            tr!("set vertical integer scale factor"),
             |ui| {
                 if ui
                     .add(egui::DragValue::new(&mut p.display.vertical_scale_factor).range(0..=10))
@@ -1064,18 +1072,18 @@ fn page_core_render(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool)
 fn page_core_rotation(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "Core Rotation Options",
-        "Configure screen rotation and flipping",
+        tr!("Core Rotation Options"),
+        tr!("Configure screen rotation and flipping"),
     );
 
-    option_group(ui, Some("Rotation Settings"), |ui| {
+    option_group(ui, Some(tr!("Rotation Settings")), |ui| {
         option_row(
             ui,
             "-rotate",
-            "rotate the game screen according to the game's orientation when needed",
+            tr!("rotate the game screen according to the game's orientation when needed"),
             |ui| {
                 let mut rotate = rotate_enabled(p.display.rotation);
-                if ui.checkbox(&mut rotate, "Enabled").changed() {
+                if ui.checkbox(&mut rotate, tr!("Enabled")).changed() {
                     p.display.rotation = if rotate {
                         RotationMode::Default
                     } else {
@@ -1085,24 +1093,29 @@ fn page_core_rotation(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut boo
                 }
             },
         );
-        option_row(ui, "-ror", "rotate screen clockwise 90 degrees", |ui| {
-            let mut ror = p.display.rotation == RotationMode::Rotate90;
-            if ui.checkbox(&mut ror, "Enabled").changed() {
-                p.display.rotation = if ror {
-                    RotationMode::Rotate90
-                } else {
-                    RotationMode::Default
-                };
-                *dirty = true;
-            }
-        });
+        option_row(
+            ui,
+            "-ror",
+            tr!("rotate screen clockwise 90 degrees"),
+            |ui| {
+                let mut ror = p.display.rotation == RotationMode::Rotate90;
+                if ui.checkbox(&mut ror, tr!("Enabled")).changed() {
+                    p.display.rotation = if ror {
+                        RotationMode::Rotate90
+                    } else {
+                        RotationMode::Default
+                    };
+                    *dirty = true;
+                }
+            },
+        );
         option_row(
             ui,
             "-rol",
-            "rotate screen counterclockwise 90 degrees",
+            tr!("rotate screen counterclockwise 90 degrees"),
             |ui| {
                 let mut rol = p.display.rotation == RotationMode::Rotate270;
-                if ui.checkbox(&mut rol, "Enabled").changed() {
+                if ui.checkbox(&mut rol, tr!("Enabled")).changed() {
                     p.display.rotation = if rol {
                         RotationMode::Rotate270
                     } else {
@@ -1115,28 +1128,28 @@ fn page_core_rotation(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut boo
         check_tracked(
             ui,
             "-autoror",
-            "automatically rotate screen clockwise 90 degrees if vertical",
+            tr!("automatically rotate screen clockwise 90 degrees if vertical"),
             &mut p.display.auto_rotate_right,
             dirty,
         );
         check_tracked(
             ui,
             "-autorol",
-            "automatically rotate screen counterclockwise 90 degrees if vertical",
+            tr!("automatically rotate screen counterclockwise 90 degrees if vertical"),
             &mut p.display.auto_rotate_left,
             dirty,
         );
         check_tracked(
             ui,
             "-flipx",
-            "flip screen left-right",
+            tr!("flip screen left-right"),
             &mut p.display.flip_screen_left_right,
             dirty,
         );
         check_tracked(
             ui,
             "-flipy",
-            "flip screen upside-down",
+            tr!("flip screen upside-down"),
             &mut p.display.flip_screen_upside_down,
             dirty,
         );
@@ -1146,29 +1159,29 @@ fn page_core_rotation(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut boo
 fn page_core_artwork(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "Core Artwork Options",
-        "Configure artwork display settings",
+        tr!("Core Artwork Options"),
+        tr!("Configure artwork display settings"),
     );
 
-    option_group(ui, Some("Artwork Settings"), |ui| {
+    option_group(ui, Some(tr!("Artwork Settings")), |ui| {
         check_tracked(
             ui,
             "-artwork_crop",
-            "crop artwork so emulated screen image fills output screen/window in one axis",
+            tr!("crop artwork so emulated screen image fills output screen/window in one axis"),
             &mut p.miscellaneous.crop,
             dirty,
         );
         optional_text_row(
             ui,
             "-fallback_artwork",
-            "fallback artwork if no external artwork or internal driver layout defined",
+            tr!("fallback artwork if no external artwork or internal driver layout defined"),
             &mut p.miscellaneous.fallback_artwork,
             dirty,
         );
         optional_text_row(
             ui,
             "-override_artwork",
-            "override artwork for external artwork and internal driver layout",
+            tr!("override artwork for external artwork and internal driver layout"),
             &mut p.miscellaneous.override_artwork,
             dirty,
         );
@@ -1178,15 +1191,15 @@ fn page_core_artwork(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool
 fn page_core_screen(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "Core Screen Options",
-        "Configure screen display settings",
+        tr!("Core Screen Options"),
+        tr!("Configure screen display settings"),
     );
 
-    option_group(ui, Some("Display Settings"), |ui| {
+    option_group(ui, Some(tr!("Display Settings")), |ui| {
         slider_tracked(
             ui,
             "-brightness",
-            "default game screen brightness correction",
+            tr!("default game screen brightness correction"),
             &mut p.display.brightness_correction,
             0.1..=2.0,
             0.1,
@@ -1195,7 +1208,7 @@ fn page_core_screen(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool)
         slider_tracked(
             ui,
             "-contrast",
-            "default game screen contrast correction",
+            tr!("default game screen contrast correction"),
             &mut p.display.contrast_correction,
             0.1..=2.0,
             0.1,
@@ -1204,7 +1217,7 @@ fn page_core_screen(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool)
         slider_tracked(
             ui,
             "-gamma",
-            "default game screen gamma correction",
+            tr!("default game screen gamma correction"),
             &mut p.display.gamma_correction,
             0.1..=3.0,
             0.1,
@@ -1213,7 +1226,7 @@ fn page_core_screen(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool)
         slider_tracked(
             ui,
             "-pause_brightness",
-            "amount to scale the screen brightness when paused",
+            tr!("amount to scale the screen brightness when paused"),
             &mut p.display.pause_brightness,
             0.0..=1.0,
             0.05,
@@ -1222,7 +1235,7 @@ fn page_core_screen(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool)
         optional_browse_row(
             ui,
             "-effect",
-            "name of a PNG file to use for visual effects, or 'none'",
+            tr!("name of a PNG file to use for visual effects, or 'none'"),
             &mut p.screen.effect,
             dirty,
         );
@@ -1232,15 +1245,15 @@ fn page_core_screen(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool)
 fn page_core_vector(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "Core Vector Options",
-        "Configure vector display settings",
+        tr!("Core Vector Options"),
+        tr!("Configure vector display settings"),
     );
 
-    option_group(ui, Some("Vector Display"), |ui| {
+    option_group(ui, Some(tr!("Vector Display")), |ui| {
         option_row(
             ui,
             "-beam_width_min",
-            "set vector beam width minimum",
+            tr!("set vector beam width minimum"),
             |ui| {
                 if ui
                     .add(egui::Slider::new(&mut p.screen.beam_width_min, 0.1..=5.0).step_by(0.1))
@@ -1253,7 +1266,7 @@ fn page_core_vector(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool)
         option_row(
             ui,
             "-beam_width_max",
-            "set vector beam width maximum",
+            tr!("set vector beam width maximum"),
             |ui| {
                 if ui
                     .add(egui::Slider::new(&mut p.screen.beam_width_max, 0.1..=5.0).step_by(0.1))
@@ -1266,7 +1279,7 @@ fn page_core_vector(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool)
         option_row(
             ui,
             "-beam_dot_size",
-            "set vector beam size for dots",
+            tr!("set vector beam size for dots"),
             |ui| {
                 if ui
                     .add(egui::Slider::new(&mut p.screen.beam_dot_size, 0.1..=5.0).step_by(0.1))
@@ -1279,7 +1292,7 @@ fn page_core_vector(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool)
         option_row(
             ui,
             "-beam_intensity_weight",
-            "set vector beam intensity weight",
+            tr!("set vector beam intensity weight"),
             |ui| {
                 if ui
                     .add(
@@ -1292,7 +1305,7 @@ fn page_core_vector(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool)
                 }
             },
         );
-        option_row(ui, "-flicker", "set vector flicker effect", |ui| {
+        option_row(ui, "-flicker", tr!("set vector flicker effect"), |ui| {
             if ui
                 .add(egui::Slider::new(&mut p.screen.flicker, 0..=100))
                 .changed()
@@ -1304,95 +1317,109 @@ fn page_core_vector(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool)
 }
 
 fn page_core_sound(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
-    page_header(ui, "Core Sound Options", "Configure audio output settings");
+    page_header(
+        ui,
+        tr!("Core Sound Options"),
+        tr!("Configure audio output settings"),
+    );
 
-    option_group(ui, Some("Audio Settings"), |ui| {
-        option_row(ui, "-samplerate", "set sound output sample rate", |ui| {
-            let mut sample_rate = p.sound.sample_rate;
-            egui::ComboBox::from_id_salt("samplerate")
-                .selected_text(format!("{} Hz", sample_rate))
-                .show_ui(ui, |ui| {
-                    if ui
-                        .selectable_value(&mut sample_rate, 11025, "11025 Hz")
-                        .clicked()
-                    {
-                        p.sound.sample_rate = sample_rate;
-                        *dirty = true;
-                    }
-                    if ui
-                        .selectable_value(&mut sample_rate, 22050, "22050 Hz")
-                        .clicked()
-                    {
-                        p.sound.sample_rate = sample_rate;
-                        *dirty = true;
-                    }
-                    if ui
-                        .selectable_value(&mut sample_rate, 44100, "44100 Hz")
-                        .clicked()
-                    {
-                        p.sound.sample_rate = sample_rate;
-                        *dirty = true;
-                    }
-                    if ui
-                        .selectable_value(&mut sample_rate, 48000, "48000 Hz")
-                        .clicked()
-                    {
-                        p.sound.sample_rate = sample_rate;
-                        *dirty = true;
-                    }
-                });
-        });
+    option_group(ui, Some(tr!("Audio Settings")), |ui| {
+        option_row(
+            ui,
+            "-samplerate",
+            tr!("set sound output sample rate"),
+            |ui| {
+                let mut sample_rate = p.sound.sample_rate;
+                egui::ComboBox::from_id_salt("samplerate")
+                    .selected_text(format!("{} Hz", sample_rate))
+                    .show_ui(ui, |ui| {
+                        if ui
+                            .selectable_value(&mut sample_rate, 11025, tr!("11025 Hz"))
+                            .clicked()
+                        {
+                            p.sound.sample_rate = sample_rate;
+                            *dirty = true;
+                        }
+                        if ui
+                            .selectable_value(&mut sample_rate, 22050, tr!("22050 Hz"))
+                            .clicked()
+                        {
+                            p.sound.sample_rate = sample_rate;
+                            *dirty = true;
+                        }
+                        if ui
+                            .selectable_value(&mut sample_rate, 44100, tr!("44100 Hz"))
+                            .clicked()
+                        {
+                            p.sound.sample_rate = sample_rate;
+                            *dirty = true;
+                        }
+                        if ui
+                            .selectable_value(&mut sample_rate, 48000, tr!("48000 Hz"))
+                            .clicked()
+                        {
+                            p.sound.sample_rate = sample_rate;
+                            *dirty = true;
+                        }
+                    });
+            },
+        );
         check_tracked(
             ui,
             "-samples",
-            "enable the use of external samples if available",
+            tr!("enable the use of external samples if available"),
             &mut p.sound.use_samples,
             dirty,
         );
-        option_row(ui, "-volume", "sound volume in decibels (-32 to 0)", |ui| {
-            if ui
-                .add(egui::Slider::new(&mut p.sound.volume_attenuation, -32..=0))
-                .changed()
-            {
-                *dirty = true;
-            }
-        });
+        option_row(
+            ui,
+            "-volume",
+            tr!("sound volume in decibels (-32 to 0)"),
+            |ui| {
+                if ui
+                    .add(egui::Slider::new(&mut p.sound.volume_attenuation, -32..=0))
+                    .changed()
+                {
+                    *dirty = true;
+                }
+            },
+        );
     });
 }
 
 fn page_core_input(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "Core Input Options",
-        "Configure input device settings and mappings",
+        tr!("Core Input Options"),
+        tr!("Configure input device settings and mappings"),
     );
 
-    option_group(ui, Some("Keyboard Settings"), |ui| {
+    option_group(ui, Some(tr!("Keyboard Settings")), |ui| {
         check_tracked(
             ui,
             "-multikeyboard",
-            "enable separate input from each keyboard device (if present)",
+            tr!("enable separate input from each keyboard device (if present)"),
             &mut p.miscellaneous.multi_keyboard,
             dirty,
         );
         check_tracked(
             ui,
             "-multimouse",
-            "enable separate input from each mouse device (if present)",
+            tr!("enable separate input from each mouse device (if present)"),
             &mut p.miscellaneous.multi_mouse,
             dirty,
         );
         check_tracked(
             ui,
             "-steadykey",
-            "enable steadykey support",
+            tr!("enable steadykey support"),
             &mut p.miscellaneous.steady_key,
             dirty,
         );
         check_tracked(
             ui,
             "-ui_active",
-            "enable user interface on top of emulated keyboard (if present)",
+            tr!("enable user interface on top of emulated keyboard (if present)"),
             &mut p.miscellaneous.ui_active,
             dirty,
         );
@@ -1400,18 +1427,18 @@ fn page_core_input(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) 
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("Joystick Settings"), |ui| {
+    option_group(ui, Some(tr!("Joystick Settings")), |ui| {
         text_row(
             ui,
             "-joystick_map",
-            "explicit joystick map, or auto to auto-select",
+            tr!("explicit joystick map, or auto to auto-select"),
             &mut p.miscellaneous.joystick_map,
             dirty,
         );
         option_row(
             ui,
             "-joystick_deadzone",
-            "center deadzone range for joystick where change is ignored (0.0 center, 1.0 end)",
+            tr!("center deadzone range for joystick where change is ignored (0.0 center, 1.0 end)"),
             |ui| {
                 if ui
                     .add(
@@ -1427,7 +1454,9 @@ fn page_core_input(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) 
         option_row(
             ui,
             "-joystick_saturation",
-            "end of axis saturation range for joystick where change is ignored (0.0 center, 1.0 end)",
+            tr!(
+                "end of axis saturation range for joystick where change is ignored (0.0 center, 1.0 end)"
+            ),
             |ui| {
                 if ui
                     .add(
@@ -1443,7 +1472,7 @@ fn page_core_input(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) 
         option_row(
             ui,
             "-joystick_threshold",
-            "threshold for joystick to be considered active as a switch (0.0 center, 1.0 end)",
+            tr!("threshold for joystick to be considered active as a switch (0.0 center, 1.0 end)"),
             |ui| {
                 if ui
                     .add(
@@ -1459,7 +1488,7 @@ fn page_core_input(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) 
         check_tracked(
             ui,
             "-joystick_contradictory",
-            "enable contradictory direction digital joystick input at the same time",
+            tr!("enable contradictory direction digital joystick input at the same time"),
             &mut p.miscellaneous.contradictory,
             dirty,
         );
@@ -1467,18 +1496,18 @@ fn page_core_input(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) 
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("Other Input Settings"), |ui| {
+    option_group(ui, Some(tr!("Other Input Settings")), |ui| {
         check_tracked(
             ui,
             "-natural",
-            "specifies whether to use a natural keyboard or not",
+            tr!("specifies whether to use a natural keyboard or not"),
             &mut p.miscellaneous.natural,
             dirty,
         );
         option_row(
             ui,
             "-coin_impulse",
-            "set coin impulse time (n<0 disable impulse, n==0 obey driver, 0<n set time n)",
+            tr!("set coin impulse time (n<0 disable impulse, n==0 obey driver, 0<n set time n)"),
             |ui| {
                 if ui
                     .add(egui::DragValue::new(&mut p.miscellaneous.coin_impulse).range(-1..=100))
@@ -1494,15 +1523,15 @@ fn page_core_input(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) 
 fn page_core_input_auto(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "Core Input Automatic Enable Options",
-        "Configure automatic input device selection based on game controls",
+        tr!("Core Input Automatic Enable Options"),
+        tr!("Configure automatic input device selection based on game controls"),
     );
 
-    option_group(ui, Some("Auto Device Selection"), |ui| {
+    option_group(ui, Some(tr!("Auto Device Selection")), |ui| {
         option_row(
             ui,
             "-paddle_device",
-            "enable (none|keyboard|mouse|lightgun|joystick) if a paddle control is present",
+            tr!("enable (none|keyboard|mouse|lightgun|joystick) if a paddle control is present"),
             |ui| {
                 auto_device_combo(
                     ui,
@@ -1515,7 +1544,9 @@ fn page_core_input_auto(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut b
         option_row(
             ui,
             "-adstick_device",
-            "enable (none|keyboard|mouse|lightgun|joystick) if an analog joystick control is present",
+            tr!(
+                "enable (none|keyboard|mouse|lightgun|joystick) if an analog joystick control is present"
+            ),
             |ui| {
                 auto_device_combo(
                     ui,
@@ -1528,7 +1559,7 @@ fn page_core_input_auto(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut b
         option_row(
             ui,
             "-pedal_device",
-            "enable (none|keyboard|mouse|lightgun|joystick) if a pedal control is present",
+            tr!("enable (none|keyboard|mouse|lightgun|joystick) if a pedal control is present"),
             |ui| {
                 auto_device_combo(ui, "pedal_device", &mut p.miscellaneous.pedal_device, dirty);
             },
@@ -1536,7 +1567,7 @@ fn page_core_input_auto(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut b
         option_row(
             ui,
             "-dial_device",
-            "enable (none|keyboard|mouse|lightgun|joystick) if a dial control is present",
+            tr!("enable (none|keyboard|mouse|lightgun|joystick) if a dial control is present"),
             |ui| {
                 auto_device_combo(ui, "dial_device", &mut p.miscellaneous.dial_device, dirty);
             },
@@ -1544,7 +1575,7 @@ fn page_core_input_auto(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut b
         option_row(
             ui,
             "-trackball_device",
-            "enable (none|keyboard|mouse|lightgun|joystick) if a trackball control is present",
+            tr!("enable (none|keyboard|mouse|lightgun|joystick) if a trackball control is present"),
             |ui| {
                 auto_device_combo(
                     ui,
@@ -1557,7 +1588,7 @@ fn page_core_input_auto(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut b
         option_row(
             ui,
             "-lightgun_device",
-            "enable (none|keyboard|mouse|lightgun|joystick) if a lightgun control is present",
+            tr!("enable (none|keyboard|mouse|lightgun|joystick) if a lightgun control is present"),
             |ui| {
                 auto_device_combo(
                     ui,
@@ -1570,7 +1601,9 @@ fn page_core_input_auto(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut b
         option_row(
             ui,
             "-positional_device",
-            "enable (none|keyboard|mouse|lightgun|joystick) if a positional control is present",
+            tr!(
+                "enable (none|keyboard|mouse|lightgun|joystick) if a positional control is present"
+            ),
             |ui| {
                 auto_device_combo(
                     ui,
@@ -1583,7 +1616,7 @@ fn page_core_input_auto(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut b
         option_row(
             ui,
             "-mouse_device",
-            "enable (none|keyboard|mouse|lightgun|joystick) if a mouse control is present",
+            tr!("enable (none|keyboard|mouse|lightgun|joystick) if a mouse control is present"),
             |ui| {
                 auto_device_combo(ui, "mouse_device", &mut p.miscellaneous.mouse_device, dirty);
             },
@@ -1594,57 +1627,57 @@ fn page_core_input_auto(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut b
 fn page_core_debug(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "Core Debugging Options",
-        "Configure debugging and logging features",
+        tr!("Core Debugging Options"),
+        tr!("Configure debugging and logging features"),
     );
 
-    option_group(ui, Some("Debugging"), |ui| {
+    option_group(ui, Some(tr!("Debugging")), |ui| {
         check_tracked(
             ui,
             "-verbose",
-            "display additional diagnostic information",
+            tr!("display additional diagnostic information"),
             &mut p.miscellaneous.verbose,
             dirty,
         );
         check_tracked(
             ui,
             "-log",
-            "generate an error.log file",
+            tr!("generate an error.log file"),
             &mut p.miscellaneous.log,
             dirty,
         );
         check_tracked(
             ui,
             "-oslog",
-            "output error.log data to the system debugger",
+            tr!("output error.log data to the system debugger"),
             &mut p.miscellaneous.oslog,
             dirty,
         );
         check_tracked(
             ui,
             "-debug",
-            "enable/disable debugger",
+            tr!("enable/disable debugger"),
             &mut p.miscellaneous.debug,
             dirty,
         );
         check_tracked(
             ui,
             "-update_in_pause",
-            "keep calling video updates while in pause",
+            tr!("keep calling video updates while in pause"),
             &mut p.miscellaneous.update_pause,
             dirty,
         );
         optional_browse_row(
             ui,
             "-debugscript",
-            "script for debugger",
+            tr!("script for debugger"),
             &mut p.miscellaneous.debug_script,
             dirty,
         );
         check_tracked(
             ui,
             "-debuglog",
-            "write debug console output to debug.log",
+            tr!("write debug console output to debug.log"),
             &mut p.miscellaneous.debuglog,
             dirty,
         );
@@ -1654,68 +1687,68 @@ fn page_core_debug(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) 
 fn page_core_misc(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "Core Miscellaneous Options",
-        "Configure various system and UI settings",
+        tr!("Core Miscellaneous Options"),
+        tr!("Configure various system and UI settings"),
     );
 
-    option_group(ui, Some("System Settings"), |ui| {
+    option_group(ui, Some(tr!("System Settings")), |ui| {
         check_tracked(
             ui,
             "-drc",
-            "enable DRC CPU core if available",
+            tr!("enable DRC CPU core if available"),
             &mut p.miscellaneous.drc,
             dirty,
         );
         check_tracked(
             ui,
             "-drc_use_c",
-            "force DRC to use C backend",
+            tr!("force DRC to use C backend"),
             &mut p.miscellaneous.drc_c,
             dirty,
         );
         check_tracked(
             ui,
             "-drc_log_uml",
-            "write DRC UML disassembly log",
+            tr!("write DRC UML disassembly log"),
             &mut p.miscellaneous.log_uml,
             dirty,
         );
         check_tracked(
             ui,
             "-drc_log_native",
-            "write DRC native disassembly log",
+            tr!("write DRC native disassembly log"),
             &mut p.miscellaneous.log_native,
             dirty,
         );
         optional_text_row(
             ui,
             "-bios",
-            "select the system BIOS to use",
+            tr!("select the system BIOS to use"),
             &mut p.miscellaneous.bios,
             dirty,
         );
         check_tracked(
             ui,
             "-cheat",
-            "enable cheat subsystem",
+            tr!("enable cheat subsystem"),
             &mut p.miscellaneous.cheat,
             dirty,
         );
         check_tracked(
             ui,
             "-skip_gameinfo",
-            "skip displaying the system information screen at startup",
+            tr!("skip displaying the system information screen at startup"),
             &mut p.miscellaneous.skip,
             dirty,
         );
         optional_text_row(
             ui,
             "-ramsize",
-            "size of RAM (if supported by driver)",
+            tr!("size of RAM (if supported by driver)"),
             &mut p.miscellaneous.ram_size,
             dirty,
         );
-        option_row(ui, "-nvram_save", "save NVRAM data on exit", |ui| {
+        option_row(ui, "-nvram_save", tr!("save NVRAM data on exit"), |ui| {
             let mut changed = false;
             egui::ComboBox::from_id_salt("nvram_save")
                 .selected_text(p.miscellaneous.nvram_save.label())
@@ -1734,15 +1767,15 @@ fn page_core_misc(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("UI Settings"), |ui| {
+    option_group(ui, Some(tr!("UI Settings")), |ui| {
         optional_text_row(
             ui,
             "-uifont",
-            "specify a font to use",
+            tr!("specify a font to use"),
             &mut p.miscellaneous.ui_font,
             dirty,
         );
-        option_row(ui, "-ui", "type of UI (simple|cabinet)", |ui| {
+        option_row(ui, "-ui", tr!("type of UI (simple|cabinet)"), |ui| {
             let mut changed = false;
             egui::ComboBox::from_id_salt("ui_type")
                 .selected_text(p.miscellaneous.ui_type.label())
@@ -1764,35 +1797,35 @@ fn page_core_misc(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
         check_tracked(
             ui,
             "-confirm_quit",
-            "ask for confirmation before exiting",
+            tr!("ask for confirmation before exiting"),
             &mut p.miscellaneous.confirm,
             dirty,
         );
         check_tracked(
             ui,
             "-ui_mouse",
-            "display UI mouse cursor",
+            tr!("display UI mouse cursor"),
             &mut p.miscellaneous.ui_mouse,
             dirty,
         );
         optional_text_row(
             ui,
             "-language",
-            "specify the language to use",
+            tr!("specify the language to use"),
             &mut p.miscellaneous.language,
             dirty,
         );
         check_tracked(
             ui,
             "-console",
-            "enable console output",
+            tr!("enable console output"),
             &mut p.miscellaneous.console,
             dirty,
         );
         check_tracked(
             ui,
             "-switchres",
-            "enable switchres support",
+            tr!("enable switchres support"),
             &mut p.miscellaneous.switchres,
             dirty,
         );
@@ -1802,22 +1835,22 @@ fn page_core_misc(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 fn page_scripting(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "Scripting Options",
-        "Configure Lua scripting and plugin settings",
+        tr!("Scripting Options"),
+        tr!("Configure Lua scripting and plugin settings"),
     );
 
-    option_group(ui, Some("Scripting Settings"), |ui| {
+    option_group(ui, Some(tr!("Scripting Settings")), |ui| {
         optional_text_row(
             ui,
             "-autoboot_command",
-            "command to execute after machine boot",
+            tr!("command to execute after machine boot"),
             &mut p.miscellaneous.autoboot_command,
             dirty,
         );
         option_row(
             ui,
             "-autoboot_delay",
-            "delay before executing autoboot command (seconds)",
+            tr!("delay before executing autoboot command (seconds)"),
             |ui| {
                 if ui
                     .add(egui::DragValue::new(&mut p.miscellaneous.autoboot_delay).range(0..=60))
@@ -1830,35 +1863,35 @@ fn page_scripting(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
         optional_browse_row(
             ui,
             "-autoboot_script",
-            "Lua script to execute after machine boot",
+            tr!("Lua script to execute after machine boot"),
             &mut p.miscellaneous.autoboot_script,
             dirty,
         );
         check_tracked(
             ui,
             "-console",
-            "enable emulator Lua console",
+            tr!("enable emulator Lua console"),
             &mut p.miscellaneous.console,
             dirty,
         );
         check_tracked(
             ui,
             "-plugins",
-            "enable Lua plugin support",
+            tr!("enable Lua plugin support"),
             &mut p.miscellaneous.plugins,
             dirty,
         );
         optional_text_row(
             ui,
             "-plugin",
-            "list of plugins to enable",
+            tr!("list of plugins to enable"),
             &mut p.miscellaneous.plugin,
             dirty,
         );
         optional_text_row(
             ui,
             "-noplugin",
-            "list of plugins to disable",
+            tr!("list of plugins to disable"),
             &mut p.miscellaneous.noplugin,
             dirty,
         );
@@ -1868,15 +1901,15 @@ fn page_scripting(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 fn page_osd_input_mapping(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "OSD Input Mapping Options",
-        "Configure input mapping and controller settings",
+        tr!("OSD Input Mapping Options"),
+        tr!("Configure input mapping and controller settings"),
     );
 
-    option_group(ui, Some("Input Mapping"), |ui| {
+    option_group(ui, Some(tr!("Input Mapping")), |ui| {
         option_row(
             ui,
             "-uimodekey",
-            "key to enable/disable MAME controls when emulated system has keyboard inputs",
+            tr!("key to enable/disable MAME controls when emulated system has keyboard inputs"),
             |ui| {
                 let mut ui_mode_key = p.osd_options.ui_mode_key.clone().unwrap_or_default();
                 if ui.text_edit_singleline(&mut ui_mode_key).changed() {
@@ -1892,17 +1925,17 @@ fn page_osd_input_mapping(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut
         optional_browse_row(
             ui,
             "-controller_map",
-            "game controller mapping file",
+            tr!("game controller mapping file"),
             &mut p.osd_options.controller_map_file,
             dirty,
         );
         option_row(
             ui,
             "-background_input",
-            "don't ignore input when losing UI focus",
+            tr!("don't ignore input when losing UI focus"),
             |ui| {
                 if ui
-                    .checkbox(&mut p.osd_options.background_input, "Enabled")
+                    .checkbox(&mut p.osd_options.background_input, tr!("Enabled"))
                     .changed()
                 {
                     *dirty = true;
@@ -1913,18 +1946,22 @@ fn page_osd_input_mapping(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut
 }
 
 fn page_osd_fonts(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
-    page_header(ui, "OSD Font Options", "Configure font provider settings");
+    page_header(
+        ui,
+        tr!("OSD Font Options"),
+        tr!("Configure font provider settings"),
+    );
 
-    option_group(ui, Some("Font Settings"), |ui| {
+    option_group(ui, Some(tr!("Font Settings")), |ui| {
         option_row(
             ui,
             "-uifontprovider",
-            "provider for UI font: auto, sdl or none",
+            tr!("provider for UI font: auto, sdl or none"),
             |ui| {
                 let selected = match p.osd_options.ui_font_provider {
-                    OSDProvider::Auto => "Auto",
-                    OSDProvider::SDL => "SDL",
-                    OSDProvider::None => "None",
+                    OSDProvider::Auto => tr!("Auto"),
+                    OSDProvider::SDL => tr!("SDL"),
+                    OSDProvider::None => tr!("None"),
                 };
                 egui::ComboBox::from_id_salt("uifontprovider")
                     .selected_text(selected)
@@ -1934,21 +1971,21 @@ fn page_osd_fonts(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
                             .selectable_value(
                                 &mut p.osd_options.ui_font_provider,
                                 OSDProvider::Auto,
-                                "Auto",
+                                tr!("Auto"),
                             )
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.osd_options.ui_font_provider,
                                 OSDProvider::SDL,
-                                "SDL",
+                                tr!("SDL"),
                             )
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.osd_options.ui_font_provider,
                                 OSDProvider::None,
-                                "None",
+                                tr!("None"),
                             )
                             .changed();
                         if changed {
@@ -1963,20 +2000,20 @@ fn page_osd_fonts(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 fn page_osd_output(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "OSD Output Options",
-        "Configure output notification settings",
+        tr!("OSD Output Options"),
+        tr!("Configure output notification settings"),
     );
 
-    option_group(ui, Some("Output Settings"), |ui| {
+    option_group(ui, Some(tr!("Output Settings")), |ui| {
         option_row(
             ui,
             "-output",
-            "provider for output notifications: none, console or network",
+            tr!("provider for output notifications: none, console or network"),
             |ui| {
                 let selected = match p.osd_options.output_provider {
-                    OutputProvider::None => "None",
-                    OutputProvider::Console => "Console",
-                    OutputProvider::Network => "Network",
+                    OutputProvider::None => tr!("None"),
+                    OutputProvider::Console => tr!("Console"),
+                    OutputProvider::Network => tr!("Network"),
                 };
                 egui::ComboBox::from_id_salt("output")
                     .selected_text(selected)
@@ -1986,21 +2023,21 @@ fn page_osd_output(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) 
                             .selectable_value(
                                 &mut p.osd_options.output_provider,
                                 OutputProvider::None,
-                                "None",
+                                tr!("None"),
                             )
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.osd_options.output_provider,
                                 OutputProvider::Console,
-                                "Console",
+                                tr!("Console"),
                             )
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.osd_options.output_provider,
                                 OutputProvider::Network,
-                                "Network",
+                                tr!("Network"),
                             )
                             .changed();
                         if changed {
@@ -2015,15 +2052,15 @@ fn page_osd_output(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) 
 fn page_osd_input_providers(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "OSD Input Provider Options",
-        "Configure input device providers",
+        tr!("OSD Input Provider Options"),
+        tr!("Configure input device providers"),
     );
 
-    option_group(ui, Some("Input Providers"), |ui| {
+    option_group(ui, Some(tr!("Input Providers")), |ui| {
         option_row(
             ui,
             "-keyboardprovider",
-            "provider for keyboard input: auto, sdl or none",
+            tr!("provider for keyboard input: auto, sdl or none"),
             |ui| {
                 ui.horizontal(|ui| {
                     let mut changed = false;
@@ -2031,21 +2068,21 @@ fn page_osd_input_providers(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &m
                         .radio_value(
                             &mut p.osd_options.keyboard_provider,
                             OSDProvider::Auto,
-                            "Auto",
+                            tr!("Auto"),
                         )
                         .changed();
                     changed |= ui
                         .radio_value(
                             &mut p.osd_options.keyboard_provider,
                             OSDProvider::SDL,
-                            "SDL",
+                            tr!("SDL"),
                         )
                         .changed();
                     changed |= ui
                         .radio_value(
                             &mut p.osd_options.keyboard_provider,
                             OSDProvider::None,
-                            "None",
+                            tr!("None"),
                         )
                         .changed();
                     if changed {
@@ -2057,18 +2094,30 @@ fn page_osd_input_providers(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &m
         option_row(
             ui,
             "-mouseprovider",
-            "provider for mouse input: auto, sdl or none",
+            tr!("provider for mouse input: auto, sdl or none"),
             |ui| {
                 ui.horizontal(|ui| {
                     let mut changed = false;
                     changed |= ui
-                        .radio_value(&mut p.osd_options.mouse_provider, OSDProvider::Auto, "Auto")
+                        .radio_value(
+                            &mut p.osd_options.mouse_provider,
+                            OSDProvider::Auto,
+                            tr!("Auto"),
+                        )
                         .changed();
                     changed |= ui
-                        .radio_value(&mut p.osd_options.mouse_provider, OSDProvider::SDL, "SDL")
+                        .radio_value(
+                            &mut p.osd_options.mouse_provider,
+                            OSDProvider::SDL,
+                            tr!("SDL"),
+                        )
                         .changed();
                     changed |= ui
-                        .radio_value(&mut p.osd_options.mouse_provider, OSDProvider::None, "None")
+                        .radio_value(
+                            &mut p.osd_options.mouse_provider,
+                            OSDProvider::None,
+                            tr!("None"),
+                        )
                         .changed();
                     if changed {
                         *dirty = true;
@@ -2079,7 +2128,7 @@ fn page_osd_input_providers(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &m
         option_row(
             ui,
             "-lightgunprovider",
-            "provider for lightgun input: auto, sdl, x11 or none",
+            tr!("provider for lightgun input: auto, sdl, x11 or none"),
             |ui| {
                 ui.horizontal(|ui| {
                     let mut changed = false;
@@ -2087,14 +2136,14 @@ fn page_osd_input_providers(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &m
                         .radio_value(
                             &mut p.osd_options.lightgun_provider,
                             LightgunProvider::Auto,
-                            "Auto",
+                            tr!("Auto"),
                         )
                         .changed();
                     changed |= ui
                         .radio_value(
                             &mut p.osd_options.lightgun_provider,
                             LightgunProvider::SDL,
-                            "SDL",
+                            tr!("SDL"),
                         )
                         .changed();
                     changed |= ui
@@ -2108,7 +2157,7 @@ fn page_osd_input_providers(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &m
                         .radio_value(
                             &mut p.osd_options.lightgun_provider,
                             LightgunProvider::None,
-                            "None",
+                            tr!("None"),
                         )
                         .changed();
                     if changed {
@@ -2120,7 +2169,7 @@ fn page_osd_input_providers(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &m
         option_row(
             ui,
             "-joystickprovider",
-            "provider for joystick input: auto, sdlgame, sdljoy or none",
+            tr!("provider for joystick input: auto, sdlgame, sdljoy or none"),
             |ui| {
                 ui.horizontal(|ui| {
                     let mut changed = false;
@@ -2128,28 +2177,28 @@ fn page_osd_input_providers(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &m
                         .radio_value(
                             &mut p.osd_options.joystick_provider,
                             JoystickProvider::Auto,
-                            "Auto",
+                            tr!("Auto"),
                         )
                         .changed();
                     changed |= ui
                         .radio_value(
                             &mut p.osd_options.joystick_provider,
                             JoystickProvider::SDLGame,
-                            "SDL Game",
+                            tr!("SDL Game"),
                         )
                         .changed();
                     changed |= ui
                         .radio_value(
                             &mut p.osd_options.joystick_provider,
                             JoystickProvider::SDLJoy,
-                            "SDL Joy",
+                            tr!("SDL Joy"),
                         )
                         .changed();
                     changed |= ui
                         .radio_value(
                             &mut p.osd_options.joystick_provider,
                             JoystickProvider::None,
-                            "None",
+                            tr!("None"),
                         )
                         .changed();
                     if changed {
@@ -2164,15 +2213,15 @@ fn page_osd_input_providers(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &m
 fn page_osd_debugging(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "OSD Debugging Options",
-        "Configure OSD-specific debugging features",
+        tr!("OSD Debugging Options"),
+        tr!("Configure OSD-specific debugging features"),
     );
 
-    option_group(ui, Some("OSD Debug Settings"), |ui| {
+    option_group(ui, Some(tr!("OSD Debug Settings")), |ui| {
         option_row(
             ui,
             "-debugger",
-            "debugger used: qt, imgui, gdbstub or none",
+            tr!("debugger used: qt, imgui, gdbstub or none"),
             |ui| {
                 let mut changed = false;
                 egui::ComboBox::from_id_salt("debugger")
@@ -2196,14 +2245,14 @@ fn page_osd_debugging(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut boo
         text_row(
             ui,
             "-debugger_host",
-            "address to bind to for gdbstub debugger",
+            tr!("address to bind to for gdbstub debugger"),
             &mut p.osd_options.debugger_host,
             dirty,
         );
         option_row(
             ui,
             "-debugger_port",
-            "port to use for gdbstub debugger",
+            tr!("port to use for gdbstub debugger"),
             |ui| {
                 if ui
                     .add(egui::DragValue::new(&mut p.osd_options.debugger_port).range(1024..=65535))
@@ -2216,14 +2265,14 @@ fn page_osd_debugging(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut boo
         optional_text_row(
             ui,
             "-debugger_font",
-            "font to use for debugger views",
+            tr!("font to use for debugger views"),
             &mut p.osd_options.debugger_font,
             dirty,
         );
         option_row(
             ui,
             "-debugger_font_size",
-            "font size to use for debugger views",
+            tr!("font size to use for debugger views"),
             |ui| {
                 if ui
                     .add(egui::DragValue::new(&mut p.osd_options.debugger_font_size).range(8..=24))
@@ -2236,7 +2285,7 @@ fn page_osd_debugging(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut boo
         option_row(
             ui,
             "-watchdog",
-            "force the program to terminate if no updates within specified number of seconds",
+            tr!("force the program to terminate if no updates within specified number of seconds"),
             |ui| {
                 if ui
                     .add(egui::DragValue::new(&mut p.osd_options.watchdog).range(0..=300))
@@ -2252,18 +2301,18 @@ fn page_osd_debugging(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut boo
 fn page_osd_performance(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "OSD Performance Options",
-        "Configure OSD performance settings",
+        tr!("OSD Performance Options"),
+        tr!("Configure OSD performance settings"),
     );
 
-    option_group(ui, Some("Performance Settings"), |ui| {
+    option_group(ui, Some(tr!("Performance Settings")), |ui| {
         option_row(
             ui,
             "-numprocessors",
-            "number of processors; this overrides the number the system reports",
+            tr!("number of processors; this overrides the number the system reports"),
             |ui| {
                 let mut custom = p.miscellaneous.num_processors.is_some();
-                if ui.checkbox(&mut custom, "Custom").changed() {
+                if ui.checkbox(&mut custom, tr!("Custom")).changed() {
                     p.miscellaneous.num_processors = custom.then(|| {
                         std::thread::available_parallelism().map_or(4, |n| n.get() as u32)
                     });
@@ -2281,7 +2330,9 @@ fn page_osd_performance(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut b
         option_row(
             ui,
             "-bench",
-            "benchmark for the given number of emulated seconds; implies -video none -sound none -nothrottle",
+            tr!(
+                "benchmark for the given number of emulated seconds; implies -video none -sound none -nothrottle"
+            ),
             |ui| {
                 if ui
                     .add(egui::DragValue::new(&mut p.miscellaneous.bench).range(0..=300))
@@ -2297,15 +2348,15 @@ fn page_osd_performance(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut b
 fn page_osd_video(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "OSD Video Options",
-        "Configure video output and display settings",
+        tr!("OSD Video Options"),
+        tr!("Configure video output and display settings"),
     );
 
-    option_group(ui, Some("Video Output"), |ui| {
+    option_group(ui, Some(tr!("Video Output")), |ui| {
         option_row(
             ui,
             "-video",
-            "video output method: opengl, bgfx, accel, soft or none",
+            tr!("video output method: opengl, bgfx, accel, soft or none"),
             |ui| {
                 egui::ComboBox::from_id_salt("video")
                     .selected_text(p.display.video_mode.label())
@@ -2315,17 +2366,21 @@ fn page_osd_video(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
                             .selectable_value(
                                 &mut p.display.video_mode,
                                 VideoMode::OpenGL,
-                                "OpenGL",
+                                tr!("OpenGL"),
                             )
                             .changed();
                         changed |= ui
-                            .selectable_value(&mut p.display.video_mode, VideoMode::BGFX, "BGFX")
+                            .selectable_value(
+                                &mut p.display.video_mode,
+                                VideoMode::BGFX,
+                                tr!("BGFX"),
+                            )
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.display.video_mode,
                                 VideoMode::Software,
-                                "Software",
+                                tr!("Software"),
                             )
                             .changed();
                         if cfg!(target_os = "windows")
@@ -2335,12 +2390,16 @@ fn page_osd_video(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
                                 .selectable_value(
                                     &mut p.display.video_mode,
                                     VideoMode::Direct3D,
-                                    "Direct3D",
+                                    tr!("Direct3D"),
                                 )
                                 .changed();
                         }
                         changed |= ui
-                            .selectable_value(&mut p.display.video_mode, VideoMode::Auto, "Auto")
+                            .selectable_value(
+                                &mut p.display.video_mode,
+                                VideoMode::Auto,
+                                tr!("Auto"),
+                            )
                             .changed();
                         if changed {
                             *dirty = true;
@@ -2351,7 +2410,7 @@ fn page_osd_video(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
         option_row(
             ui,
             "-numscreens",
-            "number of output screens/windows to create; usually, you want just one",
+            tr!("number of output screens/windows to create; usually, you want just one"),
             |ui| {
                 if ui
                     .add(egui::DragValue::new(&mut p.miscellaneous.num_screens).range(1..=4))
@@ -2364,19 +2423,19 @@ fn page_osd_video(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
         option_row(
             ui,
             "-window",
-            "enable window mode; otherwise, full screen mode is assumed",
+            tr!("enable window mode; otherwise, full screen mode is assumed"),
             |ui| {
                 if ui
-                    .checkbox(&mut p.display.run_in_window, "Enabled")
+                    .checkbox(&mut p.display.run_in_window, tr!("Enabled"))
                     .changed()
                 {
                     *dirty = true;
                 }
             },
         );
-        option_row(ui, "-maximize", "default to maximized windows", |ui| {
+        option_row(ui, "-maximize", tr!("default to maximized windows"), |ui| {
             if ui
-                .checkbox(&mut p.display.start_out_maximized, "Enabled")
+                .checkbox(&mut p.display.start_out_maximized, tr!("Enabled"))
                 .changed()
             {
                 *dirty = true;
@@ -2385,10 +2444,12 @@ fn page_osd_video(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
         option_row(
             ui,
             "-waitvsync",
-            "enable waiting for the start of VBLANK before flipping screens (reduces tearing effects)",
+            tr!(
+                "enable waiting for the start of VBLANK before flipping screens (reduces tearing effects)"
+            ),
             |ui| {
                 if ui
-                    .checkbox(&mut p.screen.wait_for_vertical_sync, "Enabled")
+                    .checkbox(&mut p.screen.wait_for_vertical_sync, tr!("Enabled"))
                     .changed()
                 {
                     *dirty = true;
@@ -2398,10 +2459,10 @@ fn page_osd_video(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
         option_row(
             ui,
             "-syncrefresh",
-            "enable using the start of VBLANK for throttling instead of the game time",
+            tr!("enable using the start of VBLANK for throttling instead of the game time"),
             |ui| {
                 if ui
-                    .checkbox(&mut p.screen.sync_to_monitor_refresh, "Enabled")
+                    .checkbox(&mut p.screen.sync_to_monitor_refresh, tr!("Enabled"))
                     .changed()
                 {
                     *dirty = true;
@@ -2411,7 +2472,7 @@ fn page_osd_video(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
         text_row(
             ui,
             "-monitorprovider",
-            "monitor discovery method: sdl",
+            tr!("monitor discovery method: sdl"),
             &mut p.osd_options.monitor_provider,
             dirty,
         );
@@ -2419,21 +2480,21 @@ fn page_osd_video(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("Per-Window Settings"), |ui| {
+    option_group(ui, Some(tr!("Per-Window Settings")), |ui| {
         text_row(
             ui,
             "-screen",
-            "explicit name of all screens; 'auto' here will try to make a best guess",
+            tr!("explicit name of all screens; 'auto' here will try to make a best guess"),
             &mut p.miscellaneous.screen_name,
             dirty,
         );
         option_row(
             ui,
             "-aspect",
-            "aspect ratio for all screens; 'auto' here will try to make a best guess",
+            tr!("aspect ratio for all screens; 'auto' here will try to make a best guess"),
             |ui| {
                 if ui
-                    .checkbox(&mut p.miscellaneous.autoselect_aspect, "Auto")
+                    .checkbox(&mut p.miscellaneous.autoselect_aspect, tr!("Auto"))
                     .changed()
                 {
                     *dirty = true;
@@ -2462,10 +2523,12 @@ fn page_osd_video(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
         option_row(
             ui,
             "-resolution",
-            "preferred resolution for all screens; format is <width>x<height>[@<refreshrate>] or 'auto'",
+            tr!(
+                "preferred resolution for all screens; format is <width>x<height>[@<refreshrate>] or 'auto'"
+            ),
             |ui| {
                 let mut automatic = matches!(p.miscellaneous.resolution, Resolution::Auto);
-                if ui.checkbox(&mut automatic, "Auto").changed() {
+                if ui.checkbox(&mut automatic, tr!("Auto")).changed() {
                     p.miscellaneous.resolution = if automatic {
                         Resolution::Auto
                     } else {
@@ -2490,7 +2553,7 @@ fn page_osd_video(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
                 }
             },
         );
-        option_row(ui, "-view", "preferred view for all screens", |ui| {
+        option_row(ui, "-view", tr!("preferred view for all screens"), |ui| {
             let mut view = match &p.miscellaneous.view {
                 ViewSelection::Auto => String::new(),
                 ViewSelection::Custom(name) => name.clone(),
@@ -2508,11 +2571,11 @@ fn page_osd_video(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("Full Screen Options"), |ui| {
+    option_group(ui, Some(tr!("Full Screen Options")), |ui| {
         check_tracked(
             ui,
             "-switchres",
-            "enable resolution switching",
+            tr!("enable resolution switching"),
             &mut p.miscellaneous.switchres,
             dirty,
         );
@@ -2520,18 +2583,18 @@ fn page_osd_video(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("Accelerated Video Options"), |ui| {
+    option_group(ui, Some(tr!("Accelerated Video Options")), |ui| {
         check_tracked(
             ui,
             "-filter",
-            "force bilinear filtering when scaling emulated video (MAME's default)",
+            tr!("force bilinear filtering when scaling emulated video (MAME's default)"),
             &mut p.miscellaneous.bilinear,
             dirty,
         );
         option_row(
             ui,
             "-prescale",
-            "scale emulated video by this factor before applying filters/shaders",
+            tr!("scale emulated video by this factor before applying filters/shaders"),
             |ui| {
                 if ui
                     .add(egui::DragValue::new(&mut p.display.bitmap_prescaling).range(1..=3))
@@ -2547,42 +2610,42 @@ fn page_osd_video(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 fn page_osd_sound(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "OSD Sound Options",
-        "Configure audio output backend settings",
+        tr!("OSD Sound Options"),
+        tr!("Configure audio output backend settings"),
     );
 
-    option_group(ui, Some("Sound Settings"), |ui| {
+    option_group(ui, Some(tr!("Sound Settings")), |ui| {
         option_row(
             ui,
             "-sound",
-            "sound output method: sdl, portaudio, pulse, pipewire or none",
+            tr!("sound output method: sdl, portaudio, pulse, pipewire or none"),
             |ui| {
                 egui::ComboBox::from_id_salt("sound")
                     .selected_text(p.sound.sound_mode.label())
                     .show_ui(ui, |ui| {
                         let mut changed = false;
                         changed |= ui
-                            .selectable_value(&mut p.sound.sound_mode, SoundMode::Auto, "Auto")
+                            .selectable_value(&mut p.sound.sound_mode, SoundMode::Auto, tr!("Auto"))
                             .changed();
                         changed |= ui
-                            .selectable_value(&mut p.sound.sound_mode, SoundMode::SDL, "SDL")
+                            .selectable_value(&mut p.sound.sound_mode, SoundMode::SDL, tr!("SDL"))
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.sound.sound_mode,
                                 SoundMode::PortAudio,
-                                "PortAudio",
+                                tr!("PortAudio"),
                             )
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.sound.sound_mode,
                                 SoundMode::PulseAudio,
-                                "PulseAudio",
+                                tr!("PulseAudio"),
                             )
                             .changed();
                         changed |= ui
-                            .selectable_value(&mut p.sound.sound_mode, SoundMode::None, "None")
+                            .selectable_value(&mut p.sound.sound_mode, SoundMode::None, tr!("None"))
                             .changed();
                         if changed {
                             *dirty = true;
@@ -2593,7 +2656,9 @@ fn page_osd_sound(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
         option_row(
             ui,
             "-audio_latency",
-            "audio latency, 0 for default (increase to reduce glitches, decrease for responsiveness)",
+            tr!(
+                "audio latency, 0 for default (increase to reduce glitches, decrease for responsiveness)"
+            ),
             |ui| {
                 if ui
                     .add(egui::Slider::new(&mut p.sound.audio_latency, 0.0..=5.0))
@@ -2607,43 +2672,52 @@ fn page_osd_sound(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 }
 
 fn page_osd_midi(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
-    page_header(ui, "OSD MIDI Options", "Configure MIDI I/O settings");
+    page_header(
+        ui,
+        tr!("OSD MIDI Options"),
+        tr!("Configure MIDI I/O settings"),
+    );
 
-    option_group(ui, Some("MIDI Settings"), |ui| {
-        option_row(ui, "-midiprovider", "MIDI I/O method: pm or none", |ui| {
-            egui::ComboBox::from_id_salt("midiprovider")
-                .selected_text(p.osd_options.midi_provider.label())
-                .show_ui(ui, |ui| {
-                    let mut changed = false;
-                    for provider in MidiProvider::ALL.iter().copied() {
-                        changed |= ui
-                            .selectable_value(
-                                &mut p.osd_options.midi_provider,
-                                provider,
-                                provider.label(),
-                            )
-                            .changed();
-                    }
-                    if changed {
-                        *dirty = true;
-                    }
-                });
-        });
+    option_group(ui, Some(tr!("MIDI Settings")), |ui| {
+        option_row(
+            ui,
+            "-midiprovider",
+            tr!("MIDI I/O method: pm or none"),
+            |ui| {
+                egui::ComboBox::from_id_salt("midiprovider")
+                    .selected_text(p.osd_options.midi_provider.label())
+                    .show_ui(ui, |ui| {
+                        let mut changed = false;
+                        for provider in MidiProvider::ALL.iter().copied() {
+                            changed |= ui
+                                .selectable_value(
+                                    &mut p.osd_options.midi_provider,
+                                    provider,
+                                    provider.label(),
+                                )
+                                .changed();
+                        }
+                        if changed {
+                            *dirty = true;
+                        }
+                    });
+            },
+        );
     });
 }
 
 fn page_osd_network(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "OSD Emulated Networking Options",
-        "Configure emulated networking settings",
+        tr!("OSD Emulated Networking Options"),
+        tr!("Configure emulated networking settings"),
     );
 
-    option_group(ui, Some("Network Settings"), |ui| {
+    option_group(ui, Some(tr!("Network Settings")), |ui| {
         option_row(
             ui,
             "-networkprovider",
-            "Emulated networking provider: taptun or none",
+            tr!("Emulated networking provider: taptun or none"),
             |ui| {
                 egui::ComboBox::from_id_salt("networkprovider")
                     .selected_text(p.osd_options.network_provider.label())
@@ -2670,56 +2744,56 @@ fn page_osd_network(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool)
 fn page_opengl(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "OpenGL-Specific Options",
-        "Configure OpenGL rendering settings",
+        tr!("OpenGL-Specific Options"),
+        tr!("Configure OpenGL rendering settings"),
     );
 
-    option_group(ui, Some("OpenGL Features"), |ui| {
+    option_group(ui, Some(tr!("OpenGL Features")), |ui| {
         check_tracked(
             ui,
             "-gl_forcepow2texture",
-            "force power-of-two texture sizes (default no)",
+            tr!("force power-of-two texture sizes (default no)"),
             &mut p.advanced.force_power_of_two_textures,
             dirty,
         );
         check_tracked(
             ui,
             "-gl_notexturerect",
-            "don't use OpenGL GL_ARB_texture_rectangle (default on)",
+            tr!("don't use OpenGL GL_ARB_texture_rectangle (default on)"),
             &mut p.advanced.dont_use_gl_arb_texture_rectangle,
             dirty,
         );
         check_tracked(
             ui,
             "-gl_vbo",
-            "enable OpenGL VBO if available (default on)",
+            tr!("enable OpenGL VBO if available (default on)"),
             &mut p.advanced.enable_vbo,
             dirty,
         );
         check_tracked(
             ui,
             "-gl_pbo",
-            "enable OpenGL PBO if available (default on)",
+            tr!("enable OpenGL PBO if available (default on)"),
             &mut p.advanced.enable_pbo,
             dirty,
         );
         check_tracked(
             ui,
             "-gl_glsl",
-            "enable OpenGL GLSL if available (default off)",
+            tr!("enable OpenGL GLSL if available (default off)"),
             &mut p.advanced.enable_glsl,
             dirty,
         );
         option_row(
             ui,
             "-gl_glsl_filter",
-            "enable OpenGL GLSL filtering instead of FF filtering",
+            tr!("enable OpenGL GLSL filtering instead of FF filtering"),
             |ui| {
                 egui::ComboBox::from_id_salt("gl_glsl_filter")
                     .selected_text(match p.advanced.glsl_filter {
-                        GLSLFilter::Plain => "Plain",
-                        GLSLFilter::Bilinear => "Bilinear",
-                        GLSLFilter::Bicubic => "Bicubic",
+                        GLSLFilter::Plain => tr!("Plain"),
+                        GLSLFilter::Bilinear => tr!("Bilinear"),
+                        GLSLFilter::Bicubic => tr!("Bicubic"),
                     })
                     .show_ui(ui, |ui| {
                         let mut changed = false;
@@ -2727,21 +2801,21 @@ fn page_opengl(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
                             .selectable_value(
                                 &mut p.advanced.glsl_filter,
                                 GLSLFilter::Plain,
-                                "Plain",
+                                tr!("Plain"),
                             )
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.advanced.glsl_filter,
                                 GLSLFilter::Bilinear,
-                                "Bilinear",
+                                tr!("Bilinear"),
                             )
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.advanced.glsl_filter,
                                 GLSLFilter::Bicubic,
-                                "Bicubic",
+                                tr!("Bicubic"),
                             )
                             .changed();
                         if changed {
@@ -2754,32 +2828,32 @@ fn page_opengl(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("GLSL Shaders"), |ui| {
+    option_group(ui, Some(tr!("GLSL Shaders")), |ui| {
         browse_row(
             ui,
             "-glsl_shader_mame0",
-            "custom OpenGL GLSL shader set mame bitmap 0",
+            tr!("custom OpenGL GLSL shader set mame bitmap 0"),
             string_slot(&mut p.advanced.glsl_shader_mame, 0),
             dirty,
         );
         browse_row(
             ui,
             "-glsl_shader_mame1",
-            "custom OpenGL GLSL shader set mame bitmap 1",
+            tr!("custom OpenGL GLSL shader set mame bitmap 1"),
             string_slot(&mut p.advanced.glsl_shader_mame, 1),
             dirty,
         );
         browse_row(
             ui,
             "-glsl_shader_screen0",
-            "custom OpenGL GLSL shader screen bitmap 0",
+            tr!("custom OpenGL GLSL shader screen bitmap 0"),
             string_slot(&mut p.advanced.glsl_shader_screen, 0),
             dirty,
         );
         browse_row(
             ui,
             "-glsl_shader_screen1",
-            "custom OpenGL GLSL shader screen bitmap 1",
+            tr!("custom OpenGL GLSL shader screen bitmap 1"),
             string_slot(&mut p.advanced.glsl_shader_screen, 1),
             dirty,
         );
@@ -2789,19 +2863,19 @@ fn page_opengl(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 fn page_bgfx(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "BGFX Post-Processing Options",
-        "Configure BGFX rendering backend and effects",
+        tr!("BGFX Post-Processing Options"),
+        tr!("Configure BGFX rendering backend and effects"),
     );
 
-    option_group(ui, Some("BGFX Settings"), |ui| {
+    option_group(ui, Some(tr!("BGFX Settings")), |ui| {
         optional_browse_row(
             ui,
             "-bgfx_path",
-            "path to BGFX-related files",
+            tr!("path to BGFX-related files"),
             &mut p.advanced.bgfx_settings.bgfx_path,
             dirty,
         );
-        option_row(ui, "-bgfx_backend", "BGFX backend to use", |ui| {
+        option_row(ui, "-bgfx_backend", tr!("BGFX backend to use"), |ui| {
             let current = p.advanced.bgfx_settings.backend;
             let mut backends = BGFXBackend::available_backends();
             if !current.is_available() {
@@ -2828,10 +2902,10 @@ fn page_bgfx(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
         option_row(
             ui,
             "-bgfx_debug",
-            "enable BGFX debugging statistics",
+            tr!("enable BGFX debugging statistics"),
             |ui| {
                 if ui
-                    .checkbox(&mut p.advanced.bgfx_settings.enable_debug, "Enabled")
+                    .checkbox(&mut p.advanced.bgfx_settings.enable_debug, tr!("Enabled"))
                     .changed()
                 {
                     *dirty = true;
@@ -2841,7 +2915,7 @@ fn page_bgfx(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
         option_row(
             ui,
             "-bgfx_screen_chains",
-            "comma-delimited list of screen chain JSON names, colon-delimited per-window",
+            tr!("comma-delimited list of screen chain JSON names, colon-delimited per-window"),
             |ui| {
                 if ui
                     .text_edit_singleline(&mut p.advanced.bgfx_settings.screen_chains)
@@ -2854,21 +2928,21 @@ fn page_bgfx(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
         optional_text_row(
             ui,
             "-bgfx_shadow_mask",
-            "shadow mask texture name",
+            tr!("shadow mask texture name"),
             &mut p.advanced.bgfx_settings.shadow_mask,
             dirty,
         );
         optional_text_row(
             ui,
             "-bgfx_lut",
-            "LUT texture name",
+            tr!("LUT texture name"),
             &mut p.advanced.bgfx_settings.lut_texture,
             dirty,
         );
         optional_browse_row(
             ui,
             "-bgfx_avi_name",
-            "filename for BGFX output logging",
+            tr!("filename for BGFX output logging"),
             &mut p.advanced.bgfx_settings.avi_name,
             dirty,
         );
@@ -2878,15 +2952,15 @@ fn page_bgfx(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 fn page_sdl(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
     page_header(
         ui,
-        "SDL-Specific Options",
-        "Configure SDL-specific settings",
+        tr!("SDL-Specific Options"),
+        tr!("Configure SDL-specific settings"),
     );
 
-    option_group(ui, Some("SDL Performance"), |ui| {
+    option_group(ui, Some(tr!("SDL Performance")), |ui| {
         check_tracked(
             ui,
             "-sdlvideofps",
-            "show SDL video performance",
+            tr!("show SDL video performance"),
             &mut p.sdl_options.show_video_fps,
             dirty,
         );
@@ -2894,25 +2968,25 @@ fn page_sdl(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("SDL Video"), |ui| {
+    option_group(ui, Some(tr!("SDL Video")), |ui| {
         check_tracked(
             ui,
             "-centerh",
-            "center horizontally within the view area",
+            tr!("center horizontally within the view area"),
             &mut p.sdl_options.center_horizontal,
             dirty,
         );
         check_tracked(
             ui,
             "-centerv",
-            "center vertically within the view area",
+            tr!("center vertically within the view area"),
             &mut p.sdl_options.center_vertical,
             dirty,
         );
         option_row(
             ui,
             "-scalemode",
-            "Scale mode: none, hwblit, hwbest, yv12, yuy2, yv12x2, yuy2x2 (-video soft only)",
+            tr!("Scale mode: none, hwblit, hwbest, yv12, yuy2, yv12x2, yuy2x2 (-video soft only)"),
             |ui| {
                 egui::ComboBox::from_id_salt("scalemode")
                     .selected_text(p.sdl_options.scale_mode.label())
@@ -2922,49 +2996,49 @@ fn page_sdl(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
                             .selectable_value(
                                 &mut p.sdl_options.scale_mode,
                                 SDLScaleMode::None,
-                                "None",
+                                tr!("None"),
                             )
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.sdl_options.scale_mode,
                                 SDLScaleMode::HWBlit,
-                                "Hardware Blit",
+                                tr!("Hardware Blit"),
                             )
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.sdl_options.scale_mode,
                                 SDLScaleMode::HWBest,
-                                "Hardware Best",
+                                tr!("Hardware Best"),
                             )
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.sdl_options.scale_mode,
                                 SDLScaleMode::YV12,
-                                "YV12",
+                                tr!("YV12"),
                             )
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.sdl_options.scale_mode,
                                 SDLScaleMode::YUY2,
-                                "YUY2",
+                                tr!("YUY2"),
                             )
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.sdl_options.scale_mode,
                                 SDLScaleMode::YV12x2,
-                                "YV12 x2",
+                                tr!("YV12 x2"),
                             )
                             .changed();
                         changed |= ui
                             .selectable_value(
                                 &mut p.sdl_options.scale_mode,
                                 SDLScaleMode::YUY2x2,
-                                "YUY2 x2",
+                                tr!("YUY2 x2"),
                             )
                             .changed();
                         if changed {
@@ -2977,18 +3051,18 @@ fn page_sdl(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("SDL Full Screen"), |ui| {
+    option_group(ui, Some(tr!("SDL Full Screen")), |ui| {
         check_tracked(
             ui,
             "-useallheads",
-            "split full screen image across monitors",
+            tr!("split full screen image across monitors"),
             &mut p.sdl_options.use_all_heads,
             dirty,
         );
         optional_text_row(
             ui,
             "-attach_window",
-            "attach to arbitrary window",
+            tr!("attach to arbitrary window"),
             &mut p.sdl_options.attach_window,
             dirty,
         );
@@ -2996,18 +3070,18 @@ fn page_sdl(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("SDL Keyboard Mapping"), |ui| {
+    option_group(ui, Some(tr!("SDL Keyboard Mapping")), |ui| {
         check_tracked(
             ui,
             "-keymap",
-            "enable keymap",
+            tr!("enable keymap"),
             &mut p.sdl_options.enable_keymap,
             dirty,
         );
         optional_browse_row(
             ui,
             "-keymap_file",
-            "keymap filename",
+            tr!("keymap filename"),
             &mut p.sdl_options.keymap_file,
             dirty,
         );
@@ -3015,25 +3089,25 @@ fn page_sdl(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("SDL Input"), |ui| {
+    option_group(ui, Some(tr!("SDL Input")), |ui| {
         check_tracked(
             ui,
             "-enable_touch",
-            "enable touch input support",
+            tr!("enable touch input support"),
             &mut p.sdl_options.enable_touch,
             dirty,
         );
         check_tracked(
             ui,
             "-sixaxis",
-            "use special handling for PS3 Sixaxis controllers",
+            tr!("use special handling for PS3 Sixaxis controllers"),
             &mut p.sdl_options.sixaxis_support,
             dirty,
         );
         check_tracked(
             ui,
             "-dual_lightgun",
-            "enable dual lightgun input",
+            tr!("enable dual lightgun input"),
             &mut p.sdl_options.dual_lightgun,
             dirty,
         );
@@ -3041,18 +3115,18 @@ fn page_sdl(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("SDL Lightgun Mapping"), |ui| {
+    option_group(ui, Some(tr!("SDL Lightgun Mapping")), |ui| {
         text_row(
             ui,
             "-lightgun_index1",
-            "name of lightgun mapped to lightgun #1",
+            tr!("name of lightgun mapped to lightgun #1"),
             string_slot(&mut p.sdl_options.lightgun_mappings, 0),
             dirty,
         );
         text_row(
             ui,
             "-lightgun_index2",
-            "name of lightgun mapped to lightgun #2",
+            tr!("name of lightgun mapped to lightgun #2"),
             string_slot(&mut p.sdl_options.lightgun_mappings, 1),
             dirty,
         );
@@ -3060,32 +3134,34 @@ fn page_sdl(ui: &mut egui::Ui, p: &mut GameProperties, dirty: &mut bool) {
 
     page_gap(ui, 16.0);
 
-    option_group(ui, Some("SDL Low-Level Drivers"), |ui| {
+    option_group(ui, Some(tr!("SDL Low-Level Drivers")), |ui| {
         optional_text_row(
             ui,
             "-videodriver",
-            "SDL video driver to use ('x11', 'directfb', ... or 'auto' for SDL default",
+            tr!("SDL video driver to use ('x11', 'directfb', ... or 'auto' for SDL default"),
             &mut p.sdl_options.video_driver,
             dirty,
         );
         optional_text_row(
             ui,
             "-renderdriver",
-            "SDL render driver to use ('software', 'opengl', 'directfb' ... or 'auto' for SDL default",
+            tr!(
+                "SDL render driver to use ('software', 'opengl', 'directfb' ... or 'auto' for SDL default"
+            ),
             &mut p.sdl_options.render_driver,
             dirty,
         );
         optional_text_row(
             ui,
             "-audiodriver",
-            "SDL audio driver to use ('alsa', 'arts', ... or 'auto' for SDL default",
+            tr!("SDL audio driver to use ('alsa', 'arts', ... or 'auto' for SDL default"),
             &mut p.sdl_options.audio_driver,
             dirty,
         );
         optional_browse_row(
             ui,
             "-gl_lib",
-            "alternative libGL.so to use; 'auto' for system default",
+            tr!("alternative libGL.so to use; 'auto' for system default"),
             &mut p.sdl_options.gl_lib,
             dirty,
         );

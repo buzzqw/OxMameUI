@@ -5,6 +5,7 @@ use super::MameApp;
 use crate::mame::{Categories, scan_games, session_cache};
 use crate::models::{AppConfig, Game, LoadingStage};
 use crate::utils::rom_files::look_for_files;
+use crate::{tr, trf};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
@@ -77,7 +78,7 @@ impl MameApp {
         if is_current {
             self.loading_stage = LoadingStage::Complete;
             self.loaded_from_cache = true;
-            self.log_activity("Startup cache", self.library_summary(), true);
+            self.log_activity(tr!("Startup cache"), self.library_summary(), true);
         } else {
             self.look_for_roms();
         }
@@ -173,10 +174,10 @@ impl MameApp {
             Some(Report::Machines(Ok(machines))) => self.take_machines(machines),
             Some(Report::Games(games)) => self.take_games(games),
             Some(Report::Machines(Err(error))) => {
-                self.loading_failed(&format!("Failed: {error:#}"))
+                self.loading_failed(&trf!("Failed: {}", format!("{error:#}")))
             }
             Some(Report::Looked(..)) | None => {
-                self.loading_failed("Background scan ended unexpectedly");
+                self.loading_failed(tr!("Background scan ended unexpectedly"));
             }
         }
         true
@@ -185,7 +186,7 @@ impl MameApp {
     fn loading_failed(&mut self, reason: &str) {
         eprintln!("The games could not be read. {reason}");
         self.loading_stage = LoadingStage::Error;
-        self.log_activity("Library scan", reason, false);
+        self.log_activity(tr!("Library scan"), reason, false);
     }
 
     fn take_machines(&mut self, machines: Vec<Game>) {
@@ -211,9 +212,9 @@ impl MameApp {
         self.build_game_index();
         self.game_index_manager.mark_cache_dirty();
         let summary = self.library_summary();
-        self.log_activity("Library scan", summary.clone(), true);
+        self.log_activity(tr!("Library scan"), summary.clone(), true);
         if self.config.preferences.enable_toast_notifications {
-            self.notifications.success("Library ready", summary);
+            self.notifications.success(tr!("Library ready"), summary);
         }
     }
 
@@ -276,7 +277,7 @@ impl MameApp {
             Ok(categories) => categories,
             Err(error) => {
                 let reason = format!("{}: {error}", file.display());
-                self.notifications.error_detailed("Genres", reason);
+                self.notifications.error_detailed(tr!("Genres"), reason);
                 return;
             }
         };
@@ -292,8 +293,8 @@ impl MameApp {
         if !self.games.is_empty() {
             self.save_session();
         }
-        let summary = format!("{} categories read", categories.len());
-        self.log_activity("Genres", summary, true);
+        let summary = trf!("{} categories read", categories.len());
+        self.log_activity(tr!("Genres"), summary, true);
     }
 
     /// Have the table and the numbers beside it made again.

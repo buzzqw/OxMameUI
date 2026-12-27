@@ -7,17 +7,18 @@ use super::super::widgets::{card_frame, section_header};
 use crate::app::MameApp;
 use crate::mame::romset_check::{RomCheckProgress, RomCheckStatus};
 use crate::mame::version_manager::{MameManagerStatus, fallback_packages, format_bytes};
+use crate::{tr, trf};
 use eframe::egui;
 
 pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
     ui.label(
-        egui::RichText::new("Which MAME version fits your ROMs")
+        egui::RichText::new(tr!("Which MAME version fits your ROMs"))
             .font(fonts::bold(20.0))
             .color(RedesignTokens::TEXT_BRIGHT()),
     );
     ui.label(
         egui::RichText::new(
-            "Compare your ROM collection against several MAME releases and find which one fits it best.",
+            tr!("Compare your ROM collection against several MAME releases and find which one fits it best."),
         )
         .size(12.0)
         .color(RedesignTokens::TEXT_MUTED()),
@@ -28,7 +29,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
         ui.set_width(ui.available_width());
         ui.label(
             egui::RichText::new(
-                "OxMameUI reads the CRC32 checksums stored in the .zip files of your ROM folders. For each checked release it downloads the official MAME driver data (about 19 MB), then counts complete sets and matching ROMs. Data is cached, so later checks are much faster.",
+                tr!("OxMameUI reads the CRC32 checksums stored in the .zip files of your ROM folders. For each checked release it downloads the official MAME driver data (about 19 MB), then counts complete sets and matching ROMs. Data is cached, so later checks are much faster."),
             )
             .size(12.0)
             .color(RedesignTokens::TEXT_SECONDARY()),
@@ -47,13 +48,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
         unique.dedup();
         ui.label(
             egui::RichText::new(if unique.is_empty() {
-                "No valid ROM folder is configured. Set one in Settings → MAME & ROMs first.".to_string()
+                tr!("No valid ROM folder is configured. Set one in Settings → MAME & ROMs first.").to_string()
             } else {
-                format!(
-                    "ROM folders: {} folder{}",
-                    unique.len(),
-                    if unique.len() == 1 { "" } else { "s" }
-                )
+                trf!("ROM folders: {} folder{}", unique.len(), if unique.len() == 1 { "" } else { "s" })
             })
             .size(12.0)
             .color(if unique.is_empty() {
@@ -75,7 +72,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
 
     let available_versions = rom_check_versions(app);
     let max_choices = available_versions.len().max(1);
-    section_header(ui, "Compare your ROM set");
+    section_header(ui, tr!("Compare your ROM set"));
     ui.add_space(8.0);
     card_frame().show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -86,7 +83,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
                     ui.label(
-                        egui::RichText::new("Compare against")
+                        egui::RichText::new(tr!("Compare against"))
                             .size(13.0)
                             .color(RedesignTokens::TEXT_SECONDARY()),
                     );
@@ -104,14 +101,14 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
                             ui.selectable_value(
                                 &mut app.rom_check.candidate_count,
                                 count,
-                                format!("Newest {count} MAME versions"),
+                                trf!("Newest {} MAME versions", count),
                             );
                         }
                     }
                     ui.selectable_value(
                         &mut app.rom_check.candidate_count,
                         max_choices,
-                        format!("All available ({max_choices} versions)"),
+                        trf!("All available ({} versions)", max_choices),
                     );
                 });
         });
@@ -122,9 +119,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
             .add_enabled(
                 can_start,
                 egui::Button::new(if running {
-                    "Checking…"
+                    tr!("Checking…")
                 } else {
-                    "Check my ROM set"
+                    tr!("Check my ROM set")
                 })
                 .corner_radius(egui::CornerRadius::same(RedesignTokens::RADIUS_MD)),
             )
@@ -146,7 +143,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
                     ui.horizontal(|ui| {
                         ui.spinner();
                         ui.label(
-                            egui::RichText::new("Reading ROM zip files…")
+                            egui::RichText::new(tr!("Reading ROM zip files…"))
                                 .size(12.0)
                                 .color(RedesignTokens::TEXT_MUTED()),
                         );
@@ -164,13 +161,19 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
                         .map(|total| downloaded as f32 / total as f32)
                         .unwrap_or(0.0);
                     let text = match total_bytes {
-                        Some(bytes) => format!(
-                            "MAME {version} data ({index}/{total}): {} of {}",
+                        Some(bytes) => trf!(
+                            "MAME {} data ({}/{}): {} of {}",
+                            version,
+                            index,
+                            total,
                             format_bytes(downloaded),
                             format_bytes(bytes)
                         ),
-                        None => format!(
-                            "MAME {version} data ({index}/{total}): {}",
+                        None => trf!(
+                            "MAME {} data ({}/{}): {}",
+                            version,
+                            index,
+                            total,
                             format_bytes(downloaded)
                         ),
                     };
@@ -188,8 +191,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
                     ui.horizontal(|ui| {
                         ui.spinner();
                         ui.label(
-                            egui::RichText::new(format!(
-                                "Comparing against MAME {version} ({index}/{total})…"
+                            egui::RichText::new(trf!(
+                                "Comparing against MAME {} ({}/{})…",
+                                version,
+                                index,
+                                total
                             ))
                             .size(12.0)
                             .color(RedesignTokens::TEXT_MUTED()),
@@ -202,7 +208,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
         if let RomCheckStatus::Failed(error) = &app.rom_check.status {
             ui.add_space(8.0);
             ui.label(
-                egui::RichText::new(format!("Check failed: {error}"))
+                egui::RichText::new(trf!("Check failed: {}", error))
                     .size(12.0)
                     .color(RedesignTokens::STATUS_MISSING()),
             );
@@ -213,9 +219,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
         if !app.rom_check.is_running() && matches!(app.rom_check.status, RomCheckStatus::Idle) {
             ui.add_space(12.0);
             ui.label(
-                egui::RichText::new(
-                    "Run the check to see a ranked list of MAME versions for your current ROM set.",
-                )
+                egui::RichText::new(tr!(
+                    "Run the check to see a ranked list of MAME versions for your current ROM set."
+                ))
                 .size(11.5)
                 .color(RedesignTokens::TEXT_FAINT()),
             );
@@ -227,45 +233,42 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
     let best = app.rom_check.results[0].clone();
     let best_installed = app.mame_versions.is_version_installed(&best.version);
     let best_active = selected_mame_matches_version(app, &best.version);
-    section_header(ui, "Best match");
+    section_header(ui, tr!("Best match"));
     ui.add_space(8.0);
     card_frame().show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
             ui.vertical(|ui| {
                 ui.label(
-                    egui::RichText::new(format!("MAME {}", best.version))
+                    egui::RichText::new(trf!("MAME {}", best.version))
                         .font(fonts::bold(22.0))
                         .color(RedesignTokens::STATUS_OK()),
                 );
                 ui.label(
-                    egui::RichText::new(format!(
-                        "{} of {} sets complete  ·  {} of {} ROMs matched ({:.1}%)",
+                    egui::RichText::new(trf!(
+                        "{} of {} sets complete  ·  {} of {} ROMs matched ({}%)",
                         best.full_matches,
                         best.checked_sets,
                         best.matched_roms,
                         best.expected_roms,
-                        best.match_percent
+                        format!("{:.1}", best.match_percent)
                     ))
                     .font(fonts::regular(13.0))
                     .color(RedesignTokens::TEXT_PRIMARY()),
                 );
                 ui.label(
-                    egui::RichText::new(format!(
-                        "{} partial sets, {} missing ROMs, {} sets not in this release",
-                        best.partial_matches, best.missing_roms, best.unknown_sets
-                    ))
+                    egui::RichText::new(trf!("{} partial sets, {} missing ROMs, {} sets not in this release", best.partial_matches, best.missing_roms, best.unknown_sets))
                     .size(11.5)
                     .color(RedesignTokens::TEXT_MUTED()),
                 );
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let label = if best_active {
-                    "Currently selected"
+                    tr!("Currently selected")
                 } else if best_installed {
-                    "Use this MAME version"
+                    tr!("Use this MAME version")
                 } else {
-                    "Download & use this version"
+                    tr!("Download & use this version")
                 };
                 if ui
                     .add_enabled(
@@ -283,15 +286,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
         ui.add_space(4.0);
         ui.label(
             egui::RichText::new(if best_active {
-                format!(
-                    "This release is already selected ({}).",
-                    best_installed_mame_version(app)
-                )
+                trf!("This release is already selected ({}).", best_installed_mame_version(app))
             } else {
-                format!(
-                    "Currently selected MAME: {}. OxMameUI can download the matching version for you.",
-                    best_installed_mame_version(app)
-                )
+                trf!("Currently selected MAME: {}. OxMameUI can download the matching version for you.", best_installed_mame_version(app))
             })
             .size(11.5)
             .color(RedesignTokens::TEXT_FAINT()),
@@ -299,7 +296,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
     });
 
     ui.add_space(16.0);
-    section_header(ui, "All checked versions");
+    section_header(ui, tr!("All checked versions"));
     ui.add_space(8.0);
     card_frame().show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -310,10 +307,10 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
             .show(ui, |ui| {
                 for heading in [
                     "#",
-                    "MAME",
-                    "Sets complete",
-                    "ROMs matched",
-                    "Missing ROMs",
+                    tr!("MAME"),
+                    tr!("Sets complete"),
+                    tr!("ROMs matched"),
+                    tr!("Missing ROMs"),
                     "",
                 ] {
                     ui.label(
@@ -336,7 +333,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
                             }),
                     );
                     ui.label(
-                        egui::RichText::new(format!("MAME {}", result.version))
+                        egui::RichText::new(trf!("MAME {}", result.version))
                             .font(fonts::semibold(12.5))
                             .color(if is_best {
                                 RedesignTokens::STATUS_OK()
@@ -365,11 +362,11 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
                     let active = selected_mame_matches_version(app, &result.version);
                     let installed = app.mame_versions.is_version_installed(&result.version);
                     let label = if active {
-                        "In use"
+                        tr!("In use")
                     } else if installed {
-                        "Use"
+                        tr!("Use")
                     } else {
-                        "Get & use"
+                        tr!("Get & use")
                     };
                     if ui
                         .add_enabled(
@@ -392,7 +389,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
     ui.add_space(8.0);
     ui.label(
         egui::RichText::new(
-            "Ranking: complete sets first, then matching ROMs, then fewer missing ROMs. A set requiring CHDs or BIOS files is scored on its main ROM zip; CHD contents are not checked.",
+            tr!("Ranking: complete sets first, then matching ROMs, then fewer missing ROMs. A set requiring CHDs or BIOS files is scored on its main ROM zip; CHD contents are not checked."),
         )
         .size(11.5)
         .color(RedesignTokens::TEXT_FAINT()),
@@ -400,7 +397,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
 
     if !app.rom_check.details.is_empty() {
         ui.add_space(16.0);
-        section_header(ui, "Set details (partial or missing ROMs)");
+        section_header(ui, tr!("Set details (partial or missing ROMs)"));
         ui.add_space(8.0);
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -417,19 +414,19 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
                 .unwrap_or_default();
             ui.horizontal(|ui| {
                 ui.label(
-                    egui::RichText::new("Inspect version")
+                    egui::RichText::new(tr!("Inspect version"))
                         .size(12.5)
                         .color(RedesignTokens::TEXT_SECONDARY()),
                 );
                 egui::ComboBox::from_id_salt("rom_check_detail_version")
-                    .selected_text(format!("MAME {selected}"))
+                    .selected_text(trf!("MAME {}", selected))
                     .width(150.0)
                     .show_ui(ui, |ui| {
                         for result in &app.rom_check.results {
                             ui.selectable_value(
                                 &mut selected,
                                 result.version.clone(),
-                                format!("MAME {}", result.version),
+                                trf!("MAME {}", result.version),
                             );
                         }
                     });
@@ -439,14 +436,14 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
                 if issues.is_empty() {
                     ui.add_space(6.0);
                     ui.label(
-                        egui::RichText::new("Every checked set is complete in this version.")
+                        egui::RichText::new(tr!("Every checked set is complete in this version."))
                             .size(12.0)
                             .color(RedesignTokens::STATUS_OK()),
                     );
                 } else {
                     ui.add_space(4.0);
                     ui.label(
-                        egui::RichText::new(format!(
+                        egui::RichText::new(trf!(
                             "{} set{} need attention. Missing ROMs are listed first.",
                             issues.len(),
                             if issues.len() == 1 { "" } else { "s" }
@@ -464,7 +461,12 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
                                 .num_columns(4)
                                 .spacing([18.0, 5.0])
                                 .show(ui, |ui| {
-                                    for heading in ["Set", "Matched", "Expected", "Missing"] {
+                                    for heading in [
+                                        tr!("Set"),
+                                        tr!("Matched"),
+                                        tr!("Expected"),
+                                        tr!("Missing"),
+                                    ] {
                                         ui.label(
                                             egui::RichText::new(heading)
                                                 .font(fonts::bold(10.5))
@@ -516,8 +518,9 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp) {
             .unwrap_or(0.0);
         ui.add(
             egui::ProgressBar::new(fraction.clamp(0.0, 1.0))
-                .text(format!(
-                    "Downloading MAME {version}: {}",
+                .text(trf!(
+                    "Downloading MAME {}: {}",
+                    version,
                     format_bytes(downloaded)
                 ))
                 .desired_width(ui.available_width().min(560.0)),
@@ -549,9 +552,9 @@ fn best_installed_mame_version(app: &MameApp) -> String {
         .get(app.config.selected_mame_index)
         .map(|mame| {
             let version = mame.version.split_whitespace().next().unwrap_or("unknown");
-            format!("MAME {version}")
+            trf!("MAME {}", version)
         })
-        .unwrap_or_else(|| "not selected".to_string())
+        .unwrap_or_else(|| tr!("not selected").to_string())
 }
 
 fn rom_check_versions(app: &MameApp) -> Vec<String> {
@@ -587,8 +590,8 @@ fn rom_check_versions(app: &MameApp) -> Vec<String> {
 
 fn rom_check_count_label(count: usize, available: usize) -> String {
     if count >= available {
-        format!("All available ({available} versions)")
+        trf!("All available ({} versions)", available)
     } else {
-        format!("Newest {count} MAME versions")
+        trf!("Newest {} MAME versions", count)
     }
 }

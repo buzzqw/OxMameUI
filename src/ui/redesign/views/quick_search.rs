@@ -9,6 +9,7 @@ use super::detail::load_game_artwork;
 use super::library_grid::{maker_and_year, one_line, short_title, tile_types};
 use crate::app::MameApp;
 use crate::models::{Game, RomStatus, TileArt};
+use crate::tr;
 use eframe::egui;
 
 const RESULTS: usize = 7;
@@ -314,9 +315,9 @@ fn footer(ui: &mut egui::Ui, state: &mut RedesignState) -> egui::Response {
     let position = state.quick.results.len();
     let (rect, response) = row(ui, state, position, 34.0);
     let text = match total {
-        0 => "No game matches. Look in the library".to_string(),
-        1 => "Show it in the library".to_string(),
-        _ => "Show all in the library".to_string(),
+        0 => tr!("No game matches. Look in the library").to_string(),
+        1 => tr!("Show it in the library").to_string(),
+        _ => tr!("Show all in the library").to_string(),
     };
     ui.painter().text(
         rect.left_center() + egui::vec2(10.0, 0.0),

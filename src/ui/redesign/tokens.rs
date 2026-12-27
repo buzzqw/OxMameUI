@@ -7,6 +7,7 @@
 #![allow(non_snake_case)]
 
 use super::fonts;
+use crate::tr;
 use eframe::egui;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -331,14 +332,14 @@ impl RedesignTokens {
     pub fn status_label(status: crate::models::RomStatus) -> &'static str {
         use crate::models::RomStatus::*;
         match status {
-            Available => "Ready",
-            Missing => "Missing",
-            ChdMissing => "CHD missing",
-            ChdRequired => "CHD required",
-            Incorrect => "Incorrect",
-            Preliminary => "Preliminary",
-            NotWorking => "Not working",
-            Unknown => "Unknown",
+            Available => tr!("Ready"),
+            Missing => tr!("Missing"),
+            ChdMissing => tr!("CHD missing"),
+            ChdRequired => tr!("CHD required"),
+            Incorrect => tr!("Incorrect"),
+            Preliminary => tr!("Preliminary"),
+            NotWorking => tr!("Not working"),
+            Unknown => tr!("Unknown"),
         }
     }
 }

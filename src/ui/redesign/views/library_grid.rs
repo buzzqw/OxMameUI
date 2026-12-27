@@ -11,6 +11,7 @@ use super::library_table::{
 };
 use crate::app::MameApp;
 use crate::models::{Game, RomStatus, TileArt};
+use crate::tr;
 use crate::ui::panels::artwork_loader::ArtworkType;
 use eframe::egui;
 
@@ -245,9 +246,9 @@ pub fn tile(
             if favorite { 1.0 } else { lift },
         )
         .on_hover_text(if favorite {
-            "Remove from favorites"
+            tr!("Remove from favorites")
         } else {
-            "Add to favorites"
+            tr!("Add to favorites")
         })
         .clicked();
         if clicked {
@@ -269,7 +270,7 @@ pub fn tile(
             RedesignTokens::ACCENT(),
             lift,
         )
-        .on_hover_text("Play")
+        .on_hover_text(tr!("Play"))
         .clicked()
         {
             suppress = true;
@@ -296,9 +297,9 @@ pub fn tile(
                 state.mark_table_dirty();
             }
             let hint = if open {
-                "Hide the other versions"
+                tr!("Hide the other versions")
             } else {
-                "Show the other versions"
+                tr!("Show the other versions")
             };
             response.on_hover_text(hint).hovered()
         },

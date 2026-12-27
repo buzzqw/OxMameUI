@@ -70,7 +70,7 @@ impl SupportFileKind {
         match self {
             Self::CatVer => "catver.ini",
             Self::History => "history.xml",
-            Self::Cheats => "Cheats",
+            Self::Cheats => crate::tr!("Cheats"),
             Self::Hiscore => "hiscore.dat",
             Self::GameInit => "gameinit.dat",
             Self::Command => "command.dat",
@@ -107,8 +107,10 @@ impl SupportFilesManager {
         let version = parse_minor(version)
             .map(|minor| format!("0.{minor}"))
             .ok_or_else(|| {
-                "Select a valid MAME executable first so the matching files can be chosen."
-                    .to_string()
+                crate::tr!(
+                    "Select a valid MAME executable first so the matching files can be chosen."
+                )
+                .to_string()
             })?;
         for kind in kinds {
             let version = version.clone();
@@ -183,9 +185,14 @@ fn download_kind(
                     |name| entry_named(name, "catver.ini"),
                     &destination,
                     &mut progress,
-                    "Downloading CatVer",
+                    crate::tr!("Downloading CatVer"),
                 ) {
-                    Ok(()) => return Ok((destination, "Version-matched CatVer pack".to_string())),
+                    Ok(()) => {
+                        return Ok((
+                            destination,
+                            crate::tr!("Version-matched CatVer pack").to_string(),
+                        ));
+                    }
                     Err(error) => last_error = Some(error),
                 }
             }
@@ -193,12 +200,12 @@ fn download_kind(
                 &format!("{ANTOPISA}/catver.ini/catver.ini"),
                 &destination,
                 &mut progress,
-                "Downloading CatVer",
+                crate::tr!("Downloading CatVer"),
             )?;
             let _ = last_error;
             Ok((
                 destination,
-                "Latest CatVer from the MAME Support Files repository".to_string(),
+                crate::tr!("Latest CatVer from the MAME Support Files repository").to_string(),
             ))
         }
         SupportFileKind::History => {
@@ -210,16 +217,19 @@ fn download_kind(
                 |name| entry_named(name, "history.xml"),
                 &destination,
                 &mut progress,
-                "Downloading history.xml",
+                crate::tr!("Downloading history.xml"),
             )?;
-            Ok((destination, format!("Gaming History {minor} pack")))
+            Ok((destination, crate::trf!("Gaming History {} pack", minor)))
         }
         SupportFileKind::Cheats => {
             // MAME reads the packed collection. Not in the old `cheats` folder:
             // the loose files there would come before it.
             let destination = directory.join("cheat");
             download_cheats(&CHEAT_PACKS, &destination, &mut progress)?;
-            Ok((destination, "Pugsy's cheat collection".to_string()))
+            Ok((
+                destination,
+                crate::tr!("Pugsy's cheat collection").to_string(),
+            ))
         }
         SupportFileKind::Hiscore => {
             let destination = directory.join("hiscore.dat");
@@ -227,8 +237,16 @@ fn download_kind(
             let url = format!(
                 "https://raw.githubusercontent.com/mamedev/mame/mame{tag}/plugins/hiscore/hiscore.dat"
             );
-            download_raw(&url, &destination, &mut progress, "Downloading hiscore.dat")?;
-            Ok((destination, format!("Official MAME {version} hiscore.dat")))
+            download_raw(
+                &url,
+                &destination,
+                &mut progress,
+                crate::tr!("Downloading hiscore.dat"),
+            )?;
+            Ok((
+                destination,
+                crate::trf!("Official MAME {} hiscore.dat", version),
+            ))
         }
         SupportFileKind::GameInit => {
             let destination = directory.join("gameinit.dat");
@@ -242,21 +260,24 @@ fn download_kind(
                 |name| entry_named(name, "gameinit.dat"),
                 &destination,
                 &mut progress_for_pack,
-                "Downloading gameinit.dat",
+                crate::tr!("Downloading gameinit.dat"),
             )
             .is_ok()
             {
-                return Ok((destination, format!("Support pack {minor} gameinit.dat")));
+                return Ok((
+                    destination,
+                    crate::trf!("Support pack {} gameinit.dat", minor),
+                ));
             }
             download_raw(
                 &format!("{ANTOPISA}/gameinit.dat/gameinit.dat"),
                 &destination,
                 &mut progress,
-                "Downloading gameinit.dat",
+                crate::tr!("Downloading gameinit.dat"),
             )?;
             Ok((
                 destination,
-                "Latest gameinit.dat from MAME Support Files".to_string(),
+                crate::tr!("Latest gameinit.dat from MAME Support Files").to_string(),
             ))
         }
         SupportFileKind::Command => {
@@ -265,18 +286,20 @@ fn download_kind(
                 &format!("{ANTOPISA}/command.dat/command.dat"),
                 &destination,
                 &mut progress,
-                "Downloading command.dat",
+                crate::tr!("Downloading command.dat"),
             )?;
             Ok((
                 destination,
-                "Latest command.dat from MAME Support Files".to_string(),
+                crate::tr!("Latest command.dat from MAME Support Files").to_string(),
             ))
         }
         SupportFileKind::MameInfo => {
             let destination = directory.join("mameinfo.dat");
             let minor = minor_number(version).context("Invalid MAME version")?;
             let error = match download_mameinfo(minor, &destination, &mut progress) {
-                Ok(pack) => return Ok((destination, format!("mameinfo.dat for MAME 0.{pack}"))),
+                Ok(pack) => {
+                    return Ok((destination, crate::trf!("mameinfo.dat for MAME 0.{}", pack)));
+                }
                 Err(error) => error,
             };
             download_zip_entry(
@@ -284,10 +307,13 @@ fn download_kind(
                 |name| entry_named(name, "mameinfo.dat"),
                 &destination,
                 &mut progress,
-                "Downloading mameinfo.dat",
+                crate::tr!("Downloading mameinfo.dat"),
             )
             .map_err(|_| error)?;
-            Ok((destination, format!("Support pack {minor} mameinfo.dat")))
+            Ok((
+                destination,
+                crate::trf!("Support pack {} mameinfo.dat", minor),
+            ))
         }
     }
 }
@@ -299,7 +325,7 @@ fn download_mameinfo(
     destination: &Path,
     progress: &mut impl FnMut(String, u64, Option<u64>),
 ) -> Result<u32> {
-    progress("Looking for mameinfo.dat".to_string(), 0, None);
+    progress(crate::tr!("Looking for mameinfo.dat").to_string(), 0, None);
     let output = crate::utils::process::command("curl")
         .args(["-fsSL", "--retry", "2", "--max-time", "30", MAMEINFO_LIST])
         .output()
@@ -330,7 +356,7 @@ fn download_mameinfo(
             |entry| entry.to_ascii_lowercase().ends_with(".7z"),
             &nested,
             progress,
-            "Downloading mameinfo.dat",
+            crate::tr!("Downloading mameinfo.dat"),
         )?;
         media_packs::unpack_7z(&nested, &folder)?;
         let extracted = folder.join("mameinfo.dat");
@@ -377,7 +403,7 @@ fn download_cheats(
     let partial = folder.join(format!("cheat.7z.part-{}", unique_suffix()));
     let mut last_error = None;
     for (url, size) in packs {
-        let result = download_raw(url, &partial, progress, "Downloading cheats")
+        let result = download_raw(url, &partial, progress, crate::tr!("Downloading cheats"))
             .and_then(|()| check_7z(&partial, *size))
             .and_then(|()| media_packs::replace_file(&partial, &folder.join("cheat.7z")));
         match result {

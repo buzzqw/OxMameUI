@@ -210,11 +210,11 @@ fn main_genre(category: &str) -> &str {
 impl VerificationStatus {
     pub fn description(&self) -> &'static str {
         match self {
-            Self::Verified => "Verified",
-            Self::Failed => "Failed",
-            Self::Warning => "Warning",
-            Self::NotFound => "Not Found",
-            Self::NotVerified => "Not Verified",
+            Self::Verified => crate::tr!("Verified"),
+            Self::Failed => crate::tr!("Failed"),
+            Self::Warning => crate::tr!("Warning"),
+            Self::NotFound => crate::tr!("Not Found"),
+            Self::NotVerified => crate::tr!("Not Verified"),
         }
     }
 }

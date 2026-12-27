@@ -40,6 +40,8 @@ settings! {
 
     /// How the window looks and what the library shows.
     Preferences {
+        /// Language of the interface and messages, by the code of its YAML file.
+        language: String = "en".into(),
         window_width: f32 = 1280.0,
         window_height: f32 = 720.0,
         ui_scale: f32 = 1.0,

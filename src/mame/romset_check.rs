@@ -118,10 +118,12 @@ impl RomSetCheckManager {
         versions: Vec<String>,
     ) -> std::result::Result<(), String> {
         if self.is_running() {
-            return Err("A ROM set check is already running.".to_string());
+            return Err(crate::tr!("A ROM set check is already running.").to_string());
         }
         if versions.is_empty() {
-            return Err("No MAME versions are available to compare against.".to_string());
+            return Err(
+                crate::tr!("No MAME versions are available to compare against.").to_string(),
+            );
         }
         self.results.clear();
         self.details.clear();
@@ -142,9 +144,9 @@ impl RomSetCheckManager {
         if let Err(error) = spawned {
             self.rx = None;
             self.status =
-                RomCheckStatus::Failed(format!("Could not start the ROM set check: {error}"));
+                RomCheckStatus::Failed(crate::trf!("Could not start the ROM set check: {}", error));
             self.progress = None;
-            return Err(format!("Could not start the ROM set check: {error}"));
+            return Err(crate::trf!("Could not start the ROM set check: {}", error));
         }
         Ok(())
     }
@@ -188,7 +190,7 @@ impl RomSetCheckManager {
                 Err(mpsc::TryRecvError::Disconnected) => {
                     if self.is_running() {
                         self.status = RomCheckStatus::Failed(
-                            "The ROM set check stopped unexpectedly.".to_string(),
+                            crate::tr!("The ROM set check stopped unexpectedly.").to_string(),
                         );
                     }
                     self.progress = None;

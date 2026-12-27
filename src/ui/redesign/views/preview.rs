@@ -10,6 +10,7 @@ use super::library_grid::{maker_and_year, title_card};
 use super::library_table::{CursorMove, cursor_position, moved_cursor};
 use crate::app::MameApp;
 use crate::models::{Game, RomStatus};
+use crate::tr;
 use crate::ui::components::game_properties::PropertiesTab;
 use crate::ui::panels::artwork_loader::ArtworkType;
 use eframe::egui;
@@ -48,7 +49,7 @@ pub fn show(
                 .and_then(|index| app.games.get(index).map(|game| (index, game)))
             else {
                 ui.label(
-                    egui::RichText::new("Pick a game to see it here.")
+                    egui::RichText::new(tr!("Pick a game to see it here."))
                         .color(RedesignTokens::TEXT_MUTED()),
                 );
                 return;
@@ -115,7 +116,7 @@ fn contents(
     ui.add_space(10.0);
 
     let play = egui::Button::new(
-        egui::RichText::new("▶  Play")
+        egui::RichText::new(tr!("▶  Play"))
             .font(fonts::bold(18.0))
             .color(RedesignTokens::ACCENT_TEXT()),
     )
@@ -124,7 +125,7 @@ fn contents(
     .corner_radius(egui::CornerRadius::same(RedesignTokens::RADIUS_LG));
     if ui
         .add_sized([width, 48.0], play)
-        .on_hover_text("Launch in MAME (Enter, or double click)")
+        .on_hover_text(tr!("Launch in MAME (Enter, or double click)"))
         .clicked()
     {
         action.play = Some(index);
@@ -134,21 +135,21 @@ fn contents(
     ui.horizontal_wrapped(|ui| {
         let favorite = app.config.favorite_games.contains(&game.name);
         let label = if favorite {
-            "★ Favorite"
+            tr!("★ Favorite")
         } else {
-            "☆ Favorite"
+            tr!("☆ Favorite")
         };
         if secondary_button(ui, label)
-            .on_hover_text("Add or remove (Space)")
+            .on_hover_text(tr!("Add or remove (Space)"))
             .clicked()
         {
             action.toggle_favorite = Some(game.name.clone());
         }
-        if secondary_button(ui, "Options").clicked() {
+        if secondary_button(ui, tr!("Options")).clicked() {
             action.open_properties = Some((index, PropertiesTab::Display));
         }
-        if secondary_button(ui, "Details")
-            .on_hover_text("Full page: gallery, history, ROM status (I)")
+        if secondary_button(ui, tr!("Details"))
+            .on_hover_text(tr!("Full page: gallery, history, ROM status (I)"))
             .clicked()
         {
             action.open_detail = Some(index);
@@ -168,19 +169,23 @@ fn contents(
         .spacing([16.0, 6.0])
         .show(ui, |ui| {
             if !game.category.is_empty() {
-                fact(ui, "Genre", &game.category);
+                fact(ui, tr!("Genre"), &game.category);
             }
-            fact(ui, "Set", &game.name);
+            fact(ui, tr!("Set"), &game.name);
             if let Some(parent) = game.parent.as_deref() {
-                fact(ui, "Clone of", parent);
+                fact(ui, tr!("Clone of"), parent);
             }
             if let Some(clones) = clones {
-                fact(ui, "Clones", &clones.to_string());
+                fact(ui, tr!("Clones"), &clones.to_string());
             }
-            fact(ui, "Plays", &stats.map_or(0, |s| s.play_count).to_string());
+            fact(
+                ui,
+                tr!("Plays"),
+                &stats.map_or(0, |s| s.play_count).to_string(),
+            );
             if let Some(last) = stats.and_then(|s| s.last_played.as_deref()) {
                 // The stored value is a full timestamp; the date is enough here.
-                fact(ui, "Last played", last.get(..10).unwrap_or(last));
+                fact(ui, tr!("Last played"), last.get(..10).unwrap_or(last));
             }
         });
 }
@@ -254,8 +259,8 @@ fn screen(
             return false;
         }
         ui.add_space(8.0);
-        return secondary_button(ui, "Get pictures of the games")
-            .on_hover_text("Screens, titles, flyers and icons, in Settings")
+        return secondary_button(ui, tr!("Get pictures of the games"))
+            .on_hover_text(tr!("Screens, titles, flyers and icons, in Settings"))
             .clicked();
     };
     let size = texture.size_vec2();

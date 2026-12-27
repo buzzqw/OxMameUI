@@ -4,6 +4,17 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
+## [1.0.15] - 2026-12-27
+
+### Added
+
+- The interface and messages can be shown in English, German, Italian, Spanish
+  and Chinese, chosen in Settings → Appearance → Language.
+- Every language is a YAML file: adding or fixing one in `~/.config/oxmameui/locales/`
+  is enough, without rebuilding. See `docs/LANGUAGES.md`.
+- Chinese text falls back to a CJK font installed on the system, or to the font
+  named by `OXMAMEUI_CJK_FONT`.
+
 ## [1.0.14] - 2026-12-26
 
 ### Added

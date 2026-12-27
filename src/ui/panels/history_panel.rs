@@ -1,5 +1,6 @@
 // src/ui/panels/history_panel.rs
 use crate::models::AppConfig;
+use crate::tr;
 use eframe::egui;
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
@@ -133,17 +134,17 @@ impl HistoryPanel {
         if let Some(command_path) = &config.command_dat_path
             && let Some(text) = self.load_dat_file(command_path, rom_name, "command")
         {
-            append_section(&mut combined, "Commands", &text);
+            append_section(&mut combined, tr!("Commands"), &text);
         }
         if let Some(hiscore_path) = &config.hiscore_dat_path
             && let Some(text) = self.load_dat_file(hiscore_path, rom_name, "hiscore")
         {
-            append_section(&mut combined, "High Score Info", &text);
+            append_section(&mut combined, tr!("High Score Info"), &text);
         }
         if let Some(gameinit_path) = &config.gameinit_dat_path
             && let Some(text) = self.load_dat_file(gameinit_path, rom_name, "gameinit")
         {
-            append_section(&mut combined, "Game Init Info", &text);
+            append_section(&mut combined, tr!("Game Init Info"), &text);
         }
         self.bodies[HistoryTab::Other.slot()] = combined;
     }
@@ -155,14 +156,21 @@ impl HistoryPanel {
     /// Show history in the redesign detail page without nesting another
     /// scrolling text editor inside the page scroll area.
     pub fn show_redesign_reader(&mut self, ui: &mut egui::Ui, min_body_height: f32) {
-        ui.label(egui::RichText::new("Game Information").size(18.0).strong());
+        ui.label(
+            egui::RichText::new(tr!("Game Information"))
+                .size(18.0)
+                .strong(),
+        );
         ui.add_space(10.0);
 
         if self.selected_game.is_some() && !self.loading {
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 for (tab, label) in HistoryTab::TABS {
-                    if ui.selectable_label(self.active_tab == tab, label).clicked() {
+                    if ui
+                        .selectable_label(self.active_tab == tab, crate::i18n::t(label))
+                        .clicked()
+                    {
                         self.active_tab = tab;
                     }
                 }
@@ -176,7 +184,7 @@ impl HistoryPanel {
             ui.set_min_height(min_body_height.max(160.0));
             if self.loading {
                 ui.centered_and_justified(|ui| {
-                    ui.label("Loading history data...");
+                    ui.label(tr!("Loading history data..."));
                 });
             } else if self.selected_game.is_some() {
                 let content = self.active_body();
@@ -184,21 +192,21 @@ impl HistoryPanel {
                 if content.is_empty() {
                     match self.active_tab {
                         HistoryTab::History => {
-                            ui.label("No history entry loaded for this set.");
+                            ui.label(tr!("No history entry loaded for this set."));
                             ui.label(
-                                "Point history.xml in Settings -> Directories to enable game history.",
+                                tr!("Point history.xml in Settings -> Directories to enable game history."),
                             );
                         }
                         HistoryTab::MameInfo => {
-                            ui.label("No MAME info loaded for this set.");
+                            ui.label(tr!("No MAME info loaded for this set."));
                             ui.label(
-                                "Point mameinfo.dat in Settings -> Directories to enable MAME info.",
+                                tr!("Point mameinfo.dat in Settings -> Directories to enable MAME info."),
                             );
                         }
                         HistoryTab::Other => {
-                            ui.label("No additional DAT information loaded for this set.");
+                            ui.label(tr!("No additional DAT information loaded for this set."));
                             ui.label(
-                                "Point command.dat, hiscore.dat, or gameinit.dat in Directories.",
+                                tr!("Point command.dat, hiscore.dat, or gameinit.dat in Directories."),
                             );
                         }
                     }
@@ -214,7 +222,7 @@ impl HistoryPanel {
                     );
                 }
             } else {
-                ui.label("Select a game to view its history and information.");
+                ui.label(tr!("Select a game to view its history and information."));
             }
         });
     }

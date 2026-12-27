@@ -72,13 +72,13 @@ impl MediaPackKind {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Snap => "Snapshots (previews)",
-            Self::Titles => "Title screens",
-            Self::Icons => "Icons",
-            Self::Flyers => "Flyers (posters)",
-            Self::Cabinets => "Cabinets",
-            Self::Marquees => "Marquees",
-            Self::Pcb => "PCB",
+            Self::Snap => crate::tr!("Snapshots (previews)"),
+            Self::Titles => crate::tr!("Title screens"),
+            Self::Icons => crate::tr!("Icons"),
+            Self::Flyers => crate::tr!("Flyers (posters)"),
+            Self::Cabinets => crate::tr!("Cabinets"),
+            Self::Marquees => crate::tr!("Marquees"),
+            Self::Pcb => crate::tr!("PCB"),
         }
     }
 
@@ -100,7 +100,7 @@ impl MediaPackKind {
             Self::Titles => "~420 MB",
             Self::Icons => "~20 MB",
             Self::Flyers => "~0.9 GB (Archive.org 2023)",
-            Self::Cabinets | Self::Marquees | Self::Pcb => "manual",
+            Self::Cabinets | Self::Marquees | Self::Pcb => crate::tr!("manual"),
         }
     }
 
@@ -132,21 +132,23 @@ impl MediaPackKind {
 
     pub fn note(self) -> &'static str {
         match self {
-            Self::Snap => "Progettosnaps full set 0.287 + updates 0.288, 0.289",
-            Self::Titles => "Progettosnaps full set 0.287 + updates 0.288, 0.289",
-            Self::Icons => "Progettosnaps icons full set 0.258 + updates 0.258, 0.269, 0.289",
-            Self::Flyers => {
+            Self::Snap => crate::tr!("Progettosnaps full set 0.287 + updates 0.288, 0.289"),
+            Self::Titles => crate::tr!("Progettosnaps full set 0.287 + updates 0.288, 0.289"),
+            Self::Icons => {
+                crate::tr!("Progettosnaps icons full set 0.258 + updates 0.258, 0.269, 0.289")
+            }
+            Self::Flyers => crate::tr!(
                 "Public Archive.org Flyers collection (2023): PNG files are downloaded and saved as <game>.png."
-            }
-            Self::Cabinets => {
+            ),
+            Self::Cabinets => crate::tr!(
                 "Full sets are on the Progettosnaps cabinets page (MediaFire parts); update 0.289 is also there."
-            }
-            Self::Marquees => {
+            ),
+            Self::Marquees => crate::tr!(
                 "No public full pack is currently offered; use a MAME EXTRAs marquees.zip in this folder if you have one."
-            }
-            Self::Pcb => {
+            ),
+            Self::Pcb => crate::tr!(
                 "Full sets are on the Progettosnaps PCB page (MediaFire parts); update 0.289 is also there."
-            }
+            ),
         }
     }
 }
@@ -381,7 +383,7 @@ impl MediaPacksManager {
                     &target,
                     |part, parts, step, downloaded, total_bytes| {
                         let step = if parts > 1 {
-                            format!("{step} (part {part} of {parts})")
+                            crate::trf!("{} (part {} of {})", step, part, parts)
                         } else {
                             step
                         };
@@ -392,7 +394,7 @@ impl MediaPacksManager {
                         });
                     },
                 )?;
-                Ok((target, format!("{count} files — {note}")))
+                Ok((target, crate::trf!("{} files — {}", count, note)))
             });
         }
     }
@@ -456,7 +458,7 @@ fn download_and_install(
                     progress(
                         index + 1,
                         total,
-                        format!("Downloading {file_name}"),
+                        crate::trf!("Downloading {}", file_name),
                         downloaded,
                         total_bytes,
                     );
@@ -465,7 +467,7 @@ fn download_and_install(
             progress(
                 index + 1,
                 total,
-                format!("Extracting {file_name}"),
+                crate::trf!("Extracting {}", file_name),
                 fs::metadata(&archive).map(|meta| meta.len()).unwrap_or(0),
                 bytes,
             );
@@ -476,8 +478,11 @@ fn download_and_install(
     }
     if extracted == 0 {
         bail!(
-            "The downloaded artwork pack did not contain any images for {}",
-            kind.label()
+            "{}",
+            crate::trf!(
+                "The downloaded artwork pack did not contain any images for {}",
+                kind.label()
+            )
         );
     }
     Ok((extracted, kind.note().to_string()))
@@ -492,7 +497,7 @@ struct FlyerFile {
 
 fn parse_flyers_metadata(bytes: &[u8]) -> Result<Vec<FlyerFile>> {
     let metadata: serde_json::Value = serde_json::from_slice(bytes)
-        .context("Archive.org returned an invalid flyers metadata file")?;
+        .with_context(|| crate::tr!("Archive.org returned an invalid flyers metadata file"))?;
     let mut files: Vec<FlyerFile> = metadata
         .get("files")
         .and_then(|files| files.as_array())
@@ -577,7 +582,7 @@ fn download_flyers(
             FLYERS_METADATA_URL,
         ])
         .output()
-        .context("curl is required to download the Archive.org flyers list")?;
+        .with_context(|| crate::tr!("curl is required to download the Archive.org flyers list"))?;
     if !output.status.success() {
         bail!(
             "Could not read {FLYERS_ITEM} metadata from Archive.org: {}",

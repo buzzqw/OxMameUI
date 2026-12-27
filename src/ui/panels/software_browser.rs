@@ -4,6 +4,7 @@ use crate::mame::software_catalog::{Software, SoftwareCatalog, Support};
 use crate::models::AppConfig;
 use crate::ui::redesign::tokens::RedesignTokens as Theme;
 use crate::ui::redesign::{fonts, widgets};
+use crate::{tr, trf};
 use eframe::egui::{self, RichText};
 use egui_extras::{Column, TableBuilder};
 use std::collections::HashSet;
@@ -57,9 +58,9 @@ impl SoftwareBrowser {
 
     pub fn show(&mut self, ui: &mut egui::Ui, config: &AppConfig) {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Software lists").font(fonts::bold(20.0)));
+            ui.label(RichText::new(tr!("Software lists")).font(fonts::bold(20.0)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::secondary_button(ui, "Refresh").clicked() {
+                if widgets::secondary_button(ui, tr!("Refresh")).clicked() {
                     self.reload();
                 }
             });
@@ -69,8 +70,8 @@ impl SoftwareBrowser {
         let Some(lists) = config.hash_path.clone().or_else(|| lists_of_mame(config)) else {
             message(
                 ui,
-                "The software lists were not found",
-                "Choose the folder with MAME's hash files in the settings.",
+                tr!("The software lists were not found"),
+                tr!("Choose the folder with MAME's hash files in the settings."),
             );
             return;
         };
@@ -85,7 +86,7 @@ impl SoftwareBrowser {
         match &mut self.stage {
             Stage::Empty => {}
             Stage::Reading(progress, _) => show_progress(ui, progress),
-            Stage::Failed(reason) => message(ui, "The software lists cannot be shown", reason),
+            Stage::Failed(reason) => message(ui, tr!("The software lists cannot be shown"), reason),
             Stage::Ready(shelf) => {
                 shelf.show_summary(ui);
                 ui.add_space(8.0);
@@ -119,7 +120,7 @@ impl SoftwareBrowser {
             self.stage = match reader.join() {
                 Ok(Ok(shelf)) => Stage::Ready(shelf),
                 Ok(Err(reason)) => Stage::Failed(reason),
-                Err(_) => Stage::Failed("Reading the lists stopped by mistake.".to_owned()),
+                Err(_) => Stage::Failed(tr!("Reading the lists stopped by mistake.").to_owned()),
             };
             if let Stage::Ready(shelf) = &self.stage
                 && !shelf.has_list(self.only.as_deref())
@@ -216,56 +217,57 @@ impl Shelf {
 
     fn show_summary(&self, ui: &mut egui::Ui) {
         let mut facts = vec![
-            format!(
+            trf!(
                 "{} lists",
                 widgets::format_count(self.catalog.sources.len())
             ),
-            format!(
+            trf!(
                 "{} titles",
                 widgets::format_count(self.catalog.software.len())
             ),
         ];
         if !self.has_files.is_empty() {
             let there = self.has_files.iter().filter(|there| **there).count();
-            facts.push(format!("{} with files", widgets::format_count(there)));
+            facts.push(trf!("{} with files", widgets::format_count(there)));
         }
         ui.label(RichText::new(facts.join(" · ")).color(Theme::TEXT_SECONDARY()))
-            .on_hover_text(FILE_CHECK_HINT);
+            .on_hover_text(crate::i18n::t(FILE_CHECK_HINT));
 
         let problems = &self.catalog.problems;
         if problems.is_empty() {
             return;
         }
-        ui.collapsing(
-            format!("{} files could not be read", problems.len()),
-            |ui| {
-                for problem in problems.iter().take(PROBLEMS_SHOWN) {
-                    ui.label(problem);
-                }
-                if let Some(more @ 1..) = problems.len().checked_sub(PROBLEMS_SHOWN) {
-                    ui.label(format!("and {more} more"));
-                }
-            },
-        );
+        ui.collapsing(trf!("{} files could not be read", problems.len()), |ui| {
+            for problem in problems.iter().take(PROBLEMS_SHOWN) {
+                ui.label(problem);
+            }
+            if let Some(more @ 1..) = problems.len().checked_sub(PROBLEMS_SHOWN) {
+                ui.label(trf!("and {} more", more));
+            }
+        });
     }
 
     fn show_table(&self, ui: &mut egui::Ui) {
         if self.rows.is_empty() {
-            message(ui, "Nothing matches", "Try fewer words or another list.");
+            message(
+                ui,
+                tr!("Nothing matches"),
+                tr!("Try fewer words or another list."),
+            );
             return;
         }
         // Title and width; the width of `None` is what the others leave.
         let mut columns = vec![
-            ("List", Some(110.0)),
-            ("Name", Some(130.0)),
-            ("Title", None),
-            ("Year", Some(64.0)),
-            ("Publisher", Some(150.0)),
-            ("Works", Some(76.0)),
-            ("Media", Some(130.0)),
+            (tr!("List"), Some(110.0)),
+            (tr!("Name"), Some(130.0)),
+            (tr!("Title"), None),
+            (tr!("Year"), Some(64.0)),
+            (tr!("Publisher"), Some(150.0)),
+            (tr!("Works"), Some(76.0)),
+            (tr!("Media"), Some(130.0)),
         ];
         if !self.has_files.is_empty() {
-            columns.push(("Files", Some(76.0)));
+            columns.push((tr!("Files"), Some(76.0)));
         }
         let height = ui.available_height().max(ROW_HEIGHT * 5.0);
         let mut table = TableBuilder::new(ui)
@@ -296,7 +298,7 @@ impl Shelf {
                     row.col(|ui| {
                         let name = ui.label(&item.id);
                         if let Some(original) = &item.original {
-                            name.on_hover_text(format!("A version of {original}"));
+                            name.on_hover_text(trf!("A version of {}", original));
                         }
                     });
                     for text in [&item.title, &item.year, &item.maker] {
@@ -306,9 +308,9 @@ impl Shelf {
                     }
                     row.col(|ui| {
                         ui.label(match item.support {
-                            Support::Full => "Yes",
-                            Support::Partial => "Partly",
-                            Support::None => "No",
+                            Support::Full => tr!("Yes"),
+                            Support::Partial => tr!("Partly"),
+                            Support::None => tr!("No"),
                         });
                     });
                     row.col(|ui| {
@@ -316,12 +318,13 @@ impl Shelf {
                     });
                     if let Some(there) = self.has_files.get(index) {
                         let (text, color) = if *there {
-                            ("Found", Theme::STATUS_OK())
+                            (tr!("Found"), Theme::STATUS_OK())
                         } else {
-                            ("Missing", Theme::TEXT_FAINT())
+                            (tr!("Missing"), Theme::TEXT_FAINT())
                         };
                         row.col(|ui| {
-                            ui.colored_label(color, text).on_hover_text(FILE_CHECK_HINT);
+                            ui.colored_label(color, text)
+                                .on_hover_text(crate::i18n::t(FILE_CHECK_HINT));
                         });
                     }
                 });
@@ -387,16 +390,16 @@ fn show_filters(
     ui.horizontal(|ui| {
         egui::ComboBox::from_id_salt("software_source")
             .width(200.0)
-            .selected_text(only.as_deref().unwrap_or("All lists"))
+            .selected_text(only.as_deref().unwrap_or(tr!("All lists")))
             .show_ui(ui, |ui| {
-                ui.selectable_value(only, None, "All lists");
+                ui.selectable_value(only, None, tr!("All lists"));
                 for source in &catalog.sources {
                     ui.selectable_value(only, Some(source.id.clone()), &source.id)
                         .on_hover_text(&source.title);
                 }
             });
         egui::TextEdit::singleline(query)
-            .hint_text("Search title, publisher, year…")
+            .hint_text(tr!("Search title, publisher, year…"))
             .desired_width(ui.available_width().min(460.0))
             .show(ui);
     });
@@ -407,13 +410,13 @@ fn show_progress(ui: &mut egui::Ui, progress: &Progress) {
     let all = progress.all.load(Ordering::Relaxed);
     ui.add_space(ui.available_height() * 0.3);
     ui.vertical_centered(|ui| {
-        ui.label(RichText::new("Reading the software lists").font(fonts::semibold(15.0)));
+        ui.label(RichText::new(tr!("Reading the software lists")).font(fonts::semibold(15.0)));
         ui.add_space(10.0);
         if all == 0 {
             ui.spinner();
         } else {
             let bar = egui::ProgressBar::new(done as f32 / all as f32);
-            ui.add(bar.desired_width(320.0).text(format!("{done} of {all}")));
+            ui.add(bar.desired_width(320.0).text(trf!("{} of {}", done, all)));
         }
     });
 }

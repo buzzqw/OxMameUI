@@ -6,6 +6,7 @@ use crate::models::{AppConfig, Game};
 use crate::ui::redesign::fonts;
 use crate::ui::redesign::tokens::RedesignTokens;
 use crate::ui::redesign::widgets::{accent_button, card_frame, secondary_button, sidebar_row};
+use crate::{tr, trf};
 use eframe::egui;
 use std::path::{Path, PathBuf};
 
@@ -73,14 +74,14 @@ impl PropertiesTab {
 
     fn caption(self) -> &'static str {
         match self {
-            Self::Display => "Display",
-            Self::Picture => "Picture",
-            Self::Screen => "Speed & sync",
-            Self::Sound => "Sound",
-            Self::OSDOptions => "Controls",
-            Self::Miscellaneous => "Launch",
-            Self::Advanced => "Renderer",
-            Self::SDLDrivers => "System drivers",
+            Self::Display => tr!("Display"),
+            Self::Picture => tr!("Picture"),
+            Self::Screen => tr!("Speed & sync"),
+            Self::Sound => tr!("Sound"),
+            Self::OSDOptions => tr!("Controls"),
+            Self::Miscellaneous => tr!("Launch"),
+            Self::Advanced => tr!("Renderer"),
+            Self::SDLDrivers => tr!("System drivers"),
         }
     }
 }
@@ -259,9 +260,10 @@ impl GamePropertiesDialog {
                         if !self.default_scope
                             && ui
                                 .add_enabled_ui(self.can_reset(config), |ui| {
-                                    secondary_button(ui, "Reset to shared options").on_hover_text(
-                                        "Make this game follow the options for all games again",
-                                    )
+                                    secondary_button(ui, tr!("Reset to shared options"))
+                                        .on_hover_text(tr!(
+                                            "Make this game follow the options for all games again"
+                                        ))
                                 })
                                 .inner
                                 .clicked()
@@ -270,13 +272,16 @@ impl GamePropertiesDialog {
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             save = ui
-                                .add_enabled_ui(changed, |ui| accent_button(ui, "Save"))
+                                .add_enabled_ui(changed, |ui| accent_button(ui, tr!("Save")))
                                 .inner
                                 .clicked();
-                            close = secondary_button(ui, if changed { "Cancel" } else { "Close" })
-                                .clicked();
+                            close = secondary_button(
+                                ui,
+                                if changed { tr!("Cancel") } else { tr!("Close") },
+                            )
+                            .clicked();
                             if changed && size.x >= NARROW_BREAKPOINT {
-                                ui.label(muted_text("Unsaved changes"));
+                                ui.label(muted_text(tr!("Unsaved changes")));
                             }
                         });
                     },
@@ -320,7 +325,7 @@ impl GamePropertiesDialog {
     fn draw_heading(&self, ui: &mut egui::Ui, config: &AppConfig) {
         ui.spacing_mut().item_spacing.y = 3.0;
         let heading = if self.default_scope {
-            format!("{} for all games", self.active_page.caption())
+            trf!("{} for all games", self.active_page.caption())
         } else {
             self.heading.clone()
         };
@@ -333,14 +338,14 @@ impl GamePropertiesDialog {
             .truncate(),
         );
         let subtitle = if self.default_scope {
-            "Used by every game that has no options of its own"
+            tr!("Used by every game that has no options of its own")
         } else if config
             .game_properties
             .contains_key(&self.properties.game_name)
         {
-            "This game has its own options"
+            tr!("This game has its own options")
         } else {
-            "This game follows the options for all games. Changes here affect only this game"
+            tr!("This game follows the options for all games. Changes here affect only this game")
         };
         ui.add(egui::Label::new(muted_text(subtitle)).truncate());
     }
@@ -423,46 +428,51 @@ impl GamePropertiesDialog {
 // Pages ------------------------------------------------------------------------
 
 fn display_tab(ui: &mut egui::Ui, display: &mut DisplayProperties, misc: &mut MiscProperties) {
-    card_section(ui, "Window", |ui| {
-        labeled_row(ui, "Show the game", |ui| {
+    card_section(ui, tr!("Window"), |ui| {
+        labeled_row(ui, tr!("Show the game"), |ui| {
             dropdown_choice(
                 ui,
                 "window_mode",
                 &mut display.run_in_window,
-                &[(true, "In a window"), (false, "Full screen")],
+                &[(true, tr!("In a window")), (false, tr!("Full screen"))],
             );
         });
         if display.run_in_window {
-            checkbox_toggle(ui, &mut display.start_out_maximized, "Start maximized", "");
+            checkbox_toggle(
+                ui,
+                &mut display.start_out_maximized,
+                tr!("Start maximized"),
+                "",
+            );
         }
-        labeled_row(ui, "Video output", |ui| {
+        labeled_row(ui, tr!("Video output"), |ui| {
             video_mode_picker(ui, &mut display.video_mode);
         });
         row_hint(ui, video_mode_description(display.video_mode));
     });
 
-    card_section(ui, "Size and shape", |ui| {
-        labeled_row(ui, "Resolution", |ui| {
+    card_section(ui, tr!("Size and shape"), |ui| {
+        labeled_row(ui, tr!("Resolution"), |ui| {
             resolution_dropdown(ui, &mut misc.resolution);
         });
         checkbox_toggle(
             ui,
             &mut misc.switch_resolutions_to_fit,
-            "Switch the monitor to the closest resolution",
-            "Full screen only",
+            tr!("Switch the monitor to the closest resolution"),
+            tr!("Full screen only"),
         );
         checkbox_toggle(
             ui,
             &mut display.enforce_aspect_ratio,
-            "Keep the original proportions",
+            tr!("Keep the original proportions"),
             "",
         );
-        labeled_row(ui, "Screen proportions", |ui| {
+        labeled_row(ui, tr!("Screen proportions"), |ui| {
             dropdown_choice(
                 ui,
                 "aspect",
                 &mut misc.autoselect_aspect,
-                &[(true, "Automatic"), (false, "Custom")],
+                &[(true, tr!("Automatic")), (false, tr!("Custom"))],
             );
             if !misc.autoselect_aspect {
                 ui.add(egui::DragValue::new(&mut misc.aspect_ratio.0).range(1..=50));
@@ -471,17 +481,17 @@ fn display_tab(ui: &mut egui::Ui, display: &mut DisplayProperties, misc: &mut Mi
             }
         });
         let mut stretch = Stretch::of(display);
-        labeled_row(ui, "Scaling", |ui| {
+        labeled_row(ui, tr!("Scaling"), |ui| {
             dropdown_choice(
                 ui,
                 "stretch",
                 &mut stretch,
                 &[
-                    (Stretch::Fill, "Fill the available space"),
-                    (Stretch::Horizontal, "Exact height, stretched width"),
-                    (Stretch::Vertical, "Exact width, stretched height"),
-                    (Stretch::ByOrientation, "Choose by game orientation"),
-                    (Stretch::WholeNumbers, "Whole multiples only"),
+                    (Stretch::Fill, tr!("Fill the available space")),
+                    (Stretch::Horizontal, tr!("Exact height, stretched width")),
+                    (Stretch::Vertical, tr!("Exact width, stretched height")),
+                    (Stretch::ByOrientation, tr!("Choose by game orientation")),
+                    (Stretch::WholeNumbers, tr!("Whole multiples only")),
                 ],
             );
         });
@@ -492,13 +502,13 @@ fn display_tab(ui: &mut egui::Ui, display: &mut DisplayProperties, misc: &mut Mi
             checkbox_toggle(
                 ui,
                 &mut display.overscan_on_targets,
-                "Let the image go slightly past the edges",
-                "Overscan, for whole-multiple scaling",
+                tr!("Let the image go slightly past the edges"),
+                tr!("Overscan, for whole-multiple scaling"),
             );
-            labeled_row(ui, "Fixed scale", |ui| {
+            labeled_row(ui, tr!("Fixed scale"), |ui| {
                 let mut factors = [
-                    ("Width", &mut display.horizontal_scale_factor),
-                    ("Height", &mut display.vertical_scale_factor),
+                    (tr!("Width"), &mut display.horizontal_scale_factor),
+                    (tr!("Height"), &mut display.vertical_scale_factor),
                 ];
                 for (axis, factor) in &mut factors {
                     ui.label(*axis);
@@ -508,9 +518,9 @@ fn display_tab(ui: &mut egui::Ui, display: &mut DisplayProperties, misc: &mut Mi
                             .speed(0.05)
                             .custom_formatter(|value, _| {
                                 if value < 1.0 {
-                                    "Auto".to_string()
+                                    tr!("Auto").to_string()
                                 } else {
-                                    format!("{value:.0}×")
+                                    trf!("{}×", format!("{value:.0}"))
                                 }
                             }),
                     );
@@ -519,18 +529,18 @@ fn display_tab(ui: &mut egui::Ui, display: &mut DisplayProperties, misc: &mut Mi
         }
     });
 
-    card_section(ui, "Rotation", |ui| {
-        labeled_row(ui, "Rotate the image", |ui| {
+    card_section(ui, tr!("Rotation"), |ui| {
+        labeled_row(ui, tr!("Rotate the image"), |ui| {
             dropdown_choice(
                 ui,
                 "rotation",
                 &mut display.rotation,
                 &[
-                    (RotationMode::Default, "As the game needs"),
-                    (RotationMode::Rotate0, "Never"),
-                    (RotationMode::Rotate90, "90° clockwise"),
+                    (RotationMode::Default, tr!("As the game needs")),
+                    (RotationMode::Rotate0, tr!("Never")),
+                    (RotationMode::Rotate90, tr!("90° clockwise")),
                     (RotationMode::Rotate180, "180°"),
-                    (RotationMode::Rotate270, "90° counter-clockwise"),
+                    (RotationMode::Rotate270, tr!("90° counter-clockwise")),
                 ],
             );
         });
@@ -539,43 +549,47 @@ fn display_tab(ui: &mut egui::Ui, display: &mut DisplayProperties, misc: &mut Mi
             [
                 (
                     &mut display.auto_rotate_right,
-                    "Turn vertical games right",
-                    "For a monitor that you turn on its side",
+                    tr!("Turn vertical games right"),
+                    tr!("For a monitor that you turn on its side"),
                 ),
                 (
                     &mut display.auto_rotate_left,
-                    "Turn vertical games left",
-                    "For a monitor that you turn on its side",
+                    tr!("Turn vertical games left"),
+                    tr!("For a monitor that you turn on its side"),
                 ),
                 (
                     &mut display.flip_screen_left_right,
-                    "Mirror left to right",
+                    tr!("Mirror left to right"),
                     "",
                 ),
-                (&mut display.flip_screen_upside_down, "Flip upside down", ""),
+                (
+                    &mut display.flip_screen_upside_down,
+                    tr!("Flip upside down"),
+                    "",
+                ),
             ],
         );
     });
 
-    card_section(ui, "Monitors", |ui| {
-        labeled_row(ui, "Game windows", |ui| {
+    card_section(ui, tr!("Monitors"), |ui| {
+        labeled_row(ui, tr!("Game windows"), |ui| {
             ui.add(
                 egui::DragValue::new(&mut misc.num_screens)
                     .range(1..=4)
                     .speed(0.05),
             );
         });
-        labeled_row(ui, "Monitor", |ui| {
+        labeled_row(ui, tr!("Monitor"), |ui| {
             let monitors = [
-                (ScreenSelection::Default, "Default"),
-                (ScreenSelection::Screen(1), "Screen 1"),
-                (ScreenSelection::Screen(2), "Screen 2"),
-                (ScreenSelection::Screen(3), "Screen 3"),
-                (ScreenSelection::Screen(4), "Screen 4"),
+                (ScreenSelection::Default, tr!("Default")),
+                (ScreenSelection::Screen(1), tr!("Screen 1")),
+                (ScreenSelection::Screen(2), tr!("Screen 2")),
+                (ScreenSelection::Screen(3), tr!("Screen 3")),
+                (ScreenSelection::Screen(4), tr!("Screen 4")),
             ];
             dropdown_choice(ui, "screen_number", &mut misc.screen_number, &monitors);
         });
-        labeled_row(ui, "View", |ui| {
+        labeled_row(ui, tr!("View"), |ui| {
             view_selection_field(ui, &mut misc.view);
         });
     });
@@ -587,58 +601,64 @@ fn picture_tab(
     screen: &mut ScreenProperties,
     misc: &mut MiscProperties,
 ) {
-    card_section(ui, "Color", |ui| {
+    card_section(ui, tr!("Color"), |ui| {
         resettable_slider(
             ui,
-            "Brightness",
+            tr!("Brightness"),
             &mut display.brightness_correction,
             0.1..=2.0,
             1.0,
         );
         resettable_slider(
             ui,
-            "Contrast",
+            tr!("Contrast"),
             &mut display.contrast_correction,
             0.1..=2.0,
             1.0,
         );
-        resettable_slider(ui, "Gamma", &mut display.gamma_correction, 0.1..=3.0, 1.0);
         resettable_slider(
             ui,
-            "Brightness when paused",
+            tr!("Gamma"),
+            &mut display.gamma_correction,
+            0.1..=3.0,
+            1.0,
+        );
+        resettable_slider(
+            ui,
+            tr!("Brightness when paused"),
             &mut display.pause_brightness,
             0.0..=1.0,
             0.65,
         );
     });
 
-    card_section(ui, "Sharpness and effects", |ui| {
-        labeled_row(ui, "Enlarge pixels before scaling", |ui| {
+    card_section(ui, tr!("Sharpness and effects"), |ui| {
+        labeled_row(ui, tr!("Enlarge pixels before scaling"), |ui| {
             ui.add(
                 egui::DragValue::new(&mut display.bitmap_prescaling)
                     .range(1..=8)
                     .speed(0.05)
                     .suffix("×"),
             )
-            .on_hover_text("Higher values keep the pixels sharper");
+            .on_hover_text(tr!("Higher values keep the pixels sharper"));
         });
-        labeled_row(ui, "Overlay effect", |ui| {
+        labeled_row(ui, tr!("Overlay effect"), |ui| {
             let mut effect = screen.effect.clone().filter(|e| e != "none");
-            if optional_path_field(ui, &mut effect, "None", None) {
+            if optional_path_field(ui, &mut effect, tr!("None"), None) {
                 screen.effect = effect;
             }
         });
         row_hint(
             ui,
-            "Name of a PNG in the artwork folder, for example scanlines",
+            tr!("Name of a PNG in the artwork folder, for example scanlines"),
         );
         // Either switch asks MAME for the same thing.
         let mut smooth = display.use_bilinear_filtering || misc.bilinear;
         if checkbox_toggle(
             ui,
             &mut smooth,
-            "Always smooth the image",
-            "MAME already smooths unless its own configuration turns it off",
+            tr!("Always smooth the image"),
+            tr!("MAME already smooths unless its own configuration turns it off"),
         ) {
             display.use_bilinear_filtering = smooth;
             misc.bilinear = smooth;
@@ -648,13 +668,13 @@ fn picture_tab(
             [
                 (
                     &mut misc.crop,
-                    "Crop artwork to the screen",
-                    "More room for the game, less for the cabinet art",
+                    tr!("Crop artwork to the screen"),
+                    tr!("More room for the game, less for the cabinet art"),
                 ),
                 (
                     &mut misc.burnin,
-                    "Save a burn-in snapshot",
-                    "Writes an image of the wear a real screen would show",
+                    tr!("Save a burn-in snapshot"),
+                    tr!("Writes an image of the wear a real screen would show"),
                 ),
             ],
         );
@@ -662,14 +682,14 @@ fn picture_tab(
 }
 
 fn speed_tab(ui: &mut egui::Ui, display: &mut DisplayProperties, screen: &mut ScreenProperties) {
-    card_section(ui, "Speed", |ui| {
+    card_section(ui, tr!("Speed"), |ui| {
         checkbox_toggle(
             ui,
             &mut display.throttle,
-            "Run at the original speed",
-            "When off, the game runs as fast as the computer allows",
+            tr!("Run at the original speed"),
+            tr!("When off, the game runs as fast as the computer allows"),
         );
-        labeled_row(ui, "Game speed", |ui| {
+        labeled_row(ui, tr!("Game speed"), |ui| {
             ui.spacing_mut().slider_width = control_column_width(ui);
             ui.add_enabled(
                 display.throttle,
@@ -684,55 +704,55 @@ fn speed_tab(ui: &mut egui::Ui, display: &mut DisplayProperties, screen: &mut Sc
         checkbox_toggle(
             ui,
             &mut screen.auto_frameskip,
-            "Skip frames automatically when the computer is slow",
+            tr!("Skip frames automatically when the computer is slow"),
             "",
         );
-        labeled_row(ui, "Frames to skip", |ui| {
+        labeled_row(ui, tr!("Frames to skip"), |ui| {
             ui.add(
                 egui::DragValue::new(&mut screen.frameskip_value)
                     .range(0..=10)
                     .speed(0.05),
             );
             ui.label(muted_text(if screen.auto_frameskip {
-                "at most"
+                tr!("at most")
             } else {
-                "0 draws every frame"
+                tr!("0 draws every frame")
             }));
         });
     });
 
-    card_section(ui, "Synchronization", |ui| {
+    card_section(ui, tr!("Synchronization"), |ui| {
         checkbox_grid(
             ui,
             [
                 (
                     &mut screen.wait_for_vertical_sync,
-                    "Wait for vertical sync",
-                    "Avoids tearing",
+                    tr!("Wait for vertical sync"),
+                    tr!("Avoids tearing"),
                 ),
                 (
                     &mut screen.sync_to_monitor_refresh,
-                    "Follow the monitor's refresh",
-                    "Sets the speed by the monitor instead of the clock",
+                    tr!("Follow the monitor's refresh"),
+                    tr!("Sets the speed by the monitor instead of the clock"),
                 ),
                 (
                     &mut screen.refresh_speed,
-                    "Slow down to match the monitor",
-                    "Keeps the game below the monitor's refresh rate",
+                    tr!("Slow down to match the monitor"),
+                    tr!("Keeps the game below the monitor's refresh rate"),
                 ),
                 (
                     &mut screen.low_latency,
-                    "Reduce input delay",
-                    "Draws the frame before waiting, for faster controls",
+                    tr!("Reduce input delay"),
+                    tr!("Draws the frame before waiting, for faster controls"),
                 ),
                 (
                     &mut screen.sleep_when_idle,
-                    "Free the processor when idle",
-                    "Gives time to other programs",
+                    tr!("Free the processor when idle"),
+                    tr!("Gives time to other programs"),
                 ),
                 (
                     &mut display.update_main_window_during_pause,
-                    "Keep drawing while paused",
+                    tr!("Keep drawing while paused"),
                     "",
                 ),
             ],
@@ -741,47 +761,49 @@ fn speed_tab(ui: &mut egui::Ui, display: &mut DisplayProperties, screen: &mut Sc
 }
 
 fn sound_tab(ui: &mut egui::Ui, sound: &mut SoundProperties) {
-    card_section(ui, "Output", |ui| {
-        labeled_row(ui, "Sound system", |ui| {
+    card_section(ui, tr!("Output"), |ui| {
+        labeled_row(ui, tr!("Sound system"), |ui| {
             dropdown_choice(
                 ui,
                 "sound_mode",
                 &mut sound.sound_mode,
                 &[
-                    (SoundMode::Auto, "Automatic"),
-                    (SoundMode::SDL, "SDL"),
-                    (SoundMode::PortAudio, "PortAudio"),
-                    (SoundMode::PulseAudio, "PulseAudio"),
-                    (SoundMode::None, "No sound"),
+                    (SoundMode::Auto, tr!("Automatic")),
+                    (SoundMode::SDL, tr!("SDL")),
+                    (SoundMode::PortAudio, tr!("PortAudio")),
+                    (SoundMode::PulseAudio, tr!("PulseAudio")),
+                    (SoundMode::None, tr!("No sound")),
                 ],
             );
         });
         ui.add_enabled_ui(sound.sound_mode != SoundMode::None, |ui| {
-            labeled_row(ui, "Volume", |ui| {
+            labeled_row(ui, tr!("Volume"), |ui| {
                 ui.spacing_mut().slider_width = control_column_width(ui);
-                ui.add(egui::Slider::new(&mut sound.volume_attenuation, -32..=0).suffix(" dB"));
+                ui.add(
+                    egui::Slider::new(&mut sound.volume_attenuation, -32..=0).suffix(tr!(" dB")),
+                );
             });
-            labeled_row(ui, "Sample rate", |ui| {
+            labeled_row(ui, tr!("Sample rate"), |ui| {
                 dropdown_choice(
                     ui,
                     "sample_rate",
                     &mut sound.sample_rate,
                     &[
-                        (11025, "11025 Hz"),
-                        (22050, "22050 Hz"),
-                        (44100, "44100 Hz"),
-                        (48000, "48000 Hz"),
+                        (11025, tr!("11025 Hz")),
+                        (22050, tr!("22050 Hz")),
+                        (44100, tr!("44100 Hz")),
+                        (48000, tr!("48000 Hz")),
                     ],
                 );
             });
-            labeled_row(ui, "Delay", |ui| {
+            labeled_row(ui, tr!("Delay"), |ui| {
                 ui.spacing_mut().slider_width = control_column_width(ui);
                 ui.add(
                     egui::Slider::new(&mut sound.audio_latency, 0.0..=5.0)
                         .fixed_decimals(1)
                         .custom_formatter(|value, _| {
                             if value < 0.05 {
-                                "Default".to_string()
+                                tr!("Default").to_string()
                             } else {
                                 format!("{value:.1}")
                             }
@@ -790,13 +812,13 @@ fn sound_tab(ui: &mut egui::Ui, sound: &mut SoundProperties) {
             });
             row_hint(
                 ui,
-                "Raise the delay if the sound crackles, lower it if it lags",
+                tr!("Raise the delay if the sound crackles, lower it if it lags"),
             );
             checkbox_toggle(
                 ui,
                 &mut sound.use_samples,
-                "Use recorded samples",
-                "For games whose sounds MAME cannot emulate",
+                tr!("Use recorded samples"),
+                tr!("For games whose sounds MAME cannot emulate"),
             );
         });
     });
@@ -809,122 +831,122 @@ pub(crate) fn controls_tab(
     sdl: &mut SDLDriverOptions,
     misc: &mut MiscProperties,
 ) {
-    card_section(ui, "Keyboard", |ui| {
+    card_section(ui, tr!("Keyboard"), |ui| {
         show_keyboard_bindings_editor(ui, osd);
     });
 
-    card_section(ui, "Players and devices", |ui| {
+    card_section(ui, tr!("Players and devices"), |ui| {
         checkbox_grid(
             ui,
             [
                 (
                     &mut misc.multi_keyboard,
-                    "Tell keyboards apart",
-                    "For several keyboards connected together",
+                    tr!("Tell keyboards apart"),
+                    tr!("For several keyboards connected together"),
                 ),
                 (
                     &mut misc.multi_mouse,
-                    "Tell mice apart",
-                    "For several mice connected together",
+                    tr!("Tell mice apart"),
+                    tr!("For several mice connected together"),
                 ),
-                (&mut sdl.dual_lightgun, "Two light guns", ""),
-                (&mut sdl.sixaxis_support, "PS3 Sixaxis controller", ""),
-                (&mut sdl.enable_touch, "Touch screen", ""),
+                (&mut sdl.dual_lightgun, tr!("Two light guns"), ""),
+                (&mut sdl.sixaxis_support, tr!("PS3 Sixaxis controller"), ""),
+                (&mut sdl.enable_touch, tr!("Touch screen"), ""),
                 (
                     &mut misc.contradictory,
-                    "Allow opposite directions",
-                    "Left and right, or up and down, at the same time",
+                    tr!("Allow opposite directions"),
+                    tr!("Left and right, or up and down, at the same time"),
                 ),
                 (
                     &mut misc.steady_key,
-                    "Steady keys",
-                    "Helps when presses of several keys are missed",
+                    tr!("Steady keys"),
+                    tr!("Helps when presses of several keys are missed"),
                 ),
                 (
                     &mut osd.background_input,
-                    "Accept input in the background",
-                    "Also when another window is in front",
+                    tr!("Accept input in the background"),
+                    tr!("Also when another window is in front"),
                 ),
                 (
                     &mut misc.natural,
-                    "Natural keyboard",
-                    "Types what you type, for emulated computers",
+                    tr!("Natural keyboard"),
+                    tr!("Types what you type, for emulated computers"),
                 ),
                 (
                     &mut misc.ui_active,
-                    "MAME keys active on computers",
-                    "Keeps MAME's own keys on when a computer is emulated",
+                    tr!("MAME keys active on computers"),
+                    tr!("Keeps MAME's own keys on when a computer is emulated"),
                 ),
             ],
         );
-        labeled_row(ui, "Controller map", |ui| {
+        labeled_row(ui, tr!("Controller map"), |ui| {
             optional_path_field(
                 ui,
                 &mut osd.controller_map_file,
-                "None",
-                Some(("Controller maps", &["cfg", "txt"])),
+                tr!("None"),
+                Some((tr!("Controller maps"), &["cfg", "txt"])),
             );
         });
-        labeled_row(ui, "Key to lock MAME's keys", |ui| {
-            optional_path_field(ui, &mut osd.ui_mode_key, "Scroll Lock", None);
+        labeled_row(ui, tr!("Key to lock MAME's keys"), |ui| {
+            optional_path_field(ui, &mut osd.ui_mode_key, tr!("Scroll Lock"), None);
         });
-        checkbox_toggle(ui, &mut sdl.enable_keymap, "Use a keymap file", "");
+        checkbox_toggle(ui, &mut sdl.enable_keymap, tr!("Use a keymap file"), "");
         if sdl.enable_keymap {
-            labeled_row(ui, "Keymap file", |ui| {
+            labeled_row(ui, tr!("Keymap file"), |ui| {
                 optional_path_field(
                     ui,
                     &mut sdl.keymap_file,
-                    "Choose a file",
-                    Some(("Keymap files", &["map", "txt"])),
+                    tr!("Choose a file"),
+                    Some((tr!("Keymap files"), &["map", "txt"])),
                 );
             });
         }
     });
 
-    collapsible_section(ui, "How MAME reads each device", |ui| {
+    collapsible_section(ui, tr!("How MAME reads each device"), |ui| {
         let common = [
-            (OSDProvider::Auto, "Automatic"),
-            (OSDProvider::SDL, "SDL"),
-            (OSDProvider::None, "Off"),
+            (OSDProvider::Auto, tr!("Automatic")),
+            (OSDProvider::SDL, tr!("SDL")),
+            (OSDProvider::None, tr!("Off")),
         ];
-        labeled_row(ui, "Keyboard", |ui| {
+        labeled_row(ui, tr!("Keyboard"), |ui| {
             dropdown_choice(ui, "keyboard_provider", &mut osd.keyboard_provider, &common);
         });
-        labeled_row(ui, "Mouse", |ui| {
+        labeled_row(ui, tr!("Mouse"), |ui| {
             dropdown_choice(ui, "mouse_provider", &mut osd.mouse_provider, &common);
         });
-        labeled_row(ui, "Joystick", |ui| {
+        labeled_row(ui, tr!("Joystick"), |ui| {
             dropdown_choice(
                 ui,
                 "joystick_provider",
                 &mut osd.joystick_provider,
                 &[
-                    (JoystickProvider::Auto, "Automatic"),
-                    (JoystickProvider::SDLGame, "SDL game controller"),
-                    (JoystickProvider::SDLJoy, "SDL joystick (older)"),
-                    (JoystickProvider::None, "Off"),
+                    (JoystickProvider::Auto, tr!("Automatic")),
+                    (JoystickProvider::SDLGame, tr!("SDL game controller")),
+                    (JoystickProvider::SDLJoy, tr!("SDL joystick (older)")),
+                    (JoystickProvider::None, tr!("Off")),
                 ],
             );
         });
-        labeled_row(ui, "Light gun", |ui| {
+        labeled_row(ui, tr!("Light gun"), |ui| {
             dropdown_choice(
                 ui,
                 "lightgun_provider",
                 &mut osd.lightgun_provider,
                 &[
-                    (LightgunProvider::Auto, "Automatic"),
-                    (LightgunProvider::SDL, "SDL"),
+                    (LightgunProvider::Auto, tr!("Automatic")),
+                    (LightgunProvider::SDL, tr!("SDL")),
                     (LightgunProvider::X11, "X11"),
-                    (LightgunProvider::None, "Off"),
+                    (LightgunProvider::None, tr!("Off")),
                 ],
             );
         });
     });
 
-    collapsible_section(ui, "Light gun device names", |ui| {
+    collapsible_section(ui, tr!("Light gun device names"), |ui| {
         for (index, name) in sdl.lightgun_mappings.iter_mut().enumerate().take(8) {
-            labeled_row(ui, &format!("Light gun {}", index + 1), |ui| {
-                single_line_field(ui, name, "Automatic", 0.0);
+            labeled_row(ui, &trf!("Light gun {}", index + 1), |ui| {
+                single_line_field(ui, name, tr!("Automatic"), 0.0);
             });
         }
     });
@@ -936,63 +958,63 @@ fn launch_tab(
     screen: &mut ScreenProperties,
     osd: &mut OSDOptions,
 ) {
-    card_section(ui, "Playing", |ui| {
+    card_section(ui, tr!("Playing"), |ui| {
         checkbox_grid(
             ui,
             [
                 (
                     &mut misc.cheat,
-                    "Cheats",
-                    "Adds the Cheat entry to MAME's menu",
+                    tr!("Cheats"),
+                    tr!("Adds the Cheat entry to MAME's menu"),
                 ),
-                (&mut misc.skip, "Skip the information screen", ""),
+                (&mut misc.skip, tr!("Skip the information screen"), ""),
                 (
                     &mut misc.auto_save,
-                    "Resume where you left off",
-                    "Saves on exit and loads at the next start, for games that support it",
+                    tr!("Resume where you left off"),
+                    tr!("Saves on exit and loads at the next start, for games that support it"),
                 ),
                 (
                     &mut misc.rewind,
-                    "Rewind",
-                    "Keeps recent moments in memory so you can step back",
+                    tr!("Rewind"),
+                    tr!("Keeps recent moments in memory so you can step back"),
                 ),
-                (&mut misc.confirm, "Ask before quitting", ""),
+                (&mut misc.confirm, tr!("Ask before quitting"), ""),
                 (
                     &mut misc.write_config,
-                    "Save MAME's settings on exit",
-                    "Writes an .ini file for the game",
+                    tr!("Save MAME's settings on exit"),
+                    tr!("Writes an .ini file for the game"),
                 ),
                 (
                     &mut misc.exit_after,
-                    "Quit when a recording ends",
-                    "For input recordings played back with -playback",
+                    tr!("Quit when a recording ends"),
+                    tr!("For input recordings played back with -playback"),
                 ),
             ],
         );
     });
 
-    card_section(ui, "Extra MAME arguments", |ui| {
+    card_section(ui, tr!("Extra MAME arguments"), |ui| {
         ui.add(
             egui::TextEdit::multiline(&mut misc.custom_args)
                 .desired_rows(2)
                 .desired_width(f32::INFINITY)
                 .margin(egui::Margin::symmetric(10, 7))
-                .hint_text(placeholder_text("For example: -bench 60 -nofilter")),
+                .hint_text(placeholder_text(tr!("For example: -bench 60 -nofilter"))),
         );
         hint_label(
             ui,
-            "Separated by spaces. They win over the options on the other pages",
+            tr!("Separated by spaces. They win over the options on the other pages"),
         );
     });
 
-    card_section(ui, "Limits", |ui| {
-        labeled_row(ui, "Processors", |ui| {
+    card_section(ui, tr!("Limits"), |ui| {
+        labeled_row(ui, tr!("Processors"), |ui| {
             let mut custom = misc.num_processors.is_some();
             if dropdown_choice(
                 ui,
                 "processors",
                 &mut custom,
-                &[(false, "Automatic"), (true, "Custom")],
+                &[(false, tr!("Automatic")), (true, tr!("Custom"))],
             ) {
                 misc.num_processors = custom
                     .then(|| std::thread::available_parallelism().map_or(4, |n| n.get() as u32));
@@ -1001,15 +1023,15 @@ fn launch_tab(
                 ui.add(egui::DragValue::new(count).range(1..=64).speed(0.1));
             }
         });
-        labeled_row(ui, "Quit after", |ui| {
+        labeled_row(ui, tr!("Quit after"), |ui| {
             ui.add(
                 egui::DragValue::new(&mut screen.seconds_to_run)
                     .range(0..=3600)
                     .custom_formatter(|value, _| {
                         if value < 1.0 {
-                            "Never".to_string()
+                            tr!("Never").to_string()
                         } else {
-                            format!("{value:.0} s")
+                            trf!("{} s", format!("{value:.0}"))
                         }
                     })
                     .custom_parser(|text| text.trim_end_matches(['s', ' ']).parse().ok()),
@@ -1017,34 +1039,34 @@ fn launch_tab(
         });
     });
 
-    collapsible_section(ui, "Debugging and logs", |ui| {
+    collapsible_section(ui, tr!("Debugging and logs"), |ui| {
         checkbox_grid(
             ui,
             [
-                (&mut misc.debug, "Open the debugger", "-debug"),
-                (&mut misc.verbose, "Detailed messages", "-verbose"),
-                (&mut misc.log, "Write error.log", "-log"),
-                (&mut misc.oslog, "Log to the system output", "-oslog"),
-                (&mut misc.debuglog, "Write debug.log", "-debuglog"),
-                (&mut misc.console, "Lua console", "-console"),
-                (&mut misc.drc_c, "DRC in C", "-drc_use_c"),
-                (&mut misc.log_uml, "Log DRC UML code", "-drc_log_uml"),
+                (&mut misc.debug, tr!("Open the debugger"), "-debug"),
+                (&mut misc.verbose, tr!("Detailed messages"), "-verbose"),
+                (&mut misc.log, tr!("Write error.log"), "-log"),
+                (&mut misc.oslog, tr!("Log to the system output"), "-oslog"),
+                (&mut misc.debuglog, tr!("Write debug.log"), "-debuglog"),
+                (&mut misc.console, tr!("Lua console"), "-console"),
+                (&mut misc.drc_c, tr!("DRC in C"), "-drc_use_c"),
+                (&mut misc.log_uml, tr!("Log DRC UML code"), "-drc_log_uml"),
                 (
                     &mut misc.log_native,
-                    "Log DRC native code",
+                    tr!("Log DRC native code"),
                     "-drc_log_native",
                 ),
             ],
         );
-        labeled_row(ui, "Output notifications", |ui| {
+        labeled_row(ui, tr!("Output notifications"), |ui| {
             dropdown_choice(
                 ui,
                 "output_provider",
                 &mut osd.output_provider,
                 &[
-                    (OutputProvider::None, "Off"),
-                    (OutputProvider::Console, "Console"),
-                    (OutputProvider::Network, "Network"),
+                    (OutputProvider::None, tr!("Off")),
+                    (OutputProvider::Console, tr!("Console")),
+                    (OutputProvider::Network, tr!("Network")),
                 ],
             );
         });
@@ -1058,13 +1080,13 @@ fn renderer_tab(
     chains: &[String],
 ) {
     let mode = &mut display.video_mode;
-    card_section(ui, "Video output", |ui| {
-        labeled_row(ui, "Draw with", |ui| video_mode_picker(ui, mode));
+    card_section(ui, tr!("Video output"), |ui| {
+        labeled_row(ui, tr!("Draw with"), |ui| video_mode_picker(ui, mode));
         row_hint(ui, video_mode_description(*mode));
         if !matches!(*mode, VideoMode::OpenGL | VideoMode::BGFX) {
             hint_label(
                 ui,
-                "Choose OpenGL or BGFX to use shaders and see their options",
+                tr!("Choose OpenGL or BGFX to use shaders and see their options"),
             );
         }
     });
@@ -1079,151 +1101,151 @@ fn renderer_tab(
 fn drivers_tab(ui: &mut egui::Ui, sdl: &mut SDLDriverOptions, osd: &mut OSDOptions) {
     hint_label(
         ui,
-        "Leave these on Automatic unless something does not work",
+        tr!("Leave these on Automatic unless something does not work"),
     );
 
-    card_section(ui, "Drivers", |ui| {
+    card_section(ui, tr!("Drivers"), |ui| {
         driver_selector(
             ui,
-            "Video",
+            tr!("Video"),
             &mut sdl.video_driver,
             &[
                 ("x11", "X11"),
-                ("wayland", "Wayland"),
-                ("directfb", "DirectFB"),
+                ("wayland", tr!("Wayland")),
+                ("directfb", tr!("DirectFB")),
             ],
         );
         driver_selector(
             ui,
-            "Rendering",
+            tr!("Rendering"),
             &mut sdl.render_driver,
             &[
-                ("software", "Software"),
-                ("opengl", "OpenGL"),
-                ("opengles2", "OpenGL ES 2"),
+                ("software", tr!("Software")),
+                ("opengl", tr!("OpenGL")),
+                ("opengles2", tr!("OpenGL ES 2")),
             ],
         );
         driver_selector(
             ui,
-            "Audio",
+            tr!("Audio"),
             &mut sdl.audio_driver,
             &[
-                ("alsa", "ALSA"),
-                ("pulse", "PulseAudio"),
-                ("jack", "JACK"),
-                ("pipewire", "PipeWire"),
+                ("alsa", tr!("ALSA")),
+                ("pulse", tr!("PulseAudio")),
+                ("jack", tr!("JACK")),
+                ("pipewire", tr!("PipeWire")),
             ],
         );
-        labeled_row(ui, "OpenGL library", |ui| {
+        labeled_row(ui, tr!("OpenGL library"), |ui| {
             optional_path_field(
                 ui,
                 &mut sdl.gl_lib,
-                "Automatic",
-                Some(("Shared libraries", &["so"])),
+                tr!("Automatic"),
+                Some((tr!("Shared libraries"), &["so"])),
             );
         });
-        labeled_row(ui, "MAME's menu font", |ui| {
+        labeled_row(ui, tr!("MAME's menu font"), |ui| {
             dropdown_choice(
                 ui,
                 "ui_font_provider",
                 &mut osd.ui_font_provider,
                 &[
-                    (OSDProvider::Auto, "Automatic"),
-                    (OSDProvider::SDL, "SDL"),
-                    (OSDProvider::None, "Built-in"),
+                    (OSDProvider::Auto, tr!("Automatic")),
+                    (OSDProvider::SDL, tr!("SDL")),
+                    (OSDProvider::None, tr!("Built-in")),
                 ],
             );
         });
     });
 
-    card_section(ui, "Window", |ui| {
+    card_section(ui, tr!("Window"), |ui| {
         checkbox_grid(
             ui,
             [
-                (&mut sdl.center_horizontal, "Center horizontally", ""),
-                (&mut sdl.center_vertical, "Center vertically", ""),
+                (&mut sdl.center_horizontal, tr!("Center horizontally"), ""),
+                (&mut sdl.center_vertical, tr!("Center vertically"), ""),
                 (
                     &mut sdl.use_all_heads,
-                    "Spread over all monitors",
-                    "Full screen only",
+                    tr!("Spread over all monitors"),
+                    tr!("Full screen only"),
                 ),
-                (&mut sdl.show_video_fps, "Show SDL frame rate", ""),
+                (&mut sdl.show_video_fps, tr!("Show SDL frame rate"), ""),
             ],
         );
-        labeled_row(ui, "Scaling (software video)", |ui| {
+        labeled_row(ui, tr!("Scaling (software video)"), |ui| {
             dropdown_choice(
                 ui,
                 "sdl_scale_mode",
                 &mut sdl.scale_mode,
                 &[
-                    (SDLScaleMode::None, "None"),
-                    (SDLScaleMode::HWBlit, "Hardware blit"),
-                    (SDLScaleMode::HWBest, "Hardware best"),
-                    (SDLScaleMode::YV12, "YV12"),
-                    (SDLScaleMode::YUY2, "YUY2"),
-                    (SDLScaleMode::YV12x2, "YV12 ×2"),
-                    (SDLScaleMode::YUY2x2, "YUY2 ×2"),
+                    (SDLScaleMode::None, tr!("None")),
+                    (SDLScaleMode::HWBlit, tr!("Hardware blit")),
+                    (SDLScaleMode::HWBest, tr!("Hardware best")),
+                    (SDLScaleMode::YV12, tr!("YV12")),
+                    (SDLScaleMode::YUY2, tr!("YUY2")),
+                    (SDLScaleMode::YV12x2, tr!("YV12 ×2")),
+                    (SDLScaleMode::YUY2x2, tr!("YUY2 ×2")),
                 ],
             );
         });
-        labeled_row(ui, "Draw inside window", |ui| {
-            optional_path_field(ui, &mut sdl.attach_window, "Window ID", None);
+        labeled_row(ui, tr!("Draw inside window"), |ui| {
+            optional_path_field(ui, &mut sdl.attach_window, tr!("Window ID"), None);
         });
     });
 }
 
 fn opengl_options(ui: &mut egui::Ui, advanced: &mut AdvancedProperties) {
-    card_section(ui, "OpenGL", |ui| {
+    card_section(ui, tr!("OpenGL"), |ui| {
         checkbox_grid(
             ui,
             [
                 (
                     &mut advanced.enable_vbo,
-                    "Vertex buffers (VBO)",
-                    "Faster on nearly every card",
+                    tr!("Vertex buffers (VBO)"),
+                    tr!("Faster on nearly every card"),
                 ),
                 (
                     &mut advanced.enable_pbo,
-                    "Pixel buffers (PBO)",
-                    "Faster on nearly every card",
+                    tr!("Pixel buffers (PBO)"),
+                    tr!("Faster on nearly every card"),
                 ),
                 (
                     &mut advanced.force_power_of_two_textures,
-                    "Power-of-two textures only",
-                    "For very old cards",
+                    tr!("Power-of-two textures only"),
+                    tr!("For very old cards"),
                 ),
                 (
                     &mut advanced.dont_use_gl_arb_texture_rectangle,
-                    "No rectangle textures",
-                    "Avoids GL_ARB_texture_rectangle",
+                    tr!("No rectangle textures"),
+                    tr!("Avoids GL_ARB_texture_rectangle"),
                 ),
             ],
         );
     });
 
-    card_section(ui, "GLSL shaders", |ui| {
-        checkbox_toggle(ui, &mut advanced.enable_glsl, "Use GLSL shaders", "");
+    card_section(ui, tr!("GLSL shaders"), |ui| {
+        checkbox_toggle(ui, &mut advanced.enable_glsl, tr!("Use GLSL shaders"), "");
         if !advanced.enable_glsl {
             return;
         }
-        labeled_row(ui, "Filter", |ui| {
+        labeled_row(ui, tr!("Filter"), |ui| {
             dropdown_choice(
                 ui,
                 "glsl_filter",
                 &mut advanced.glsl_filter,
                 &[
-                    (GLSLFilter::Plain, "Plain"),
-                    (GLSLFilter::Bilinear, "Bilinear"),
-                    (GLSLFilter::Bicubic, "Bicubic"),
+                    (GLSLFilter::Plain, tr!("Plain")),
+                    (GLSLFilter::Bilinear, tr!("Bilinear")),
+                    (GLSLFilter::Bicubic, tr!("Bicubic")),
                 ],
             );
         });
         hint_label(
             ui,
-            "A shader is a pair of files with the same name, .vsh and .fsh. Choose either one",
+            tr!("A shader is a pair of files with the same name, .vsh and .fsh. Choose either one"),
         );
-        shader_pass_rows(ui, "Game image", &mut advanced.glsl_shader_mame);
-        shader_pass_rows(ui, "Whole screen", &mut advanced.glsl_shader_screen);
+        shader_pass_rows(ui, tr!("Game image"), &mut advanced.glsl_shader_mame);
+        shader_pass_rows(ui, tr!("Whole screen"), &mut advanced.glsl_shader_screen);
     });
 }
 
@@ -1236,21 +1258,21 @@ fn shader_pass_rows(ui: &mut egui::Ui, label: &str, slots: &mut [String]) {
         .min(slots.len());
     for (index, slot) in slots.iter_mut().enumerate().take(shown) {
         let mut value = (!slot.is_empty()).then(|| slot.clone());
-        labeled_row(ui, &format!("{label}, pass {}", index + 1), |ui| {
+        labeled_row(ui, &trf!("{}, pass {}", label, index + 1), |ui| {
             if optional_path_field(
                 ui,
                 &mut value,
-                "None",
-                Some(("GLSL shaders", &["vsh", "fsh"])),
+                tr!("None"),
+                Some((tr!("GLSL shaders"), &["vsh", "fsh"])),
             ) {
                 *slot = value.take().unwrap_or_default();
             }
         });
         if !slot.is_empty() && crate::mame::glsl_shader_base(slot).is_none() {
             ui.label(
-                egui::RichText::new(
-                    "The .vsh and .fsh files were not found, so this pass is skipped",
-                )
+                egui::RichText::new(tr!(
+                    "The .vsh and .fsh files were not found, so this pass is skipped"
+                ))
                 .size(12.0)
                 .color(RedesignTokens::STATUS_WARN()),
             );
@@ -1259,18 +1281,18 @@ fn shader_pass_rows(ui: &mut egui::Ui, label: &str, slots: &mut [String]) {
 }
 
 fn bgfx_options(ui: &mut egui::Ui, bgfx: &mut BGFXSettings, chains: &[String]) {
-    card_section(ui, "BGFX", |ui| {
-        labeled_row(ui, "Graphics system", |ui| {
+    card_section(ui, tr!("BGFX"), |ui| {
+        labeled_row(ui, tr!("Graphics system"), |ui| {
             bgfx_backend_dropdown(ui, &mut bgfx.backend);
         });
         if !bgfx.backend.is_available() {
             ui.label(
-                egui::RichText::new("Not available on this computer")
+                egui::RichText::new(tr!("Not available on this computer"))
                     .size(12.0)
                     .color(RedesignTokens::STATUS_WARN()),
             );
         }
-        labeled_row(ui, "Screen effect", |ui| {
+        labeled_row(ui, tr!("Screen effect"), |ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut bgfx.screen_chains)
                     .desired_width(CONTROL_COLUMN_WIDTH - 20.0)
@@ -1279,7 +1301,7 @@ fn bgfx_options(ui: &mut egui::Ui, bgfx: &mut BGFXSettings, chains: &[String]) {
             );
             if !chains.is_empty() {
                 egui::ComboBox::from_id_salt("installed_chains")
-                    .selected_text("Installed")
+                    .selected_text(tr!("Installed"))
                     .width(110.0)
                     .show_ui(ui, |ui| {
                         for chain in chains {
@@ -1302,32 +1324,33 @@ fn bgfx_options(ui: &mut egui::Ui, bgfx: &mut BGFXSettings, chains: &[String]) {
             });
         if let Some(name) = missing.filter(|_| !chains.is_empty()) {
             ui.label(
-                egui::RichText::new(format!(
-                    "“{name}” is not among the effects installed with MAME"
+                egui::RichText::new(trf!(
+                    "“{}” is not among the effects installed with MAME",
+                    name
                 ))
                 .size(12.0)
                 .color(RedesignTokens::STATUS_WARN()),
             );
         }
-        labeled_row(ui, "Shadow mask", |ui| {
+        labeled_row(ui, tr!("Shadow mask"), |ui| {
             optional_path_field(ui, &mut bgfx.shadow_mask, "slot-mask.png", None);
         });
-        labeled_row(ui, "Color table (LUT)", |ui| {
+        labeled_row(ui, tr!("Color table (LUT)"), |ui| {
             optional_path_field(ui, &mut bgfx.lut_texture, "lut-default.png", None);
         });
-        checkbox_toggle(ui, &mut bgfx.enable_debug, "Show BGFX statistics", "");
+        checkbox_toggle(ui, &mut bgfx.enable_debug, tr!("Show BGFX statistics"), "");
     });
 }
 
 fn bgfx_backend_name(backend: BGFXBackend) -> &'static str {
     match backend {
-        BGFXBackend::Auto => "Automatic",
-        BGFXBackend::D3D9 => "Direct3D 9",
-        BGFXBackend::D3D11 => "Direct3D 11",
-        BGFXBackend::D3D12 => "Direct3D 12",
-        BGFXBackend::OpenGL => "OpenGL",
-        BGFXBackend::Metal => "Metal",
-        BGFXBackend::Vulkan => "Vulkan",
+        BGFXBackend::Auto => tr!("Automatic"),
+        BGFXBackend::D3D9 => tr!("Direct3D 9"),
+        BGFXBackend::D3D11 => tr!("Direct3D 11"),
+        BGFXBackend::D3D12 => tr!("Direct3D 12"),
+        BGFXBackend::OpenGL => tr!("OpenGL"),
+        BGFXBackend::Metal => tr!("Metal"),
+        BGFXBackend::Vulkan => tr!("Vulkan"),
     }
 }
 
@@ -1356,35 +1379,35 @@ fn bgfx_backend_dropdown(ui: &mut egui::Ui, backend: &mut BGFXBackend) {
 
 fn video_mode_picker(ui: &mut egui::Ui, mode: &mut VideoMode) {
     let include_direct3d = cfg!(target_os = "windows") || *mode == VideoMode::Direct3D;
-    let mut modes = [(VideoMode::Auto, "Automatic"); 5];
-    modes[0] = (VideoMode::Auto, "Automatic");
-    modes[1] = (VideoMode::OpenGL, "OpenGL");
+    let mut modes = [(VideoMode::Auto, tr!("Automatic")); 5];
+    modes[0] = (VideoMode::Auto, tr!("Automatic"));
+    modes[1] = (VideoMode::OpenGL, tr!("OpenGL"));
     let mut count = 2;
     if include_direct3d {
-        modes[count] = (VideoMode::Direct3D, "Direct3D");
+        modes[count] = (VideoMode::Direct3D, tr!("Direct3D"));
         count += 1;
     }
-    modes[count] = (VideoMode::BGFX, "BGFX");
+    modes[count] = (VideoMode::BGFX, tr!("BGFX"));
     count += 1;
-    modes[count] = (VideoMode::Software, "Software");
+    modes[count] = (VideoMode::Software, tr!("Software"));
     count += 1;
     dropdown_choice(ui, "video_mode", mode, &modes[..count]);
 }
 
 fn video_mode_description(mode: VideoMode) -> &'static str {
     match mode {
-        VideoMode::Auto => "MAME picks the best output for this computer",
-        VideoMode::OpenGL => "Works on nearly every graphics card, with GLSL shaders",
-        VideoMode::BGFX => "For recent graphics cards, with CRT and LCD screen effects",
-        VideoMode::Software => "No graphics card needed, but slower",
-        VideoMode::Direct3D if cfg!(target_os = "windows") => "Fast on Windows",
-        VideoMode::Direct3D => "Direct3D exists only on Windows. Choose another output",
+        VideoMode::Auto => tr!("MAME picks the best output for this computer"),
+        VideoMode::OpenGL => tr!("Works on nearly every graphics card, with GLSL shaders"),
+        VideoMode::BGFX => tr!("For recent graphics cards, with CRT and LCD screen effects"),
+        VideoMode::Software => tr!("No graphics card needed, but slower"),
+        VideoMode::Direct3D if cfg!(target_os = "windows") => tr!("Fast on Windows"),
+        VideoMode::Direct3D => tr!("Direct3D exists only on Windows. Choose another output"),
     }
 }
 
 fn resolution_dropdown(ui: &mut egui::Ui, resolution: &mut Resolution) -> bool {
     let selected = match resolution {
-        Resolution::Auto => "Automatic".to_owned(),
+        Resolution::Auto => tr!("Automatic").to_owned(),
         Resolution::Custom(width, height) => format!("{width} × {height}"),
     };
     let mut changed = false;
@@ -1393,7 +1416,7 @@ fn resolution_dropdown(ui: &mut egui::Ui, resolution: &mut Resolution) -> bool {
         .width(control_column_width(ui))
         .show_ui(ui, |ui| {
             let automatic = matches!(resolution, Resolution::Auto);
-            if ui.selectable_label(automatic, "Automatic").clicked() && !automatic {
+            if ui.selectable_label(automatic, tr!("Automatic")).clicked() && !automatic {
                 *resolution = Resolution::Auto;
                 changed = true;
             }
@@ -1433,7 +1456,7 @@ fn driver_selector(
 ) {
     labeled_row(ui, label, |ui| {
         let selected_text = match value.as_deref() {
-            None => "Automatic".to_owned(),
+            None => tr!("Automatic").to_owned(),
             Some(current) => known
                 .iter()
                 .find(|(name, _)| *name == current)
@@ -1445,7 +1468,7 @@ fn driver_selector(
             .width(control_column_width(ui))
             .show_ui(ui, |ui| {
                 let automatic = value.is_none();
-                if ui.selectable_label(automatic, "Automatic").clicked() && !automatic {
+                if ui.selectable_label(automatic, tr!("Automatic")).clicked() && !automatic {
                     replacement = Some(None);
                 }
                 for &(name, caption) in known {
@@ -1682,7 +1705,7 @@ fn dropdown_choice<T: Clone + PartialEq, L: AsRef<str>>(
     let selected = options
         .iter()
         .find(|(option, _)| option == value)
-        .map_or("Custom", |(_, label)| label.as_ref());
+        .map_or(tr!("Custom"), |(_, label)| label.as_ref());
     let mut changed = false;
     egui::ComboBox::from_id_salt(id_salt)
         .selected_text(selected)
@@ -1711,7 +1734,7 @@ fn resettable_slider(
     labeled_row(ui, label, |ui| {
         ui.spacing_mut().slider_width = control_column_width(ui);
         ui.add(egui::Slider::new(value, range).fixed_decimals(2));
-        if (*value - normal).abs() > 0.004 && ui.small_button("Reset").clicked() {
+        if (*value - normal).abs() > 0.004 && ui.small_button(tr!("Reset")).clicked() {
             *value = normal;
         }
     });
@@ -1749,10 +1772,10 @@ fn optional_path_field(
     };
     let mut changed = single_line_field(ui, &mut text, hint, reserved).changed();
     if let Some((name, extensions)) = files
-        && secondary_button(ui, "Browse…").clicked()
+        && secondary_button(ui, tr!("Browse…")).clicked()
         && let Some(path) = rfd::FileDialog::new()
             .add_filter(name, extensions)
-            .add_filter("All files", &["*"])
+            .add_filter(tr!("All files"), &["*"])
             .pick_file()
     {
         text = path.display().to_string();
@@ -1772,10 +1795,10 @@ fn view_selection_field(ui: &mut egui::Ui, view: &mut ViewSelection) {
         ViewSelection::Auto => String::new(),
         ViewSelection::Custom(name) => std::mem::take(name),
     };
-    let changed = single_line_field(ui, &mut text, "Automatic", 0.0)
-        .on_hover_text(
-            "Name of a view offered by the game's artwork, as listed in MAME's Video Options menu",
-        )
+    let changed = single_line_field(ui, &mut text, tr!("Automatic"), 0.0)
+        .on_hover_text(tr!(
+            "Name of a view offered by the game's artwork, as listed in MAME's Video Options menu"
+        ))
         .changed();
     if changed {
         *view = if text.is_empty() {

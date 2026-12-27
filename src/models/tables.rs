@@ -65,7 +65,7 @@ macro_rules! choices {
 
             pub fn label(self) -> &'static str {
                 match self {
-                    $(Self::$name => $label,)+
+                    $(Self::$name => crate::tr!($label),)+
                 }
             }
         }

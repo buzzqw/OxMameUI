@@ -8,6 +8,7 @@ use crate::models::keyboard::{
     ALL_CONTROLS, ALL_KEYS, Control, PLAYERS, default_keyboard_bindings, key_label, mame_key,
 };
 use crate::ui::redesign::fonts;
+use crate::{tr, trf};
 use eframe::egui::{self, RichText};
 use std::collections::BTreeMap;
 
@@ -59,11 +60,11 @@ pub fn show_keyboard_bindings_editor(ui: &mut egui::Ui, options: &mut OSDOptions
 
     show_heading(ui, options);
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Use MAME's keys").clicked() {
+        if ui.button(tr!("Use MAME's keys")).clicked() {
             options.keyboard_bindings = default_keyboard_bindings();
             waits_for = None;
         }
-        if ui.button("Remove all keys").clicked() {
+        if ui.button(tr!("Remove all keys")).clicked() {
             options.keyboard_bindings.clear();
             waits_for = None;
         }
@@ -88,7 +89,7 @@ pub fn show_keyboard_bindings_editor(ui: &mut egui::Ui, options: &mut OSDOptions
     };
     let players: Vec<usize> = (1..=PLAYERS).collect();
     show_players(ui, &players[..2]);
-    ui.collapsing("Players 3 and 4", |ui| show_players(ui, &players[2..]));
+    ui.collapsing(tr!("Players 3 and 4"), |ui| show_players(ui, &players[2..]));
 
     // A click elsewhere means that the key may stay as it is.
     if waited_for.is_some() && waits_for == waited_for && ui.input(|i| i.pointer.any_click()) {
@@ -106,21 +107,24 @@ pub fn show_keyboard_bindings_editor(ui: &mut egui::Ui, options: &mut OSDOptions
 }
 
 fn show_heading(ui: &mut egui::Ui, options: &mut OSDOptions) {
-    ui.checkbox(&mut options.use_keyboard_bindings, "Play with these keys")
-        .on_hover_text(
-            "They are written to a controller file that MAME reads when a game starts, \
-             and win over the keys in MAME's default.cfg.",
-        );
+    ui.checkbox(
+        &mut options.use_keyboard_bindings,
+        tr!("Play with these keys"),
+    )
+    .on_hover_text(tr!(
+        "They are written to a controller file that MAME reads when a game starts, \
+             and win over the keys in MAME's default.cfg."
+    ));
     let help = if options.use_keyboard_bindings {
-        "Click a key and press another. Esc leaves it as it is."
+        tr!("Click a key and press another. Esc leaves it as it is.")
     } else {
-        "MAME uses its own keys. Click one and press another to use yours."
+        tr!("MAME uses its own keys. Click one and press another to use yours.")
     };
     ui.label(RichText::new(help).small().weak());
 
     let shared = shared_keys(&options.keyboard_bindings);
     if options.use_keyboard_bindings && !shared.is_empty() {
-        let warning = format!("Several controls have the same key: {}", shared.join(", "));
+        let warning = trf!("Several controls have the same key: {}", shared.join(", "));
         ui.colored_label(ui.visuals().warn_fg_color, warning);
     }
     ui.add_space(8.0);
@@ -158,7 +162,7 @@ fn show_player(
     keys: &mut BTreeMap<String, String>,
     waits_for: &mut Option<String>,
 ) {
-    ui.label(RichText::new(format!("Player {player}")).font(fonts::semibold(13.0)));
+    ui.label(RichText::new(trf!("Player {}", player)).font(fonts::semibold(13.0)));
     egui::Grid::new(("keys_of_player", player))
         .num_columns(2)
         .spacing([10.0, 4.0])
@@ -184,8 +188,8 @@ fn show_key(
     let current = keys.get(&control.port).cloned().unwrap_or_default();
     let waits = waits_for.as_ref() == Some(&control.port);
     let text = match () {
-        () if waits => RichText::new("Press a key…").color(ui.visuals().warn_fg_color),
-        () if current.is_empty() => RichText::new("none").weak(),
+        () if waits => RichText::new(tr!("Press a key…")).color(ui.visuals().warn_fg_color),
+        () if current.is_empty() => RichText::new(tr!("none")).weak(),
         () => RichText::new(key_label(&current)),
     };
     ui.horizontal(|ui| {

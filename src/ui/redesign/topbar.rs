@@ -5,6 +5,7 @@ use super::views::quick_search::{self, QuickAction};
 use super::widgets::{Fit, format_count, paint_picture};
 use crate::app::MameApp;
 use crate::models::LoadingStage;
+use crate::{tr, trf};
 use eframe::egui;
 use std::sync::Arc;
 
@@ -62,7 +63,7 @@ fn app_icon(ctx: &egui::Context) -> egui::TextureHandle {
         return icon;
     }
     let file = include_bytes!("../../../assets/icons/128x128/oxmameui.png");
-    let picture = image::load_from_memory(file).expect("the icon is a PNG");
+    let picture = image::load_from_memory(file).expect(tr!("the icon is a PNG"));
     let picture = picture.into_rgba8();
     let size = [picture.width() as usize, picture.height() as usize];
     let picture = egui::ColorImage::from_rgba_unmultiplied(size, &picture);
@@ -124,7 +125,7 @@ pub fn show_top_bar(
             color,
         );
         action.arcade_mode = response
-            .on_hover_text("Arcade mode, full screen (F11)")
+            .on_hover_text(tr!("Arcade mode, full screen (F11)"))
             .on_hover_cursor(egui::CursorIcon::PointingHand)
             .clicked();
         right = button.left() - 8.0;
@@ -193,9 +194,9 @@ fn paint_mame_version(
         .mame_executables
         .get(app.config.selected_mame_index)
         .and_then(|mame| mame.version.split_whitespace().next())
-        .unwrap_or("not found");
+        .unwrap_or(tr!("not found"));
     let galley = ui.painter().layout_no_wrap(
-        format!("MAME {version}"),
+        trf!("MAME {}", version),
         fonts::regular(12.5),
         egui::Color32::PLACEHOLDER,
     );
@@ -217,13 +218,13 @@ fn paint_mame_version(
     );
     let stats = &state.sidebar_stats;
     let hint = if stats.games_len > 0 {
-        format!(
+        trf!(
             "{} of {} games ready to play. Click to use another MAME.",
             format_count(stats.available.titles),
             format_count(stats.all.titles)
         )
     } else {
-        "Click to use another MAME".to_string()
+        tr!("Click to use another MAME").to_string()
     };
     action.choose_mame = response
         .on_hover_text(hint)
@@ -255,7 +256,8 @@ fn layout_tab_label(ui: &egui::Ui, label: &str) -> Arc<egui::Galley> {
 fn nav_galleys(ui: &egui::Ui, compact: bool) -> [Arc<egui::Galley>; 5] {
     std::array::from_fn(|index| {
         let entry = &NAV_TABS[index];
-        layout_tab_label(ui, if compact { entry.short } else { entry.full })
+        let label = if compact { entry.short } else { entry.full };
+        layout_tab_label(ui, crate::i18n::t(label))
     })
 }
 
@@ -309,7 +311,7 @@ fn paint_nav_tab(
     }
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = if busy {
-        response.on_hover_text("Something is running")
+        response.on_hover_text(tr!("Something is running"))
     } else {
         response
     };
