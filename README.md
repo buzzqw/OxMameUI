@@ -132,6 +132,26 @@ chmod +x OxMameUI-*.AppImage
 Unpack `OxMameUI-*-linux.tar.gz` and run `oxmameui`. It needs glibc 2.35 or
 newer.
 
+### Native packages (Debian, Ubuntu, Fedora)
+
+Native packages are attached to the same GitHub release:
+
+- **Debian 13 (trixie):** `OxMameUI-*-amd64-debian13.deb`
+  ```bash
+  sudo apt install ./OxMameUI-*-amd64-debian13.deb
+  ```
+- **Ubuntu 26.04 LTS:** `OxMameUI-*-amd64-ubuntu26.04.deb`
+  ```bash
+  sudo apt install ./OxMameUI-*-amd64-ubuntu26.04.deb
+  ```
+- **Fedora 45:** `OxMameUI-*-x86_64-fedora45.rpm`
+  ```bash
+  sudo dnf install ./OxMameUI-*-x86_64-fedora45.rpm
+  ```
+
+The packages install the program, desktop entry, icons and man page, and
+recommend the `mame` package from the distribution repository.
+
 ### MAME on Linux
 
 Install MAME with your distribution's package manager before starting the first
@@ -255,7 +275,10 @@ in the manual.
 # Build the program and the AppImage ("binary" or "appimage" for just one)
 ./build.sh
 
-# Build everything a GitHub release needs, then publish it
+# Build native packages for Debian 13, Ubuntu 26.04 LTS and Fedora 45
+./build.sh packages
+
+# Build everything a GitHub release needs (including .deb and .rpm), then publish it
 ./build.sh release
 ./create-github-release.sh
 

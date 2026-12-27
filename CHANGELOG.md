@@ -25,6 +25,12 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 - Downloading MAME on Linux no longer fails with missing shared libraries such
   as `libutf8proc.so.3` on Debian, Ubuntu, Fedora, openSUSE or other systems.
 
+### Packaging
+
+- Native build packages: `.deb` for Debian 13 and Ubuntu 26.04 LTS, and `.rpm`
+  for Fedora 45, built in their own distribution containers and included by
+  `./build.sh release`.
+
 ## [1.0.15] - 2026-12-27
 
 ### Added

@@ -22,10 +22,34 @@ NOTES=".github/release-notes/${TAG}.md"
 ARCH="$(uname -m)"
 VERSION="${TAG#v}"
 ASSETS=()
+add_asset() {
+    local file="$1"
+    ASSETS+=("${file}" "${file}.sha256")
+}
 for file in "OxMameUI-${VERSION}-${ARCH}.AppImage" \
     "OxMameUI-${VERSION}-${ARCH}-linux.tar.gz" \
     "OxMameUI-${VERSION}-x86_64-windows.zip"; do
-    ASSETS+=("${file}" "${file}.sha256")
+    add_asset "${file}"
+done
+shopt -s nullglob
+debs=(
+    OxMameUI-"${VERSION}"-amd64-debian*.deb
+    OxMameUI-"${VERSION}"-amd64-ubuntu*.deb
+)
+rpms=(OxMameUI-"${VERSION}"-x86_64-fedora*.rpm)
+shopt -u nullglob
+if (( ${#debs[@]} != 2 )); then
+    echo "Expected the Debian 13 and Ubuntu LTS .deb packages for ${VERSION}, found ${#debs[@]}." >&2
+    echo "Build everything with ./build.sh release" >&2
+    exit 1
+fi
+if (( ${#rpms[@]} != 1 )); then
+    echo "Expected the Fedora .rpm package for ${VERSION}, found ${#rpms[@]}." >&2
+    echo "Build everything with ./build.sh release" >&2
+    exit 1
+fi
+for file in "${debs[@]}" "${rpms[@]}"; do
+    add_asset "${file}"
 done
 
 if ! command -v gh >/dev/null 2>&1; then

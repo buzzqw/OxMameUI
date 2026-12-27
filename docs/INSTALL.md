@@ -41,6 +41,26 @@ Official AppImages are built on Ubuntu 22.04 to remain compatible with glibc 2.3
 
 Unpack `OxMameUI-*-linux.tar.gz` and run `oxmameui`. It needs glibc 2.35 or newer.
 
+## Native packages for Debian, Ubuntu and Fedora
+
+The GitHub release also provides packages built inside the target distribution:
+
+- **Debian 13 (trixie):** `OxMameUI-*-amd64-debian13.deb`
+  ```bash
+  sudo apt install ./OxMameUI-*-amd64-debian13.deb
+  ```
+- **Ubuntu 26.04 LTS:** `OxMameUI-*-amd64-ubuntu26.04.deb`
+  ```bash
+  sudo apt install ./OxMameUI-*-amd64-ubuntu26.04.deb
+  ```
+- **Fedora 45:** `OxMameUI-*-x86_64-fedora45.rpm`
+  ```bash
+  sudo dnf install ./OxMameUI-*-x86_64-fedora45.rpm
+  ```
+
+Each package installs the program, desktop entry, icons and man page under
+`/usr`, and recommends the distribution's `mame` package.
+
 ## Windows
 
 Unpack `OxMameUI-*-windows.zip` and run `oxmameui.exe`. If you have no MAME yet, choose **Download MAME** in the first window: OxMameUI gets the newest official release from the MAME project and sets it up. If you already have one, for example from [mamedev.org](https://www.mamedev.org/release.html), choose it with **Choose it…**. The downloads need Windows 10 (1803) or newer, which includes `curl`.
@@ -98,7 +118,7 @@ cargo build --release --locked
 
 `./build.sh` builds the current checkout and the AppImage; `./build.sh binary` and `./build.sh appimage` build just one of them. Building the program also adds it to your applications menu. On systems with a glibc newer than 2.35 the AppImage is built in an Ubuntu 22.04 container, which needs Docker or Podman.
 
-`./build.sh windows` makes the Windows zip in a container with MinGW, and `./build.sh release` makes everything a GitHub release needs.
+`./build.sh windows` makes the Windows zip in a container with MinGW. `./build.sh packages` builds the native `.deb` for Debian 13 and Ubuntu 26.04 LTS and the `.rpm` for the latest Fedora in their containers; `./build.sh release` makes everything a GitHub release needs.
 
 ## Experimental FreeBSD
 

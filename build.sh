@@ -6,8 +6,9 @@
 #   ./build.sh menu       only the menu entry, for a program already built
 #   ./build.sh appimage   only the AppImage, with a plain tar.gz beside it
 #   ./build.sh windows    the Windows program, in a container
-#   ./build.sh release    what a GitHub release needs: Windows zip, Linux tar.gz
-#                         and AppImage with checksums, and the program itself
+#   ./build.sh packages   Debian 13, Ubuntu LTS and Fedora native packages
+#   ./build.sh release    what a GitHub release needs: Windows zip, Linux tar.gz,
+#                         AppImage, .deb/.rpm packages with checksums, and the program
 #
 # Building the program also puts it in the applications menu of this user, and
 # in ~/.local/bin as "oxmameui".
@@ -23,7 +24,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 MAX_PORTABLE_GLIBC="2.35"
 
 usage() {
-    sed -n '3,16s/^# \{0,1\}//p' build.sh
+    sed -n '3,17s/^# \{0,1\}//p' build.sh
 }
 
 fail() {
@@ -93,9 +94,24 @@ build_release() {
     build_binary
     build_appimage
     ./build-windows-docker.sh
-    for file in "OxMameUI-${version}-$(uname -m).AppImage" \
-        "OxMameUI-${version}-$(uname -m)-linux.tar.gz" \
-        "OxMameUI-${version}-x86_64-windows.zip"; do
+    ./build-linux-packages-docker.sh
+    local -a files=(
+        "OxMameUI-${version}-$(uname -m).AppImage"
+        "OxMameUI-${version}-$(uname -m)-linux.tar.gz"
+        "OxMameUI-${version}-x86_64-windows.zip"
+    )
+    shopt -s nullglob
+    local -a debs=(
+        OxMameUI-"${version}"-amd64-debian*.deb
+        OxMameUI-"${version}"-amd64-ubuntu*.deb
+    )
+    local -a rpms=(OxMameUI-"${version}"-x86_64-fedora*.rpm)
+    shopt -u nullglob
+    (( ${#debs[@]} == 2 )) || fail "Expected the Debian 13 and Ubuntu LTS .deb packages."
+    (( ${#rpms[@]} == 1 )) || fail "Expected the Fedora .rpm package."
+    files+=("${debs[@]}" "${rpms[@]}")
+    for file in "${files[@]}"; do
+        [[ -f "${file}" ]] || fail "Missing build output: ${file}"
         sha256sum -- "${file}" > "${file}.sha256"
         echo "[SUCCESS] ${file}"
     done
@@ -110,6 +126,7 @@ case "${1:-all}" in
     menu) create_menu_entry ;;
     appimage) build_appimage ;;
     windows) ./build-windows-docker.sh ;;
+    packages) ./build-linux-packages-docker.sh ;;
     release) build_release ;;
     -h|--help) usage ;;
     *)
