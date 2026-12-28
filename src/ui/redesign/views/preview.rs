@@ -255,7 +255,10 @@ fn screen(
         &TYPES,
         &app.config,
     );
-    let Some(texture) = texture else {
+    let video = (app.config.preferences.library_videos && app.running_games == 0)
+        .then(|| state.videos.show(ui.ctx(), game, &app.config))
+        .flatten();
+    let Some(texture) = texture.or_else(|| video.clone()) else {
         let (rect, _) =
             ui.allocate_exact_size(egui::vec2(width, width * 0.75), egui::Sense::hover());
         title_card(ui.painter(), rect, game);
@@ -298,7 +301,8 @@ fn screen(
     paint_picture(
         ui.painter(),
         rect,
-        &texture,
+        // In the place of the snapshot, so that nothing below it moves.
+        video.as_ref().unwrap_or(&texture),
         Fit::Fill,
         RedesignTokens::RADIUS_LG,
         opacity,

@@ -19,6 +19,7 @@ use crate::models::{AppConfig, ScreenProperties, UI_SCALE_PRESETS, VideoMode};
 use crate::ui::components::advanced_mame_settings::{ALL_OPTIONS, OptionEntry};
 use crate::ui::components::game_properties::{PropertiesTab, controls_tab};
 use crate::ui::components::mame_finder;
+use crate::ui::panels::video_player;
 use crate::{tr, trf};
 use eframe::egui;
 use std::path::{Path, PathBuf};
@@ -923,6 +924,9 @@ fn artwork_rows(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActio
             path: Some(&path),
             status: match count {
                 Some(0) => tr!("none yet").to_string(),
+                Some(count) if kind == MediaPackKind::Videos => {
+                    trf!("{} videos", format_count(count))
+                }
                 Some(count) => trf!("{} pictures", format_count(count)),
                 None => tr!("counting…").to_string(),
             },
@@ -943,6 +947,16 @@ fn artwork_rows(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActio
             }
             None => {}
         }
+        if kind == MediaPackKind::Videos && count.unwrap_or(0) > 0 && !video_player::can_play() {
+            ui.label(
+                egui::RichText::new(tr!("Videos cannot be played: install ffmpeg or mpv."))
+                    .size(12.0)
+                    .color(RedesignTokens::STATUS_WARN()),
+            );
+        }
+        if kind == MediaPackKind::Videos {
+            recorded_videos(ui, app, action);
+        }
     }
     app.media_packs.start(&app.config, requested);
 
@@ -962,6 +976,100 @@ fn artwork_rows(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsActio
         .size(11.0)
         .color(RedesignTokens::TEXT_FAINT()),
     );
+}
+
+/// What the user recorded in MAME, to be made small and used here.
+fn recorded_videos(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
+    let faint = |text: &str| {
+        egui::RichText::new(text)
+            .size(11.5)
+            .color(RedesignTokens::TEXT_FAINT())
+    };
+    ui.add_space(6.0);
+    ui.label(
+        egui::RichText::new(tr!("Videos recorded with MAME"))
+            .font(fonts::semibold(12.5))
+            .color(RedesignTokens::TEXT_PRIMARY()),
+    );
+    if app.game_videos.is_running() {
+        super::activity::videos_body(ui, app);
+        return;
+    }
+    if app.running_games == 0 {
+        app.game_videos.look_for_recordings(&app.config, &app.games);
+    }
+    let has_ffmpeg = video_player::ffmpeg().is_some();
+    let mut use_them = false;
+    let mut look_again = false;
+    match app.game_videos.recordings() {
+        None => {
+            ui.label(faint(tr!("Looking for recordings…")));
+        }
+        Some(found) if found.is_empty() => {
+            ui.label(faint(tr!(
+                "None found. In a game, press Left Ctrl + Left Shift + F12 to start a recording, and again to end it."
+            )));
+            look_again = ui.button(tr!("Look again")).clicked();
+        }
+        Some(found) => {
+            egui::ScrollArea::vertical()
+                .id_salt("recorded_videos")
+                .max_height(180.0)
+                .show(ui, |ui| {
+                    for recording in found.iter_mut() {
+                        let mut label = format!(
+                            "{}, {}",
+                            recording.title,
+                            crate::mame::version_manager::format_bytes(recording.bytes)
+                        );
+                        if recording.has_video {
+                            label = trf!("{} (replaces its video)", label);
+                        }
+                        ui.checkbox(&mut recording.is_chosen, label)
+                            .on_hover_text(recording.file.display().to_string());
+                    }
+                });
+            let chosen = found.iter().filter(|found| found.is_chosen).count();
+            let preferences = &mut app.config.preferences;
+            ui.horizontal(|ui| {
+                ui.label(tr!("Seconds to keep"));
+                action.save_config |= ui
+                    .add(egui::DragValue::new(&mut preferences.video_seconds).range(5..=120))
+                    .on_hover_text(tr!("From the start of the recording. Also the length of the videos made from demos"))
+                    .changed();
+            });
+            action.save_config |= ui
+                .checkbox(
+                    &mut preferences.delete_recordings,
+                    tr!("Delete the recordings after the conversion"),
+                )
+                .on_hover_text(tr!("Each one only after its new video was checked"))
+                .changed();
+            ui.horizontal(|ui| {
+                use_them = ui
+                    .add_enabled(
+                        chosen > 0 && has_ffmpeg,
+                        egui::Button::new(trf!("Compress and use ({})", chosen)),
+                    )
+                    .clicked();
+                look_again = ui.button(tr!("Look again")).clicked();
+            });
+        }
+    }
+    if !has_ffmpeg {
+        ui.label(
+            egui::RichText::new(tr!(
+                "ffmpeg is needed to make videos. Install it and try again."
+            ))
+            .size(12.0)
+            .color(RedesignTokens::STATUS_WARN()),
+        );
+    }
+    if use_them {
+        app.game_videos.use_recordings(&app.config);
+    } else if look_again {
+        app.game_videos.forget_recordings();
+    }
 }
 
 fn data_file_rows(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
@@ -1054,6 +1162,8 @@ pub(super) fn media_path(config: &mut AppConfig, kind: MediaPackKind) -> &mut Op
         MediaPackKind::Flyers => &mut config.flyer_path,
         MediaPackKind::Cabinets => &mut config.cabinet_path,
         MediaPackKind::Marquees => &mut config.marquee_path,
+        MediaPackKind::Wheels => &mut config.wheel_path,
+        MediaPackKind::Videos => &mut config.video_path,
         MediaPackKind::Pcb => &mut config.pcb_path,
     }
 }
@@ -1890,6 +2000,24 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
             ))
             .changed();
         ui.add_space(4.0);
+        let preferences = &mut app.config.preferences;
+        for (setting, label) in [
+            (
+                &mut preferences.arcade_videos,
+                tr!("Videos of the games in arcade mode"),
+            ),
+            (
+                &mut preferences.library_videos,
+                tr!("Videos of the games in the library"),
+            ),
+            (&mut preferences.video_sound, tr!("Sound of the videos")),
+        ] {
+            action.save_config |= ui
+                .checkbox(setting, label)
+                .on_hover_text(tr!("Choose their folder in Images & data"))
+                .changed();
+        }
+        ui.add_space(4.0);
         action.style_changed |= ui
             .checkbox(
                 &mut app.config.preferences.modern_animations,
@@ -1916,6 +2044,9 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
         app.config.preferences.modern_start_home = true;
         app.config.preferences.start_in_arcade = false;
         app.config.preferences.arcade_attract = true;
+        app.config.preferences.arcade_videos = true;
+        app.config.preferences.library_videos = true;
+        app.config.preferences.video_sound = false;
         app.config.preferences.enable_toast_notifications = true;
         action.style_changed = true;
         action.save_config = true;

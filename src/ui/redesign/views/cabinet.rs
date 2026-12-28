@@ -10,7 +10,7 @@ use super::library::LibraryAction;
 use super::library_grid::{maker_and_year, one_line, short_title, title_card};
 use crate::app::MameApp;
 use crate::models::{Game, GameQuery, RomStatus};
-use crate::ui::panels::artwork_loader::ArtworkType;
+use crate::ui::panels::artwork_loader::{ArtworkLoader, ArtworkType};
 use crate::{tr, trf};
 use eframe::egui;
 use std::collections::BTreeMap;
@@ -425,7 +425,17 @@ fn draw(
     }
 }
 
-/// Titles gliding past the one in the middle.
+/// The logo of a game, shown instead of its title.
+fn logo(
+    ctx: &egui::Context,
+    app: &MameApp,
+    loader: &mut ArtworkLoader,
+    game: &Game,
+) -> Option<egui::TextureHandle> {
+    load_game_artwork(ctx, loader, game, &[ArtworkType::Wheel], &app.config)
+}
+
+/// Titles or logos gliding past the one in the middle.
 fn draw_wheel(
     ui: &mut egui::Ui,
     app: &MameApp,
@@ -443,7 +453,10 @@ fn draw_wheel(
         .animate_value_with_time(id, cabinet.position as f32, time);
     // A long jump would only blur; keep the last few steps of it.
     let center = center.clamp(cabinet.position as f32 - 6.0, cabinet.position as f32 + 6.0);
-    let step = 62.0 * unit;
+    // Logos need more room than titles.
+    let has_logos = app.config.wheel_path.is_some();
+    let step = if has_logos { 88.0 } else { 62.0 } * unit;
+    let top = rect.top() + if has_logos { 112.0 } else { 96.0 } * unit;
     let middle = rect.center().y + 20.0 * unit;
     let reach = (rect.height() / step / 2.0).ceil() as isize + 1;
     let painter = ui
@@ -454,11 +467,23 @@ fn draw_wheel(
         egui::pos2(rect.center().x, middle),
         egui::vec2(rect.width() + 32.0 * unit, step * 1.15),
     );
-    painter.rect_filled(
-        bar,
-        egui::CornerRadius::same(RedesignTokens::RADIUS_LG),
-        RedesignTokens::ACCENT(),
-    );
+    let radius = egui::CornerRadius::same(RedesignTokens::RADIUS_LG);
+    let chosen = list.games.get(cabinet.position);
+    let chosen_logo = chosen
+        .and_then(|&index| app.games.get(index))
+        .and_then(|game| logo(ui.ctx(), app, &mut state.artwork_loader, game));
+    if chosen_logo.is_some() {
+        // A logo has its own colours, which the accent could swallow.
+        painter.rect(
+            bar,
+            radius,
+            RedesignTokens::BG_RAISED(),
+            egui::Stroke::new(3.0 * unit, RedesignTokens::ACCENT()),
+            egui::StrokeKind::Inside,
+        );
+    } else {
+        painter.rect_filled(bar, radius, RedesignTokens::ACCENT());
+    }
     let mut clicked = None;
     for offset in -reach..=reach {
         let Some(position) = (center.round() as usize).checked_add_signed(offset) else {
@@ -472,31 +497,49 @@ fn draw_wheel(
         };
         let distance = position as f32 - center;
         let y = middle + distance * step;
-        if y < rect.top() + 96.0 * unit || y > rect.bottom() {
+        if y < top || y > rect.bottom() {
             continue;
         }
         let near = 1.0 - distance.abs().min(1.0);
         let fade = (1.0 - distance.abs() / (reach as f32)).clamp(0.12, 1.0);
         let size = (22.0 + 9.0 * near) * unit;
+        let on_bar = if chosen_logo.is_some() {
+            RedesignTokens::TEXT_BRIGHT()
+        } else {
+            RedesignTokens::ACCENT_TEXT()
+        };
         let color = RedesignTokens::mix(
             RedesignTokens::TEXT_PRIMARY().gamma_multiply(fade),
-            RedesignTokens::ACCENT_TEXT(),
+            on_bar,
             near,
         );
         let favorite = app.config.favorite_games.contains(&game.name);
-        let title = if favorite {
-            format!("★ {}", short_title(game))
-        } else {
-            short_title(game).to_string()
+        let logo = logo(ui.ctx(), app, &mut state.artwork_loader, game);
+        let title = match (&logo, favorite) {
+            (Some(_), true) => "★".to_string(),
+            (Some(_), false) => String::new(),
+            (None, true) => format!("★ {}", short_title(game)),
+            (None, false) => short_title(game).to_string(),
         };
-        one_line(
-            &painter,
-            egui::pos2(rect.left(), y - size * 0.62),
-            rect.width(),
-            title,
-            fonts::bold(size),
-            color,
-        );
+        if !title.is_empty() {
+            one_line(
+                &painter,
+                egui::pos2(rect.left(), y - size * 0.62),
+                rect.width(),
+                title,
+                fonts::bold(size),
+                color,
+            );
+        }
+        if let Some(logo) = logo {
+            let left = if favorite { 40.0 * unit } else { 0.0 };
+            let room = egui::vec2(rect.width() - left, step * (0.68 + 0.3 * near));
+            let shape = logo.size_vec2();
+            let shape = shape * (room.x / shape.x).min(room.y / shape.y);
+            let place =
+                egui::Rect::from_min_size(egui::pos2(rect.left() + left, y - shape.y / 2.0), shape);
+            paint_picture(&painter, place, &logo, Fit::Contain, 0, fade);
+        }
         let line = egui::Rect::from_center_size(
             egui::pos2(rect.center().x, y),
             egui::vec2(rect.width(), step),
@@ -551,11 +594,16 @@ fn draw_game(
         )
     };
     let marquee = art(&[ArtworkType::Marquee]);
+    let has_logo = art(&[ArtworkType::Wheel]).is_some();
     let screen = art(&[
         ArtworkType::Screenshot,
         ArtworkType::Title,
         ArtworkType::Flyer,
     ]);
+    let video = (app.config.preferences.arcade_videos && app.running_games == 0)
+        .then(|| state.videos.show(ui.ctx(), game, &app.config))
+        .flatten();
+    let screen = video.or(screen);
     let painter = ui.painter();
     let mut top = rect.top();
     if let Some(marquee) = marquee {
@@ -604,7 +652,12 @@ fn draw_game(
     let facts = rect.bottom() - facts_height + 14.0 * unit;
     line(
         facts,
-        maker_and_year(game),
+        // The list tells the name only without a logo.
+        if has_logo {
+            game.description.clone()
+        } else {
+            maker_and_year(game)
+        },
         fonts::semibold(22.0 * unit),
         RedesignTokens::TEXT_PRIMARY(),
     );
@@ -625,6 +678,14 @@ fn draw_game(
         if let Some(time) = stats.and_then(|stats| stats.time_played()) {
             more = format!("{more}, {time}");
         }
+    }
+    if has_logo {
+        let maker = maker_and_year(game);
+        more = if more.is_empty() {
+            maker
+        } else {
+            format!("{maker} · {more}")
+        };
     }
     line(
         facts + 32.0 * unit,

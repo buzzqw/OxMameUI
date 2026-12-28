@@ -50,6 +50,10 @@ pub struct LibraryAction {
     pub verify: Option<usize>,
     /// Bulk-add (true) or bulk-remove (false) favorites for selected games.
     pub favorite_selection: Option<bool>,
+    /// Record the demo of this game.
+    pub make_video: Option<usize>,
+    /// Record the demos of the selected games.
+    pub make_selection_videos: bool,
 }
 
 pub fn show(ctx: &egui::Context, app: &mut MameApp, state: &mut RedesignState) -> LibraryAction {
@@ -774,7 +778,7 @@ fn draw_bulk_selection_bar(
     ui.add_space(7.0);
     ui.separator();
     ui.add_space(5.0);
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.label(
             egui::RichText::new(trf!(
                 "{} selected (Ctrl or Shift click to change)",
@@ -788,6 +792,13 @@ fn draw_bulk_selection_bar(
         }
         if ui.small_button(tr!("Remove from favorites")).clicked() {
             action.favorite_selection = Some(false);
+        }
+        if ui
+            .small_button(tr!("Make videos"))
+            .on_hover_text(tr!("MAME records their demos in the background. It takes some seconds for each, longer for 3D games"))
+            .clicked()
+        {
+            action.make_selection_videos = true;
         }
         if ui.small_button(tr!("Clear selection")).clicked() {
             state.selected_games.clear();

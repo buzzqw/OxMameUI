@@ -125,6 +125,7 @@ Maintainer: buzzqw <azanzani@gmail.com>
 Installed-Size: ${INSTALLED_SIZE}
 Depends: ${SHLIBS}
 Recommends: mame
+Suggests: ffmpeg | mpv
 Section: games
 Priority: optional
 Homepage: https://github.com/buzzqw/OxMameUI
@@ -189,6 +190,7 @@ License: GPL-3.0-only
 URL: https://github.com/buzzqw/OxMameUI
 BuildArch: x86_64
 Recommends: mame
+Suggests: mpv
 AutoReqProv: yes
 
 %description

@@ -22,16 +22,18 @@ enum Task {
     MameDownload,
     SupportFiles,
     Artwork,
+    Videos,
     RomCheck,
     Verification,
 }
 
 impl Task {
-    const ALL: [Task; 6] = [
+    const ALL: [Task; 7] = [
         Task::Library,
         Task::MameDownload,
         Task::SupportFiles,
         Task::Artwork,
+        Task::Videos,
         Task::RomCheck,
         Task::Verification,
     ];
@@ -46,6 +48,7 @@ impl Task {
             Task::MameDownload => tr!("MAME version download"),
             Task::SupportFiles => tr!("Data files"),
             Task::Artwork => tr!("Game pictures"),
+            Task::Videos => tr!("Videos"),
             Task::RomCheck => tr!("Which MAME version fits my ROMs"),
             Task::Verification => tr!("ROM check"),
         }
@@ -60,6 +63,7 @@ impl Task {
             Task::MameDownload => app.mame_versions.is_busy(),
             Task::SupportFiles => app.support_files.is_running(),
             Task::Artwork => app.media_packs.is_running(),
+            Task::Videos => app.game_videos.is_running(),
             Task::RomCheck => matches!(app.rom_check.status, RomCheckStatus::Running),
             Task::Verification => app.rom_audit.is_running(),
         }
@@ -82,6 +86,10 @@ impl Task {
             Task::MameDownload => status_style_mame(&app.mame_versions.status),
             Task::SupportFiles => downloads_summary(&data_file_downloads(app)),
             Task::Artwork => downloads_summary(&artwork_downloads(app)),
+            Task::Videos if app.game_videos.is_running() => {
+                (tr!("Running"), RedesignTokens::STATUS_WARN())
+            }
+            Task::Videos => (tr!("Idle"), RedesignTokens::TEXT_MUTED()),
             Task::RomCheck => match &app.rom_check.status {
                 RomCheckStatus::Idle => (tr!("Idle"), RedesignTokens::TEXT_MUTED()),
                 RomCheckStatus::Running => (tr!("Running"), RedesignTokens::STATUS_WARN()),
@@ -116,6 +124,7 @@ impl Task {
                     "Snapshots, title screens, flyers and icons: get them in Settings → Images & data."
                 ),
             ),
+            Task::Videos => videos_body(ui, app),
             Task::RomCheck => rom_check_body(ui, app),
             Task::Verification => verification_body(ui, app),
         }
@@ -435,6 +444,24 @@ fn downloads_body(ui: &mut egui::Ui, hue: egui::Color32, downloads: &Downloads<'
         );
         download_status(ui, state, hue);
         ui.add_space(4.0);
+    }
+}
+
+/// The video that is made now, and a way to stop.
+pub(super) fn videos_body(ui: &mut egui::Ui, app: &mut MameApp) {
+    let Some((title, number, count)) = app.game_videos.progress() else {
+        muted(
+            ui,
+            tr!(
+                "Use what you recorded in MAME in Settings → Images & data, or right-click a game."
+            ),
+        );
+        return;
+    };
+    let text = trf!("Making video {} of {}: {}", number, count, title);
+    spinner_line(ui, text);
+    if secondary_button(ui, tr!("Stop")).clicked() {
+        app.game_videos.stop();
     }
 }
 

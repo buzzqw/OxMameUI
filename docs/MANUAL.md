@@ -210,6 +210,7 @@ another. MAME runs in it, so saves always end up in the same place.
 | `software` | Loose cartridges, disks and tapes | You |
 | `cheat` | Cheat files you already have | You |
 | `snap`, `titles`, `flyers`, `icons` | Pictures for the library | OxMameUI, or you |
+| `wheel`, `videosnaps` | Logos and videos of the games; make these yourself if you have some | You |
 | `cfg` | Keys and settings changed inside a game | MAME |
 | `nvram` | Memory of the machines, often with high scores | MAME |
 | `sta` | Save states | MAME |
@@ -295,6 +296,45 @@ To keep the high scores of games that do not save them by themselves, MAME's
 `hiscore` plugin must also be on: write `-plugin hiscore` in **Extra MAME arguments**
 (**Settings → Games → Game defaults → Launch**). OxMameUI does not pass its own `hiscore.dat` to the
 plugin, which uses the one installed with MAME.
+
+### Videos of the games
+
+A short video can take the place of the snapshot, in arcade mode and in the preview beside
+the library. It starts half a second after a game is chosen and stops when you move on,
+start a game or use another window.
+
+1. Install `ffmpeg` or `mpv`. With both, `ffmpeg` is used. On Windows its folder has to be
+   in the `PATH`.
+2. In **Settings → Images & data → Videos** choose the folder. Files have the name of the
+   set, such as `pacman.mp4`; `mkv`, `webm`, `avi`, `m4v`, `mov`, `flv` and `mpg` work too.
+   They have to be loose files, not in an archive. A folder named `videosnaps` in the MAME
+   folder is found when you open that page.
+
+**Settings → Appearance** has a switch for arcade mode, one for the library and one for the
+sound, which is off at first. The sound is played by `ffplay`, which often comes with
+`ffmpeg`, or by `mpv`. On a slow computer or on battery, turn off the videos of the library.
+
+#### Make them yourself
+
+With `ffmpeg` installed, OxMameUI can make the videos.
+
+- **From the demo of a game:** right-click it and choose **Make a video**, or use the button
+  in the **Media** tab of its page. MAME records what the machine shows by itself, from its
+  thirtieth second on. It works in the background, without a window, and takes about ten
+  seconds, longer for 3D games. The new video replaces the one you have.
+- **For many games:** select them in the library with `Ctrl` or `Shift` click and press
+  **Make videos**. Those that have a video keep it. **Activity** shows how far it is and can
+  stop it.
+- **From what you play:** in a game, press Left Ctrl + Left Shift + F12 to start a recording
+  and again to end it. MAME leaves it beside the snapshots without compression: about a
+  gigabyte for each minute. In **Settings → Images & data**, below **Videos**, choose the
+  recordings and press **Compress and use**. A game that has a video is not ticked, as it
+  would be replaced. **Delete the recordings after the conversion** removes each original
+  once its new video was checked.
+
+**Seconds to keep**, in the same place, is the length of the videos made in either way.
+While a video is made, keep one or two gigabytes free on the disk with the videos.
+Some games have no demo, or one without sound.
 
 ## Options of the games
 
@@ -429,6 +469,12 @@ lately, your own filters and the genres.
 - **When nobody plays:** after a minute it shows a game by chance every few seconds. Press
   Enter to play the one on the screen. **Arcade mode shows other games when it is left
   alone**, in the same settings, turns this off.
+- **Logos instead of titles:** in **Settings → Images & data → Wheel logos** choose a folder
+  with the cut-out logo of each game, such as the wheel folder of another front-end. One
+  named `wheel` in the MAME folder is found when you open that page. Files
+  have the name of the set: `pacman.png`. A game without a logo keeps its title. The `logo`
+  pack of MAME is something else: it has the screens with the logo of the maker.
+- **Videos:** see [Videos of the games](#videos-of-the-games).
 
 ## Checking your ROMs
 
@@ -502,6 +548,10 @@ and credits of that game start again too; the renamed folder still has the old o
 **Saves or high scores are gone.** Check the **MAME folder** and *Other MAME folders*:
 the saves are in `cfg`, `nvram` and `sta` of the folder used when they were made.
 Copy them to the current one while no game is running.
+
+**A video does not play, or has no sound.** Check that `ffmpeg` or `mpv` is installed and
+that the file has the name of the set. The sound is off until you tick **Sound of the
+videos** in **Settings → Appearance**. See [Videos of the games](#videos-of-the-games).
 
 **A download fails.** The reason is in **Activity**. Downloads need `curl`; snapshots,
 title screens and `mameinfo.dat` need `7z`.

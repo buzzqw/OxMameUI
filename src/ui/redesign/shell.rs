@@ -45,6 +45,11 @@ fn software_lists_canvas(ctx: &egui::Context, add_contents: impl FnOnce(&mut egu
 
 impl RedesignShell {
     pub fn show(&mut self, ctx: &egui::Context, app: &mut MameApp) {
+        self.show_screen(ctx, app);
+        self.state.videos.end_pass();
+    }
+
+    fn show_screen(&mut self, ctx: &egui::Context, app: &mut MameApp) {
         let animations = app.config.preferences.modern_animations;
         if RedesignTokens::follow(&app.config.preferences) || !self.state.style_applied {
             RedesignTokens::apply(ctx, animations);
@@ -139,6 +144,11 @@ impl RedesignShell {
                         && let Some(index) = self.state.detail_game_index
                     {
                         self.verify_game_at(app, index);
+                    }
+                    if action.make_video
+                        && let Some(index) = self.state.detail_game_index
+                    {
+                        app.make_videos(&[index]);
                     }
                 });
             }
@@ -374,6 +384,14 @@ impl RedesignShell {
         }
         if let Some(index) = action.verify {
             self.verify_game_at(app, index);
+        }
+        if let Some(index) = action.make_video {
+            app.make_videos(&[index]);
+        }
+        if action.make_selection_videos {
+            let mut chosen: Vec<usize> = self.state.selected_games.iter().copied().collect();
+            chosen.sort_unstable();
+            app.make_videos(&chosen);
         }
     }
 

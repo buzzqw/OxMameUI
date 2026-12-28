@@ -4,6 +4,25 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
+## [1.0.24] - 2026-12-28
+
+There is no 1.0.23.
+
+### Added
+
+- Arcade mode shows the logo of a game instead of its title, from a folder with wheel logos
+  chosen in **Settings → Images & data**. A game without a logo keeps its title.
+- Videos of the games take the place of the snapshot in arcade mode and in the preview of
+  the library, half a second after a game is chosen. They need `ffmpeg` or `mpv` and a
+  folder with a video for each game. Their sound is off until it is turned on in
+  **Settings → Appearance**.
+- OxMameUI can make these videos. **Make a video**, with a right click on a game or on its
+  page, lets MAME record the demo in the background; with several games selected, **Make
+  videos** does it for those without one. It needs `ffmpeg`.
+- Videos recorded while playing, with Left Ctrl + Left Shift + F12 in MAME, are listed in
+  **Settings → Images & data**. They can be made small and used, and the large originals
+  deleted.
+
 ### Security
 
 - `serde_json` and `zbus` are updated to versions without known vulnerabilities.

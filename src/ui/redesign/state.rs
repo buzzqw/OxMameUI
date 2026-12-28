@@ -5,6 +5,7 @@ use std::collections::HashSet;
 
 use crate::models::{LoadingStage, RomStatus};
 use crate::ui::panels::artwork_loader::ArtworkLoader;
+use crate::ui::panels::video_player::VideoPlayer;
 use eframe::egui;
 
 /// Top-level page displayed by the redesign shell.
@@ -305,6 +306,8 @@ pub struct RedesignState {
     synced_filters: SyncedFilterKey,
     /// Texture cache for artwork drawn by the redesign shell.
     pub artwork_loader: ArtworkLoader,
+    /// The video of the highlighted game.
+    pub videos: VideoPlayer,
 }
 
 impl Default for RedesignState {
@@ -372,6 +375,7 @@ impl Default for RedesignState {
             search_debounce_deadline: None,
             synced_filters: SyncedFilterKey::default(),
             artwork_loader: ArtworkLoader::default(),
+            videos: VideoPlayer::default(),
         }
     }
 }

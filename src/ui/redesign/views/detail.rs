@@ -43,6 +43,7 @@ pub struct DetailAction {
     pub toggle_favorite: bool,
     pub verify: bool,
     pub configure: bool,
+    pub make_video: bool,
 }
 
 pub fn show(ui: &mut egui::Ui, app: &mut MameApp, state: &mut RedesignState) -> DetailAction {
@@ -208,7 +209,14 @@ pub fn show(ui: &mut egui::Ui, app: &mut MameApp, state: &mut RedesignState) -> 
                 }
                 DetailTab::Media => {
                     padded_page(ui, |ui| {
-                        show_media(ui, app, state, &app.games[game_index]);
+                        let game = &app.games[game_index];
+                        show_media(ui, app, state, game);
+                        if game.status == RomStatus::Available {
+                            ui.add_space(12.0);
+                            action.make_video = secondary_button(ui, tr!("Make a video"))
+                                .on_hover_text(tr!("MAME records the demo of the game in the background. It replaces the video you have"))
+                                .clicked();
+                        }
                     });
                 }
                 DetailTab::History => {

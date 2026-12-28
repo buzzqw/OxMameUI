@@ -37,10 +37,12 @@ pub enum ArtworkType {
     Flyer,
     Cabinet,
     Pcb,
+    /// The logo of the game itself, cut out.
+    Wheel,
 }
 
 /// How many types there are.
-const TYPES: usize = 6;
+const TYPES: usize = 7;
 
 impl ArtworkType {
     /// The folder set for each type and the name of its pack in MAME's EXTRAs,
@@ -53,7 +55,17 @@ impl ArtworkType {
             (&config.flyer_path, "flyers"),
             (&config.cabinet_path, "cabinets"),
             (&config.pcb_path, "pcb"),
+            (&config.wheel_path, "wheel"),
         ]
+    }
+
+    /// The most pixels a picture of this type may be wide or high.
+    fn longest_side(self) -> usize {
+        match self {
+            // Many are on the screen at once, and always small.
+            Self::Wheel => 640,
+            _ => LONGEST_SIDE,
+        }
     }
 }
 
@@ -148,7 +160,7 @@ impl ArtworkLoader {
                 kind,
                 game: game.to_owned(),
                 place: Arc::clone(place),
-                side: largest.min(LONGEST_SIDE),
+                side: largest.min(kind.longest_side()),
                 pass,
             });
         } else {
@@ -539,7 +551,7 @@ fn striking_color(pixels: &image::RgbaImage) -> Option<Color32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ArtworkType::{Flyer, Pcb, Screenshot, Title};
+    use ArtworkType::{Flyer, Pcb, Screenshot, Title, Wheel};
     use std::io::Write;
     use std::time::Duration;
 
@@ -708,6 +720,21 @@ mod tests {
         // Its colour is still known, and it can be shown again.
         assert!(window.loader.color("one", Flyer).is_some());
         assert_eq!(window.see("one", Flyer), Some([10, 10]));
+    }
+
+    #[test]
+    fn wheel_logos_are_found_and_kept_small() {
+        let mut window = Window::new();
+        window.write("logos/pacman.png", 400, 150);
+        window.write("logos/galaga.png", 1280, 400);
+        assert_eq!(window.see("pacman", Wheel), None);
+        window.config.wheel_path = Some(window.path("logos"));
+        assert_eq!(window.see("pacman", Wheel), Some([400, 150]));
+        assert_eq!(window.see("galaga", Wheel), Some([640, 200]));
+        assert_eq!(window.see("dkong", Wheel), None);
+        zip(window.path("wheel.zip"), &[("dkong.png", png(40, 15))]);
+        window.config.wheel_path = Some(window.path("wheel.zip"));
+        assert_eq!(window.see("dkong", Wheel), Some([40, 15]));
     }
 
     #[test]

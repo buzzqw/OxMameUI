@@ -78,6 +78,7 @@ pub struct MameApp {
 
     pub mame_versions: crate::mame::version_manager::MameVersionManager,
     pub media_packs: crate::mame::media_packs::MediaPacksManager,
+    pub game_videos: crate::mame::game_videos::GameVideos,
     pub free_roms: crate::mame::free_roms::FreeRomsManager,
     pub support_files: crate::mame::support_files::SupportFilesManager,
     pub rom_check: crate::mame::romset_check::RomSetCheckManager,
@@ -131,6 +132,7 @@ impl MameApp {
 
             mame_versions: crate::mame::version_manager::MameVersionManager::new(),
             media_packs: crate::mame::media_packs::MediaPacksManager::new(),
+            game_videos: Default::default(),
             free_roms: Default::default(),
             support_files: crate::mame::support_files::SupportFilesManager::new(),
             rom_check: crate::mame::romset_check::RomSetCheckManager::new(),
@@ -272,6 +274,8 @@ impl MameApp {
             MediaPackKind::Flyers => self.config.flyer_path = Some(path),
             MediaPackKind::Cabinets => self.config.cabinet_path = Some(path),
             MediaPackKind::Marquees => self.config.marquee_path = Some(path),
+            MediaPackKind::Wheels => self.config.wheel_path = Some(path),
+            MediaPackKind::Videos => self.config.video_path = Some(path),
             MediaPackKind::Pcb => self.config.pcb_path = Some(path),
         }
         self.media_packs.invalidate_inventory();
@@ -363,6 +367,61 @@ impl MameApp {
         }
     }
 
+    /// Record the demos of these games. Of several games, those that have a
+    /// video keep it.
+    pub fn make_videos(&mut self, indices: &[usize]) {
+        if crate::ui::panels::video_player::ffmpeg().is_none() {
+            let message = tr!("ffmpeg is needed to make videos. Install it and try again.");
+            self.notifications.error_detailed(tr!("Videos"), message);
+            return;
+        }
+        use crate::mame::{game_videos, media_packs};
+        let folder = media_packs::target_for(media_packs::MediaPackKind::Videos, &self.config);
+        let games = indices.iter().filter_map(|&index| self.games.get(index));
+        let games: Vec<_> = games
+            .filter(|game| game.status == crate::models::RomStatus::Available)
+            .filter(|game| indices.len() == 1 || !game_videos::has_video(&folder, &game.name))
+            .collect();
+        let message = if games.is_empty() {
+            tr!("These games have a video already, or their ROMs are missing").to_string()
+        } else {
+            trf!("To make, in the background: {}", games.len())
+        };
+        self.notifications.info(tr!("Videos"), message);
+        self.game_videos.record_demos(&self.config, games);
+    }
+
+    fn on_videos_made(&mut self, outcome: crate::mame::game_videos::Outcome) {
+        let crate::mame::game_videos::Outcome {
+            made,
+            failed,
+            folder,
+        } = outcome;
+        if made > 0 {
+            self.config.video_path.get_or_insert(folder);
+            self.save_config();
+            self.media_packs.invalidate_inventory();
+            self.redesign_shell.state.videos.look_again();
+            let message = trf!("Videos made: {}", made);
+            self.log_activity(tr!("Videos"), message.clone(), true);
+            if self.config.preferences.enable_toast_notifications {
+                self.notifications.success(tr!("Videos"), message);
+            }
+        }
+        for (title, reason) in &failed {
+            self.log_activity(tr!("Videos"), format!("{title}: {reason}"), false);
+        }
+        if let Some((title, reason)) = failed.first() {
+            let mut message = format!("{title}\n{reason}");
+            if failed.len() > 1 {
+                message += "\n";
+                message += &trf!("{} more: see Activity", failed.len() - 1);
+            }
+            self.notifications
+                .error_detailed(tr!("The video could not be made"), message);
+        }
+    }
+
     /// The interface size can be set in two places: in the settings, and with
     /// the keys of egui (Ctrl +, Ctrl - and Ctrl 0). Bring them together, and
     /// return whether the keys were used, so that it has to be saved.
@@ -389,6 +448,8 @@ impl MameApp {
         let exits: Vec<GameExit> = self.game_exit_rx.try_iter().collect();
         for exit in exits {
             self.running_games = self.running_games.saturating_sub(1);
+            // One may have been made in the game.
+            self.game_videos.forget_recordings();
             self.redesign_shell.state.mark_sidebar_stats_dirty();
             self.redesign_shell.state.mark_table_dirty();
             // Arcade mode has no mouse to bring the window back with.
@@ -573,8 +634,19 @@ impl MameApp {
             self.apply_support_file(kind, path, &note);
             active = true;
         }
+        let found = self.media_packs.found_unset(&self.config);
+        if !found.is_empty() {
+            for (setting, path) in found {
+                *setting(&mut self.config) = Some(path);
+            }
+            self.save_config();
+        }
         for (kind, path, note) in self.media_packs.poll() {
             self.apply_media_pack(kind, path, &note);
+            active = true;
+        }
+        if let Some(outcome) = self.game_videos.poll() {
+            self.on_videos_made(outcome);
             active = true;
         }
         for (rom, path) in self.free_roms.poll() {
@@ -603,6 +675,7 @@ impl MameApp {
             || self.support_files.is_running()
             || self.media_packs.is_running()
             || self.free_roms.is_running()
+            || self.game_videos.is_busy()
             || self.media_packs.is_inventory_scanning()
             || self.rom_check.is_running()
     }

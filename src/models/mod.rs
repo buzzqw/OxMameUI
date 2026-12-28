@@ -58,6 +58,14 @@ settings! {
         start_in_arcade: bool = false,
         /// Arcade mode shows other games by itself when nobody touches it.
         arcade_attract: bool = true,
+        /// Videos instead of snapshots, where there is one.
+        arcade_videos: bool = true,
+        library_videos: bool = true,
+        video_sound: bool = false,
+        /// How long the videos made here are.
+        video_seconds: u32 = 30,
+        /// Delete a recording of MAME once there is a small video of it.
+        delete_recordings: bool = false,
 
         modern_collection: String = "available".into(),
         #[serde(alias = "modern_arcade_only")]

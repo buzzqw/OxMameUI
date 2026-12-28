@@ -444,6 +444,17 @@ fn read_ini(path: &Path) -> HashMap<String, String> {
 }
 
 /// The folders of a value such as `$HOME/mame/roms;roms`.
+/// Where MAME writes snapshots and videos, by its settings.
+pub(super) fn snapshot_folders(
+    settings: Option<&Path>,
+    folder: &Path,
+    home: Option<&Path>,
+) -> Vec<PathBuf> {
+    let options = settings.map(read_ini).unwrap_or_default();
+    let value = options.get("snapshot_directory");
+    resolve(value.map_or("snap", String::as_str), folder, home)
+}
+
 fn resolve(value: &str, folder: &Path, home: Option<&Path>) -> Vec<PathBuf> {
     let mut paths: Vec<PathBuf> = Vec::new();
     for part in value

@@ -304,6 +304,102 @@ fn build_launch_command(game: &Game, config: &AppConfig) -> Result<Command> {
     Ok(command)
 }
 
+/// All folders in which MAME may have left what the user recorded.
+pub(super) fn snapshot_folders(config: &AppConfig) -> Vec<PathBuf> {
+    let home = mame_home::home_folder();
+    let mut folders: Vec<PathBuf> = config.snap_path.iter().cloned().collect();
+    folders.extend(config.home_path.iter().map(|folder| folder.join("snap")));
+    if let Some(mame) = config.mame() {
+        let place = working_place(config, &mame.path, home.as_deref());
+        if let Some(folder) = &place.directory {
+            let settings = place.settings.as_deref();
+            folders.extend(mame_home::snapshot_folders(
+                settings,
+                folder,
+                home.as_deref(),
+            ));
+        }
+    }
+    let mut known = std::collections::HashSet::new();
+    folders.retain(|folder| {
+        folder.is_dir() && known.insert(folder.canonicalize().unwrap_or_else(|_| folder.clone()))
+    });
+    folders
+}
+
+/// Records the first seconds of a game in `work`, as fast as it can and without
+/// a window, sound or anybody's keys. The saves of the user are only read.
+pub(super) fn demo_command(
+    game: &Game,
+    config: &AppConfig,
+    work: &Path,
+    file: &str,
+    seconds: u32,
+) -> Result<Command> {
+    // Nobody plays, and the file with the keys belongs to a game that is played.
+    let mut without_keys = config.clone();
+    let mut properties = (config.game_properties.get(&game.name))
+        .unwrap_or(&config.default_game_properties)
+        .clone();
+    properties.osd_options.use_keyboard_bindings = false;
+    (without_keys.game_properties).insert(game.name.clone(), properties);
+    let mut command = build_launch_command(game, &without_keys)?;
+    let mame = config.mame().context("No MAME executable configured")?;
+    let own = working_place(config, &mame.path, mame_home::home_folder().as_deref()).directory;
+    for (name, chosen, saved) in [
+        ("cfg", &config.cfg_path, format!("{}.cfg", game.name)),
+        ("nvram", &config.nvram_path, game.name.clone()),
+    ] {
+        let to = work.join(name);
+        std::fs::create_dir_all(&to)?;
+        let from = chosen
+            .clone()
+            .or(own.as_ref().map(|folder| folder.join(name)));
+        // Without them a machine may ask to be set up first.
+        if let Some(from) = from {
+            copy_all(&from.join(&saved), &to.join(&saved))?;
+        }
+    }
+    for name in ["cfg", "nvram", "state", "input", "diff", "comment"] {
+        command
+            .arg(format!("-{name}_directory"))
+            .arg(work.join(name));
+    }
+    // The last of two equal options counts.
+    command.arg("-homepath").arg(work);
+    command.arg("-snapshot_directory").arg(work);
+    command.args(["-video", "none", "-sound", "none", "-snapsize", "auto"]);
+    command.args(["-nothrottle", "-noautoframeskip", "-frameskip", "0"]);
+    command.args(["-skip_gameinfo", "-noplugins", "-nocheat", "-noautosave"]);
+    for device in ["keyboard", "mouse", "lightgun", "joystick"] {
+        command.args([&format!("-{device}provider"), "none"]);
+    }
+    // Even without video MAME opens a window and takes the keys from ours.
+    command.arg("-window");
+    if !cfg!(windows) {
+        command.args(["-videodriver", "dummy"]);
+    }
+    command.args(["-seconds_to_run", &seconds.to_string()]);
+    command.args(["-aviwrite", file]);
+    Ok(command)
+}
+
+/// Copy a file, or a folder with its files, if it is there.
+fn copy_all(from: &Path, to: &Path) -> std::io::Result<()> {
+    if from.is_file() {
+        std::fs::copy(from, to)?;
+    } else if from.is_dir() {
+        std::fs::create_dir_all(to)?;
+        for entry in from.read_dir()? {
+            let entry = entry?;
+            if entry.file_type()?.is_file() {
+                std::fs::copy(entry.path(), to.join(entry.file_name()))?;
+            }
+        }
+    }
+    Ok(())
+}
+
 fn existing(path: &Option<PathBuf>) -> Option<&Path> {
     path.as_deref().filter(|path| path.exists())
 }
@@ -505,6 +601,42 @@ mod tests {
     fn value<'a>(args: &'a [String], option: &str) -> Option<&'a str> {
         let at = args.iter().position(|arg| arg == option)?;
         args.get(at + 1).map(String::as_str)
+    }
+
+    #[test]
+    fn a_demo_is_recorded_away_from_the_files_of_the_user() {
+        let folder = tempfile::tempdir().unwrap();
+        let own = |name: &str| folder.path().join("own").join(name);
+        std::fs::create_dir_all(own("nvram/pacman")).unwrap();
+        std::fs::write(own("nvram/pacman/chip"), "saved").unwrap();
+        let mut config = AppConfig {
+            nvram_path: Some(own("nvram")),
+            cfg_path: Some(own("cfg")),
+            ..config_with("/opt/mame/mame")
+        };
+        let options = &mut config.default_game_properties.osd_options;
+        options.use_keyboard_bindings = true;
+        let work = folder.path().join("work");
+        let command = demo_command(&named("pacman"), &config, &work, "demo.avi", 60).unwrap();
+        let args: Vec<_> = command
+            .get_args()
+            .map(|arg| arg.to_str().unwrap().to_owned())
+            .collect();
+        // The last of two equal options counts.
+        let last = |option: &str| {
+            let at = args.iter().rposition(|arg| arg == option)?;
+            args.get(at + 1).cloned()
+        };
+        for name in ["cfg", "nvram", "state", "input", "diff", "comment"] {
+            let chosen = last(&format!("-{name}_directory"));
+            assert_eq!(chosen.as_deref(), work.join(name).to_str());
+        }
+        assert_eq!(last("-snapshot_directory").as_deref(), work.to_str());
+        assert_eq!(last("-video").as_deref(), Some("none"));
+        assert_eq!(last("-seconds_to_run").as_deref(), Some("60"));
+        assert_eq!(last("-ctrlr"), None);
+        let copied = std::fs::read_to_string(work.join("nvram/pacman/chip"));
+        assert_eq!(copied.unwrap(), "saved");
     }
 
     #[test]

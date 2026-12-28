@@ -52,7 +52,7 @@ settings! {
         rom_dirs rom_paths sample_paths extra_rom_dirs software_rom_paths
         extra_asset_dirs: Vec<PathBuf>;
         artwork_path snap_path cabinet_path title_path flyer_path marquee_path
-        pcb_path cheats_path icons_path ctrlr_path crosshair_path font_path
+        wheel_path video_path pcb_path cheats_path icons_path ctrlr_path crosshair_path font_path
         plugins_path language_path sw_path hash_path ini_path home_path history_path
         mameinfo_dat_path hiscore_dat_path gameinit_dat_path command_dat_path
         catver_ini_path cfg_path nvram_path input_path state_path diff_path

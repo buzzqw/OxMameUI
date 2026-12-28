@@ -9,6 +9,7 @@
 use crate::mame::download_queue::{DownloadProgress, DownloadQueue, DownloadState, unique_suffix};
 use crate::mame::version_manager;
 use crate::models::AppConfig;
+use crate::ui::panels::video_player::ENDINGS as VIDEO_ENDINGS;
 use anyhow::{Context, Result, bail};
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -50,6 +51,8 @@ pub enum MediaPackKind {
     Flyers,
     Cabinets,
     Marquees,
+    Wheels,
+    Videos,
     Pcb,
 }
 
@@ -60,12 +63,14 @@ impl MediaPackKind {
 
     /// Kinds accepted by the artwork loader, including the ones that still
     /// need a manual download from their public page.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Snap,
         Self::Titles,
         Self::Flyers,
         Self::Cabinets,
         Self::Marquees,
+        Self::Wheels,
+        Self::Videos,
         Self::Pcb,
         Self::Icons,
     ];
@@ -78,6 +83,8 @@ impl MediaPackKind {
             Self::Flyers => crate::tr!("Flyers (posters)"),
             Self::Cabinets => crate::tr!("Cabinets"),
             Self::Marquees => crate::tr!("Marquees"),
+            Self::Wheels => crate::tr!("Wheel logos"),
+            Self::Videos => crate::tr!("Videos"),
             Self::Pcb => crate::tr!("PCB"),
         }
     }
@@ -90,6 +97,9 @@ impl MediaPackKind {
             Self::Flyers => "flyers",
             Self::Cabinets => "cabinets",
             Self::Marquees => "marquees",
+            // Not `logo`: there MAME keeps the screens with the logo of the maker.
+            Self::Wheels => "wheel",
+            Self::Videos => "videosnaps",
             Self::Pcb => "pcb",
         }
     }
@@ -100,7 +110,9 @@ impl MediaPackKind {
             Self::Titles => "~420 MB",
             Self::Icons => "~20 MB",
             Self::Flyers => "~0.9 GB (Archive.org 2023)",
-            Self::Cabinets | Self::Marquees | Self::Pcb => crate::tr!("manual"),
+            Self::Cabinets | Self::Marquees | Self::Wheels | Self::Videos | Self::Pcb => {
+                crate::tr!("manual")
+            }
         }
     }
 
@@ -122,6 +134,7 @@ impl MediaPackKind {
             Self::Flyers => Some("https://archive.org/details/flyers_202312"),
             Self::Cabinets => Some("https://www.progettosnaps.net/cabinets/"),
             Self::Marquees => Some(PROGETTO),
+            Self::Wheels | Self::Videos => None,
             Self::Pcb => Some("https://www.progettosnaps.net/PCB/"),
         }
     }
@@ -145,6 +158,12 @@ impl MediaPackKind {
             ),
             Self::Marquees => crate::tr!(
                 "No public full pack is currently offered; use a MAME EXTRAs marquees.zip in this folder if you have one."
+            ),
+            Self::Wheels => crate::tr!(
+                "The logo of each game without a background, shown in the list of arcade mode. Use the wheel folder of another front-end: pacman.png for pacman.zip."
+            ),
+            Self::Videos => crate::tr!(
+                "A short video of each game, played instead of its snapshot: pacman.mp4 for pacman.zip. Needs ffmpeg or mpv."
             ),
             Self::Pcb => crate::tr!(
                 "Full sets are on the Progettosnaps PCB page (MediaFire parts); update 0.289 is also there."
@@ -179,6 +198,8 @@ fn configured_path(kind: MediaPackKind, config: &AppConfig) -> Option<&PathBuf> 
         MediaPackKind::Flyers => config.flyer_path.as_ref(),
         MediaPackKind::Cabinets => config.cabinet_path.as_ref(),
         MediaPackKind::Marquees => config.marquee_path.as_ref(),
+        MediaPackKind::Wheels => config.wheel_path.as_ref(),
+        MediaPackKind::Videos => config.video_path.as_ref(),
         MediaPackKind::Pcb => config.pcb_path.as_ref(),
     }
 }
@@ -201,6 +222,13 @@ pub fn count_available(kind: MediaPackKind, config: &AppConfig) -> usize {
     if !location.is_dir() {
         return 0;
     }
+    let is_wanted = |path: &Path| {
+        if kind == MediaPackKind::Videos {
+            has_ending(path, &VIDEO_ENDINGS)
+        } else {
+            image_extension(path)
+        }
+    };
     let mut count = 0usize;
     for entry in walkdir::WalkDir::new(&location)
         .min_depth(1)
@@ -208,7 +236,7 @@ pub fn count_available(kind: MediaPackKind, config: &AppConfig) -> usize {
         .into_iter()
         .filter_map(|entry| entry.ok())
     {
-        if entry.file_type().is_file() && image_extension(entry.path()) {
+        if entry.file_type().is_file() && is_wanted(entry.path()) {
             let name = entry.file_name().to_string_lossy();
             if !name.starts_with(".oxmameui-") {
                 count += 1;
@@ -216,16 +244,7 @@ pub fn count_available(kind: MediaPackKind, config: &AppConfig) -> usize {
         }
     }
     if count == 0 {
-        let pack_name = match kind {
-            MediaPackKind::Snap => "snap",
-            MediaPackKind::Titles => "titles",
-            MediaPackKind::Icons => "icons",
-            MediaPackKind::Flyers => "flyers",
-            MediaPackKind::Cabinets => "cabinets",
-            MediaPackKind::Marquees => "marquees",
-            MediaPackKind::Pcb => "pcb",
-        };
-        let nested_pack = location.join(format!("{pack_name}.zip"));
+        let nested_pack = location.join(format!("{}.zip", kind.folder_name()));
         if nested_pack.is_file() {
             count = count_zip_images(&nested_pack);
         }
@@ -299,6 +318,9 @@ pub fn media_root(config: &AppConfig) -> PathBuf {
 /// only after a while; a finished download asks for a new count at once.
 const INVENTORY_LIFETIME: Duration = Duration::from_secs(60);
 
+/// A folder in the settings.
+type Setting = fn(&mut AppConfig) -> &mut Option<PathBuf>;
+
 /// Artwork packs being fetched, each on its own, and a count of what is there.
 #[derive(Default)]
 pub struct MediaPacksManager {
@@ -330,6 +352,23 @@ impl MediaPacksManager {
     /// inventory has finished at least once.
     pub fn availability(&self, kind: MediaPackKind) -> Option<usize> {
         self.inventory.get(&kind).copied()
+    }
+
+    /// Wheel logos and videos in their usual folder, which nobody chose yet.
+    /// MAME's own settings do not name these, so they are not read from there.
+    pub fn found_unset(&self, config: &AppConfig) -> Vec<(Setting, PathBuf)> {
+        let settings: [(MediaPackKind, Setting); 2] = [
+            (MediaPackKind::Wheels, |config| &mut config.wheel_path),
+            (MediaPackKind::Videos, |config| &mut config.video_path),
+        ];
+        settings
+            .into_iter()
+            .filter(|(kind, _)| {
+                configured_path(*kind, config).is_none()
+                    && self.availability(*kind).is_some_and(|count| count > 0)
+            })
+            .map(|(kind, setting)| (setting, current_location(kind, config)))
+            .collect()
     }
 
     pub fn invalidate_inventory(&mut self) {
@@ -673,6 +712,15 @@ fn url_segment(value: &str) -> String {
         }
     }
     encoded
+}
+
+fn has_ending(path: &Path, endings: &[&str]) -> bool {
+    let ending = path.extension().and_then(|ending| ending.to_str());
+    ending.is_some_and(|ending| {
+        endings
+            .iter()
+            .any(|known| known.eq_ignore_ascii_case(ending))
+    })
 }
 
 fn image_extension(path: &Path) -> bool {

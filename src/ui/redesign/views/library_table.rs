@@ -1281,6 +1281,12 @@ pub fn show_game_context_menu(
         action.verify = Some(game_index);
         ui.close();
     }
+    if game.status == crate::models::RomStatus::Available
+        && menu_entry(ui, tr!("Make a video")).clicked()
+    {
+        action.make_video = Some(game_index);
+        ui.close();
+    }
 }
 
 fn menu_entry(ui: &mut egui::Ui, label: &str) -> egui::Response {

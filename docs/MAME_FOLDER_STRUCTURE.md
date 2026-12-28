@@ -31,6 +31,13 @@ packs work without unpacking them: `snap.zip`, `titles.zip`, `flyers.zip`,
 `cabinets.zip`, `marquees.zip`, `pcb.zip` and `icons.zip`. The path can be the
 pack, the folder that holds it, or the unpacked folder.
 
+**Wheel logos** are the cut-out logos shown in the list of arcade mode, named the same way
+and kept in any folder or in `wheel.zip`. They are not in MAME EXTRAs: its `logo.zip` has
+the screens with the logo of the maker.
+
+**Videos** are named the same way, such as `pacman.mp4`, and are always loose files.
+`ffmpeg` or `mpv` has to be installed to see them.
+
 **Data files:** `catver.ini` (genres), `history.xml`, `mameinfo.dat`,
 `command.dat`, `hiscore.dat`, `gameinit.dat` and cheats. Only `catver.ini`
 changes the library: without it there are no genres. `category.ini` from MAME
@@ -55,6 +62,8 @@ mame/
 ├── flyers/
 ├── cabinets/
 ├── marquees/
+├── wheel/
+├── videosnaps/
 ├── pcb/
 ├── icons/
 ├── cheat/

@@ -172,6 +172,8 @@ If the setup is skipped and there is no `mame.ini`, settings, high scores and sa
 
 The last completed scan is cached in `~/.local/share/oxmameui/cache/last-rom-set.json` for faster startup; it is invalidated automatically when MAME or the ROM files change.
 
+**Videos of the games** need `ffmpeg` or `mpv`, and `ffmpeg` to make new ones, from the package manager on Linux. On Windows put the folder of `ffmpeg.exe` in the `PATH`. Everything else works without them.
+
 **Support files** can be downloaded for the active MAME version from **Settings → Images & data → Data files**: CatVer (Progetto-Snaps), history.xml (arcade-history.com), hiscore.dat (official MAME tag), gameinit.dat and command.dat (MAME Support Files), and a modern cheat XML pack for MAME's cheat plugin. mameinfo.dat comes from its author's GitHub repository (needs `7z`).
 
 **Keyboard defaults** in **Settings → Controls** are stored in OxMameUI's config and written as a managed MAME controller file when enabled. They override MAME's `default.cfg` only while “Use OxMameUI keyboard defaults” is on.

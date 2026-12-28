@@ -242,6 +242,7 @@ fn activity_running(app: &mut MameApp) -> bool {
         || app.support_files.is_running()
         || app.media_packs.is_running()
         || app.free_roms.is_running()
+        || app.game_videos.is_running()
         || app.rom_check.is_running()
         || app.rom_audit.is_running()
 }

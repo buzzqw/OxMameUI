@@ -37,7 +37,8 @@ with pictures, from an empty computer to the first game.
   including interface, messages, setup, settings and dialogs. Every language
   is a single YAML file, so adding another needs no code and no rebuild.
 - **Made for the sofa too** — keyboard, gamepad or arcade stick, with a
-  full-screen arcade mode on `F11` or with `oxmameui --arcade`.
+  full-screen arcade mode on `F11` or with `oxmameui --arcade`, with wheel
+  logos and videos of the games if you have them.
 
 ---
 
@@ -86,6 +87,11 @@ MAME options.
 
 - Snapshots, title screens, flyers, cabinets, marquees, PCBs and icons, from
   folders or straight from MAME EXTRAs packs such as `snap.zip`.
+- Wheel logos in the list of arcade mode, from your own folder.
+- Videos of the games in arcade mode and in the library, from your own folder. They need
+  `ffmpeg` or `mpv`.
+- No videos yet? **Make a video** lets MAME record the demo of a game, or of all the games
+  you select, and what you recorded while playing can be used too. This needs `ffmpeg`.
 - Each game has a page with overview, media, history and ROM status.
 - Snapshots, titles, flyers and icons can be downloaded from the settings, and
   so can `catver.ini`, history, cheats and other data files.
@@ -275,6 +281,10 @@ remove the filters above the list and press **Refresh** in the Library toolbar.
 **A download failed?**
 Open the **Activity** tab for the error message; check your connection and
 retry. Partial downloads are cleaned up automatically.
+
+**No videos?**
+Install `ffmpeg` or `mpv` and choose the folder of the videos in **Settings → Images &
+data**. [The manual](docs/MANUAL.md#videos-of-the-games) has the details.
 
 **Something looks off after changing settings?**
 Use the reset button of that page. A damaged settings file is set aside, never
