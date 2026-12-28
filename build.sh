@@ -6,6 +6,7 @@
 #   ./build.sh menu       only the menu entry, for a program already built
 #   ./build.sh appimage   only the AppImage, with a plain tar.gz beside it
 #   ./build.sh windows    the Windows program, in a container
+#   ./build.sh arm        AppImage and tar.gz for 64-bit ARM Linux, in containers
 #   ./build.sh packages   Debian 13, Ubuntu LTS and Fedora native packages
 #   ./build.sh release    what a GitHub release needs: Windows zip, Linux tar.gz,
 #                         AppImage, .deb/.rpm packages with checksums, and the program
@@ -24,7 +25,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 MAX_PORTABLE_GLIBC="2.35"
 
 usage() {
-    sed -n '3,17s/^# \{0,1\}//p' build.sh
+    sed -n '3,18s/^# \{0,1\}//p' build.sh
 }
 
 fail() {
@@ -94,11 +95,14 @@ build_release() {
     build_binary
     build_appimage
     ./build-windows-docker.sh
+    ./build-arm-docker.sh
     ./build-linux-packages-docker.sh
     local -a files=(
         "OxMameUI-${version}-$(uname -m).AppImage"
         "OxMameUI-${version}-$(uname -m)-linux.tar.gz"
         "OxMameUI-${version}-x86_64-windows.zip"
+        "OxMameUI-${version}-aarch64.AppImage"
+        "OxMameUI-${version}-aarch64-linux.tar.gz"
     )
     shopt -s nullglob
     local -a debs=(
@@ -126,6 +130,7 @@ case "${1:-all}" in
     menu) create_menu_entry ;;
     appimage) build_appimage ;;
     windows) ./build-windows-docker.sh ;;
+    arm) ./build-arm-docker.sh ;;
     packages) ./build-linux-packages-docker.sh ;;
     release) build_release ;;
     -h|--help) usage ;;

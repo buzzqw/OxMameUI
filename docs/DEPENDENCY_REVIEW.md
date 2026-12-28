@@ -44,6 +44,15 @@ then pinned to a Git commit), `egui_dock`, `fuzzy-matcher`, `thiserror` and
 `tempfile`, until then only used by the tests, now also holds the messages of a
 running MAME.
 
+## Update — 2026-12-28
+
+- **serde_json 1.0.157.** Fixes RUSTSEC-2026-0649, -0650 and -0659.
+- **zbus 5.19.1.** Fixes RUSTSEC-2026-0724.
+- **Yanked releases** of owned_ttf_parser, serde, serde_core and serde_derive were
+  replaced by newer patch releases. owned_ttf_parser 0.25.3 needs ab_glyph 0.2.33.
+
+## Remaining exceptions
+
 Five maintenance-only advisories remain explicitly recorded in `deny.toml`:
 
 - **RUSTSEC-2024-0436 / paste 1.0.15.** Required by image codec

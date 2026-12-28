@@ -4,6 +4,15 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
+### Security
+
+- `serde_json` and `zbus` are updated to versions without known vulnerabilities.
+
+### Packaging
+
+- AppImage and tar.gz for 64-bit ARM Linux, still experimental. They were added to the
+  1.0.22 release too.
+
 ## [1.0.22] - 2026-12-28
 
 ### Added

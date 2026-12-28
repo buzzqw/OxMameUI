@@ -28,7 +28,9 @@ add_asset() {
 }
 for file in "OxMameUI-${VERSION}-${ARCH}.AppImage" \
     "OxMameUI-${VERSION}-${ARCH}-linux.tar.gz" \
-    "OxMameUI-${VERSION}-x86_64-windows.zip"; do
+    "OxMameUI-${VERSION}-x86_64-windows.zip" \
+    "OxMameUI-${VERSION}-aarch64.AppImage" \
+    "OxMameUI-${VERSION}-aarch64-linux.tar.gz"; do
     add_asset "${file}"
 done
 shopt -s nullglob

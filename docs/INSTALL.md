@@ -41,6 +41,14 @@ Official AppImages are built on Ubuntu 22.04 to remain compatible with glibc 2.3
 
 Unpack `OxMameUI-*-linux.tar.gz` and run `oxmameui`. It needs glibc 2.35 or newer.
 
+## Linux on 64-bit ARM (experimental)
+
+`OxMameUI-*-aarch64.AppImage` and `OxMameUI-*-aarch64-linux.tar.gz` are for 64-bit ARM
+systems with glibc 2.35 or newer, such as a Raspberry Pi 4 or 5 with a 64-bit system. They
+are used like the ones above. They have not been tried on real hardware yet.
+
+`./build.sh arm` makes them on an x86_64 computer, with Docker or Podman.
+
 ## Native packages for Debian, Ubuntu and Fedora
 
 The GitHub release also provides packages built inside the target distribution:

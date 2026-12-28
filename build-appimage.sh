@@ -69,7 +69,7 @@ ARCH=$(uname -m)
 BUILD_TARGET_DIR="${CARGO_TARGET_DIR:-target}"
 APPIMAGE_NAME="OxMameUI-${VERSION}-${ARCH}.AppImage"
 TARBALL_NAME="OxMameUI-${VERSION}-${ARCH}-linux"
-APPDIR="AppDir"
+APPDIR="${APPDIR:-AppDir}"
 TOOLS_DIR="${TOOLS_DIR:-${HOME}/.cache/oxmameui-appimage-tools}"
 LINUXDEPLOY_RELEASE="${LINUXDEPLOY_RELEASE:-1-alpha-20251107-1}"
 LINUXDEPLOY="${TOOLS_DIR}/linuxdeploy-${ARCH}.AppImage"
@@ -170,6 +170,16 @@ ensure_tools() {
         "https://github.com/linuxdeploy/linuxdeploy/releases/download/${LINUXDEPLOY_RELEASE}/linuxdeploy-${ARCH}.AppImage" \
         "${LINUXDEPLOY}" \
         "${expected_sha}"
+
+    # QEMU does not recognise an AppImage as a program, because of the three
+    # bytes that mark it as one. Under QEMU, use a copy without them.
+    if [[ "${EMULATED:-0}" == "1" ]]; then
+        local plain
+        plain="$(mktemp -d)/linuxdeploy"
+        cp -- "${LINUXDEPLOY}" "${plain}"
+        dd if=/dev/zero of="${plain}" bs=1 seek=8 count=3 conv=notrunc status=none
+        LINUXDEPLOY="${plain}"
+    fi
 }
 
 prepare_icon() {
@@ -192,6 +202,14 @@ prepare_icon() {
 }
 
 build_binary() {
+    # Another script has compiled it already, for this architecture.
+    if [[ "${PREBUILT:-0}" == "1" ]]; then
+        [[ -x "${BUILD_TARGET_DIR}/release/oxmameui" ]] || {
+            print_error "PREBUILT is set, but there is no program to pack."
+            exit 1
+        }
+        return 0
+    fi
     if ! command -v cargo >/dev/null 2>&1; then
         print_error "cargo not found. Install Rust >= 1.88."
         exit 1

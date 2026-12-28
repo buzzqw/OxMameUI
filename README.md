@@ -142,6 +142,13 @@ chmod +x OxMameUI-*.AppImage
 Unpack `OxMameUI-*-linux.tar.gz` and run `oxmameui`. It needs glibc 2.35 or
 newer.
 
+### Linux on ARM (experimental)
+
+For 64-bit ARM, such as a Raspberry Pi 4 or 5 with a 64-bit system, take
+`OxMameUI-*-aarch64.AppImage` or `OxMameUI-*-aarch64-linux.tar.gz`. They need glibc 2.35
+or newer and have not been tried on real hardware yet: tell us how it goes in an
+[issue](https://github.com/buzzqw/OxMameUI/issues).
+
 ### Native packages (Debian, Ubuntu, Fedora)
 
 Native packages are attached to the same GitHub release:
@@ -287,6 +294,9 @@ in the manual.
 
 # Build the program and the AppImage ("binary" or "appimage" for just one)
 ./build.sh
+
+# Build the AppImage and tar.gz for 64-bit ARM Linux
+./build.sh arm
 
 # Build native packages for Debian 13, Ubuntu 26.04 LTS and Fedora 45
 ./build.sh packages
