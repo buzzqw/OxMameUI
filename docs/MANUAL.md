@@ -353,6 +353,11 @@ both work at the same time. The left button shoots. To use the arrow keys alone,
 **Settings → Controls → Aim with the mouse**. Games are recognised by their genre, so get
 the genres first.
 
+Some gun games, such as *Terminator 2*, have to be calibrated. The first time they show
+**Calibrate guns**: aim at each target and shoot at it. Pulling the trigger without aiming
+saves a wrong calibration, and the game does not ask again: see
+[When something does not work](#when-something-does-not-work).
+
 Useful keys of MAME, if you have not changed them: `5` inserts a coin, `1` starts,
 `P` pauses, `Tab` opens the menu, `Esc` quits.
 
@@ -472,6 +477,12 @@ what is inside them. Otherwise start OxMameUI from a terminal to read the messag
 
 **Black screen or a strange picture.** Set the video mode of that game to **OpenGL**.
 If that helps, the screen effect was the problem.
+
+**The shots of a gun game do not land in the sight.** Its calibration is wrong. Close the
+game, open the `nvram` folder in the MAME folder and rename the folder with the set name of
+the game, such as `term2`. The next time the game asks for the calibration again: aim at
+each target and shoot. The guns of both players may have to be calibrated. The high scores
+and credits of that game start again too; the renamed folder still has the old ones.
 
 **Saves or high scores are gone.** Check the **MAME folder** and *Other MAME folders*:
 the saves are in `cfg`, `nvram` and `sta` of the folder used when they were made.
