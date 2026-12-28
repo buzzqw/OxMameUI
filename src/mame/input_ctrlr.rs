@@ -55,8 +55,16 @@ pub fn render_ctrlr_xml(bindings: &BTreeMap<String, String>) -> String {
         if !is_valid_binding(port, key) {
             continue;
         }
+        // The keys take the place of all that MAME has for a control, but the
+        // buttons of the mouse have to shoot in gun games.
+        let mouse = match port.as_str() {
+            "P1_BUTTON1" => " OR MOUSECODE_1_BUTTON1",
+            "P1_BUTTON2" => " OR MOUSECODE_1_BUTTON2",
+            "P1_BUTTON3" => " OR MOUSECODE_1_BUTTON3",
+            _ => "",
+        };
         output.push_str(&format!(
-            "      <port type=\"{port}\">\n        <newseq type=\"standard\">{key}</newseq>\n      </port>\n"
+            "      <port type=\"{port}\">\n        <newseq type=\"standard\">{key}{mouse}</newseq>\n      </port>\n"
         ));
     }
     output.push_str("    </input>\n  </system>\n</mameconfig>\n");
@@ -165,7 +173,9 @@ mod tests {
         let xml = render_ctrlr_xml(&bindings_with_invalid_entries());
 
         assert!(xml.contains("<port type=\"P1_BUTTON1\">"));
-        assert!(xml.contains("<newseq type=\"standard\">KEYCODE_P</newseq>"));
+        assert!(
+            xml.contains("<newseq type=\"standard\">KEYCODE_P OR MOUSECODE_1_BUTTON1</newseq>")
+        );
         assert!(xml.contains("<port type=\"P1_JOYSTICK_UP\">"));
         assert!(xml.contains("<port type=\"P1_BUTTON3\">"));
         assert!(!xml.contains("NOT_A_PORT"));

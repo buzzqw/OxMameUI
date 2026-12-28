@@ -831,6 +831,13 @@ pub(crate) fn controls_tab(
     sdl: &mut SDLDriverOptions,
     misc: &mut MiscProperties,
 ) {
+    card_section(ui, tr!("Gun games"), |ui| {
+        checkbox_toggle(ui, &mut misc.aim_with_mouse, tr!("Aim with the mouse"), "");
+        let help =
+            tr!("The mouse moves the sight and its buttons shoot. The arrow keys still work.");
+        ui.label(egui::RichText::new(help).small().weak());
+    });
+
     card_section(ui, tr!("Keyboard"), |ui| {
         show_keyboard_bindings_editor(ui, osd);
     });

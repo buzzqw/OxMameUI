@@ -2950,7 +2950,7 @@ dependencies = [
 
 [[package]]
 name = "oxmameui"
-version = "1.0.19"
+version = "1.0.20"
 dependencies = [
  "anyhow",
  "dirs",

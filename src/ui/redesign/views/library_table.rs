@@ -426,6 +426,10 @@ pub fn rebuild_table_rows(app: &MameApp, state: &mut RedesignState) {
         filters.rom_requirement_matches(game.requires_roms)
             && (personal || preferences.shows_kind(game))
             && preferences.shows_driver(game)
+            // A genre that was clicked shows even without its tick.
+            && (state.selected_genre.is_some() || preferences.shows_genre(game))
+            // Not among the versions of another game either.
+            && !app.game_index_manager.is_left_out(game)
     };
     let played = state.collection == RedesignCollection::Played;
     let mut filtered = Vec::with_capacity(app.game_index_manager.get_filtered_games().len());
@@ -781,15 +785,18 @@ fn draw_sort_header(
 
 /// The parents that a collection lists. A clone whose parent is not among them,
 /// because it is missing or left out by `shown`, gets a row of its own.
+/// The names and genres of the games that have rows of their own. A few
+/// versions are of another genre than their parent: held by it, they would be
+/// missing from their own genre.
 pub(super) fn parents_in_collection<'a>(
     games: &'a [Game],
     collection: RedesignCollection,
     shown: &dyn Fn(&Game) -> bool,
-) -> HashSet<&'a str> {
+) -> HashSet<(&'a str, &'a str)> {
     games
         .iter()
         .filter(|game| !game.is_clone && collection.matches_status(game.status) && shown(game))
-        .map(|game| game.name.as_str())
+        .map(|game| (game.name.as_str(), game.genre()))
         .collect()
 }
 
@@ -803,14 +810,17 @@ fn build_table_rows(
     shown: &dyn Fn(&Game) -> bool,
 ) -> Vec<TableRow> {
     let parents = parents_in_collection(games, collection, shown);
-    let mut clones_by_parent: HashMap<&str, Vec<usize>> = HashMap::new();
+    let mut clones_by_parent: HashMap<(&str, &str), Vec<usize>> = HashMap::new();
     for (idx, game) in games.iter().enumerate() {
         if game.is_clone
             && collection.matches_status(game.status)
             && shown(game)
             && let Some(parent) = game.parent.as_deref()
         {
-            clones_by_parent.entry(parent).or_default().push(idx);
+            clones_by_parent
+                .entry((parent, game.genre()))
+                .or_default()
+                .push(idx);
         }
     }
 
@@ -840,7 +850,7 @@ fn build_table_rows(
             // collection, such as a set whose parent lacks its CHD, without
             // promoting ordinary facet and search matches.
             if game.parent.as_deref().is_none_or(|parent| {
-                !parents.contains(parent) || (personal && !listed.contains(parent))
+                !parents.contains(&(parent, game.genre())) || (personal && !listed.contains(parent))
             }) {
                 rows.push(TableRow::Parent {
                     index: idx,
@@ -850,7 +860,7 @@ fn build_table_rows(
             continue;
         }
         let clone_count = clones_by_parent
-            .get(game.name.as_str())
+            .get(&(game.name.as_str(), game.genre()))
             .map(Vec::len)
             .unwrap_or(0);
         rows.push(TableRow::Parent {
@@ -858,7 +868,7 @@ fn build_table_rows(
             clone_count,
         });
         if expanded_parents.contains(game.name.as_str())
-            && let Some(clones) = clones_by_parent.get(game.name.as_str())
+            && let Some(clones) = clones_by_parent.get(&(game.name.as_str(), game.genre()))
         {
             for &clone_idx in clones {
                 rows.push(TableRow::Clone { index: clone_idx });

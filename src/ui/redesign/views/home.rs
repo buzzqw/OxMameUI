@@ -117,7 +117,9 @@ fn rebuild(app: &MameApp, home: &mut HomeState) {
         if app.config.favorite_games.contains(&game.name) {
             favorites.push(index);
         }
-        if suggestible(game) && !(app.config.preferences.modern_hide_gambling && game.is_gambling())
+        if suggestible(game)
+            && !(app.config.preferences.modern_hide_gambling && game.is_gambling())
+            && !(app.config.preferences.modern_hide_pocket && game.is_pocket_game())
         {
             home.candidates.push(index);
             genres.entry(game.genre()).or_default().push(index);

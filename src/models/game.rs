@@ -158,6 +158,15 @@ impl Game {
         Some(rest[..end].trim())
     }
 
+    /// Whether the player aims a gun. MAME tells only some of these games to
+    /// have a light gun: the gun of others is an analog stick for it.
+    pub fn is_gun_game(&self) -> bool {
+        self.category.to_lowercase().split(['/', '*']).any(|part| {
+            let part = part.trim();
+            part == "gun" || part.contains("light gun") || part.contains("lightgun")
+        })
+    }
+
     /// False for the parts MAME lists beside the machines: chips, boards and
     /// BIOS sets, which cannot be played.
     pub fn is_machine(&self) -> bool {
@@ -187,6 +196,18 @@ impl Game {
         matches!(self.genre(), "Slot Machine" | "Gambling" | "Casino")
             || self.category.starts_with("Electromechanical / Reels")
             || self.subgenre() == Some(GAMBLING_BOARD)
+    }
+
+    /// Pocket games with a fixed picture or lamps, such as Game & Watch and
+    /// those of Tiger. Consoles with cartridges are not among them.
+    pub fn is_pocket_game(&self) -> bool {
+        matches!(
+            (self.genre(), self.subgenre()),
+            (
+                "Handheld",
+                Some("Electronic Game" | "Electronic LCD Game" | "Pocket Electronic Game")
+            ) | ("Watch", Some("LCD Game"))
+        )
     }
 
     /// catver.ini flags adult content inside the category name.
@@ -275,6 +296,33 @@ mod genre_tests {
         assert!(categorised("MultiGame / Gambling Board").is_gambling());
         assert!(!categorised("Electromechanical / Pinball").is_gambling());
         assert!(categorised("Tabletop / Mahjong * Mature *").is_mature());
+    }
+
+    #[test]
+    fn pocket_games_are_not_consoles() {
+        for category in ["Handheld / Electronic Game", "Watch / LCD Game"] {
+            assert!(categorised(category).is_pocket_game(), "{category}");
+        }
+        for category in [
+            "Handheld / Home Videogame Console",
+            "Handheld / Plug n' Play TV Game",
+            "Misc. / Electronic Game",
+        ] {
+            assert!(!categorised(category).is_pocket_game(), "{category}");
+        }
+    }
+
+    #[test]
+    fn gun_games_are_told_by_their_category() {
+        for category in [
+            "Shooter / Gun",
+            "TTL * Shooter / Gun",
+            "Shooter / Light Gun",
+        ] {
+            assert!(categorised(category).is_gun_game(), "{category}");
+        }
+        assert!(!categorised("Shooter / Flying Vertical").is_gun_game());
+        assert!(!categorised("Shooter / Gunboat").is_gun_game());
     }
 
     #[test]

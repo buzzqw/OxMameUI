@@ -4,6 +4,23 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
+## [1.0.20] - 2026-12-28
+
+### Added
+
+- The search box of the library understands categories (`c:shooter`), and leaves out
+  categories (`-c:chess`), single games (`-chesspro`) and names (`-*chess*`).
+- Searches can be saved as filters with a name, used again, changed, renamed and deleted.
+- Every genre in the sidebar has a tick: without it, its games are not listed.
+- **Hide electronic pocket games** leaves out Game & Watch, Tiger and similar games.
+- Gun games can be aimed with the mouse as well as with the arrow keys. It can be turned
+  off in **Settings → Controls**.
+
+### Fixed
+
+- A version of another genre than its parent is now listed in its own genre. Before, about
+  a hundred of them could not be found there.
+
 ## [1.0.19] - 2026-12-28
 
 ### Added

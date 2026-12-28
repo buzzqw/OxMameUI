@@ -27,6 +27,12 @@ settings! {
         working_games: usize = 0,
     }
 
+    /// A search with a name, to use it again.
+    SavedFilter {
+        name: String = String::new(),
+        query: String = String::new(),
+    }
+
     AppConfig {
         selected_mame_index: usize = 0,
         filter_settings: FilterSettings = Default::default(),
@@ -51,6 +57,8 @@ settings! {
         mameinfo_dat_path hiscore_dat_path gameinit_dat_path command_dat_path
         catver_ini_path cfg_path nvram_path input_path state_path diff_path
         comment_path bgfx_path: Option<PathBuf>;
+        saved_filters: Vec<SavedFilter>;
+        active_filter: Option<String>;
         game_preferred_mame: HashMap<String, usize>;
         favorite_games: HashSet<String>;
         game_stats: HashMap<String, GameStats>;

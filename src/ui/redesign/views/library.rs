@@ -14,12 +14,23 @@ use super::library_table::parents_in_collection;
 use crate::app::MameApp;
 use crate::mame::download_queue::DownloadState;
 use crate::mame::support_files::SupportFileKind;
-use crate::models::{FilterSettings, Game, LoadingStage, SortColumn, SortDirection, TileArt};
+use crate::models::{
+    FilterSettings, Game, GameQuery, LoadingStage, SortColumn, SortDirection, TileArt,
+};
 use crate::ui::components::game_properties::PropertiesTab;
 use eframe::egui;
 
 /// What the search box covers, shown while it is empty.
 pub const SEARCH_HINT: &str = "Search games, makers, years…";
+/// What can be typed in the search box.
+const SEARCH_HELP: &[(&str, &str)] = &[
+    ("capcom 1992", "games with all these words"),
+    ("c:shooter", "only this category"),
+    ("-c:chess", "without this category"),
+    ("-chesspro", "without the game of this name"),
+    ("-*chess*", "without all names that contain it"),
+    ("-c:\"board game\"", "quotes keep words together"),
+];
 
 #[derive(Default)]
 pub struct LibraryAction {
@@ -122,6 +133,7 @@ pub fn show(ctx: &egui::Context, app: &mut MameApp, state: &mut RedesignState) -
         });
 
     process_pending_open(ctx, state, &mut action);
+    super::saved_filters::show_dialog(ctx, app, state);
 
     if action.clear_filters {
         clear_all_library_filters(app, state);
@@ -391,7 +403,18 @@ pub fn show_search_field(
             state.search_debounce_deadline = Some(ui.input(|i| i.time) + 0.25);
             ui.ctx().request_repaint_after(Duration::from_millis(250));
         }
-        search.on_hover_text("Ctrl+F")
+        search.on_hover_ui(|ui| {
+            ui.set_max_width(420.0);
+            ui.label(
+                egui::RichText::new(tr!("Search or filter (Ctrl+F)")).font(fonts::semibold(13.0)),
+            );
+            for (typed, meaning) in SEARCH_HELP {
+                ui.horizontal(|ui| {
+                    ui.monospace(*typed);
+                    ui.label(crate::i18n::t(meaning));
+                });
+            }
+        })
     })
     .inner
 }
@@ -601,12 +624,14 @@ enum ChipKind {
     Search,
     Collection,
     Genre,
+    HiddenGenres,
     Maker,
     Year,
     Chd,
     Working,
     GamesOnly,
     NoGambling,
+    NoPocket,
     ShowingRomless,
 }
 
@@ -631,6 +656,9 @@ fn draw_active_filter_chips(
     }
     if let Some(genre) = &state.selected_genre {
         chips.push((genre.clone(), ChipKind::Genre));
+    } else if !app.config.preferences.hidden_genres.is_empty() {
+        let hidden = app.config.preferences.hidden_genres.len();
+        chips.push((trf!("Genres hidden: {}", hidden), ChipKind::HiddenGenres));
     }
     if let Some(maker) = &state.selected_manufacturer {
         chips.push((maker.clone(), ChipKind::Maker));
@@ -651,6 +679,9 @@ fn draw_active_filter_chips(
         }
         if app.config.preferences.modern_hide_gambling {
             chips.push((tr!("No slot machines").to_string(), ChipKind::NoGambling));
+        }
+        if app.config.preferences.modern_hide_pocket && app.config.catver_ini_path.is_some() {
+            chips.push((tr!("No pocket games").to_string(), ChipKind::NoPocket));
         }
     }
     if !app.config.filter_settings.hide_romless_systems {
@@ -697,9 +728,11 @@ fn draw_active_filter_chips(
                         app.game_index_manager.mark_cache_dirty();
                     }
                     ChipKind::Genre => state.selected_genre = None,
+                    ChipKind::HiddenGenres => app.config.preferences.hidden_genres.clear(),
                     ChipKind::Maker => state.selected_manufacturer = None,
                     ChipKind::Working => app.config.preferences.modern_working_only = false,
                     ChipKind::GamesOnly => app.config.preferences.modern_games_only = false,
+                    ChipKind::NoPocket => app.config.preferences.modern_hide_pocket = false,
                     ChipKind::NoGambling => {
                         app.config.preferences.modern_hide_gambling = false;
                     }
@@ -717,6 +750,16 @@ fn draw_active_filter_chips(
             }
         }
     });
+    if app.config.catver_ini_path.is_none() && GameQuery::names_categories(&state.search_text_buf) {
+        ui.add_space(4.0);
+        ui.label(
+            egui::RichText::new(tr!(
+                "Categories (c:) are left aside until you download the genres, in the sidebar."
+            ))
+            .size(12.0)
+            .color(RedesignTokens::STATUS_NEUTRAL()),
+        );
+    }
 }
 
 fn draw_bulk_selection_bar(
@@ -759,6 +802,7 @@ fn clear_refinement_filters(app: &mut MameApp, state: &mut RedesignState) {
     state.year_decade = None;
     state.chd_only = false;
     app.config.preferences.modern_working_only = false;
+    app.config.preferences.hidden_genres.clear();
     // Hiding systems that need no ROM files is the default, so resetting
     // filters turns that option back on instead of disabling it.
     app.config.filter_settings.hide_romless_systems = true;
@@ -773,6 +817,7 @@ fn clear_all_library_filters(app: &mut MameApp, state: &mut RedesignState) {
     // Whatever was looked for may not be a game, or be a slot machine.
     app.config.preferences.modern_games_only = false;
     app.config.preferences.modern_hide_gambling = false;
+    app.config.preferences.modern_hide_pocket = false;
     state.mark_sidebar_stats_dirty();
     state.selected_games.clear();
     state.selection_anchor = None;
@@ -1061,11 +1106,14 @@ fn render_sidebar_scroll(
         }
     }
 
+    super::saved_filters::show_section(ui, app, state);
+
     ui.add_space(14.0);
     ui.horizontal(|ui| {
         ui.add_space(10.0);
         section_header(ui, tr!("Filters"));
         let has_filters = state.selected_genre.is_some()
+            || !app.config.preferences.hidden_genres.is_empty()
             || state.year_decade.is_some()
             || state.chd_only
             || app.config.preferences.modern_working_only
@@ -1115,7 +1163,17 @@ fn render_sidebar_scroll(
             "Leaves out slot machines, casino and betting games. Pinball stays."
         ))
         .clicked();
-        if games_only || no_gambling {
+        let no_pocket = has_genres && checkbox_row(
+            ui,
+            &mut preferences.modern_hide_pocket,
+            tr!("Hide electronic pocket games"),
+            None,
+        )
+        .on_hover_text(tr!(
+            "Leaves out Game & Watch, Tiger and other games with a fixed LCD picture or lamps. Game Boy and other consoles stay."
+        ))
+        .clicked();
+        if games_only || no_gambling || no_pocket {
             action.filters_changed = true;
             state.mark_table_dirty();
             state.mark_sidebar_stats_dirty();
@@ -1337,17 +1395,75 @@ fn render_genre_section(
     } else {
         SHORT_LIST_LIMIT
     };
+    let hidden_before = app.config.preferences.hidden_genres.len();
+    ui.horizontal(|ui| {
+        ui.add_space(18.0);
+        let link = |ui: &mut egui::Ui, label: &str| {
+            let color = RedesignTokens::STATUS_NEUTRAL();
+            text_link(ui, label, fonts::semibold(12.0), color).clicked()
+        };
+        let hidden = &mut app.config.preferences.hidden_genres;
+        if link(ui, tr!("Tick all")) {
+            hidden.clear();
+        }
+        ui.add_space(8.0);
+        if link(ui, tr!("Untick all")) {
+            hidden.extend(genres.iter().map(|(genre, _)| genre.clone()));
+        }
+    });
     for (index, (genre, count)) in genres.iter().enumerate() {
         let selected = state.selected_genre.as_ref() == Some(genre);
         // The chosen genre stays in view even when it is not a common one.
         if index >= shown && !selected {
             continue;
         }
-        if draw_filter_entry(ui, selected, None, genre, *count, 30.0).clicked() {
+        let mut row = ui.available_rect_before_wrap();
+        row.max.y = row.min.y + 30.0;
+        let entry = ui
+            .scope(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                ui.horizontal(|ui| {
+                    ui.add_space(26.0);
+                    draw_filter_entry(ui, selected, None, genre, *count, 30.0)
+                })
+                .inner
+            })
+            .inner
+            .on_hover_text(tr!("Click to show only this genre"));
+        let mut tick = ui.new_child(
+            egui::UiBuilder::new()
+                .id_salt(("genre_tick", genre))
+                .max_rect(egui::Rect::from_min_size(
+                    row.min + egui::vec2(12.0, 0.0),
+                    egui::vec2(20.0, 30.0),
+                ))
+                .layout(egui::Layout::left_to_right(egui::Align::Center)),
+        );
+        let hidden = &mut app.config.preferences.hidden_genres;
+        let mut shown = !hidden.contains(genre);
+        if (tick.checkbox(&mut shown, ""))
+            .on_hover_text(tr!("Show the games of this genre in the list"))
+            .changed()
+        {
+            if shown {
+                hidden.remove(genre);
+            } else {
+                hidden.insert(genre.clone());
+            }
+        }
+        if entry.clicked() {
             state.selected_genre = if selected { None } else { Some(genre.clone()) };
             state.mark_table_dirty();
             action.filters_changed = true;
         }
+    }
+    if app.config.preferences.hidden_genres.len() != hidden_before {
+        // The ticks count again as soon as one is changed.
+        state.selected_genre = None;
+        state.mark_table_dirty();
+        state.mark_sidebar_stats_dirty();
+        action.filters_changed = true;
+        app.save_config();
     }
     if genres.len() > SHORT_LIST_LIMIT {
         ui.horizontal(|ui| {
@@ -1436,12 +1552,12 @@ fn sidebar_link_row(ui: &mut egui::Ui, label: &str) -> egui::Response {
 }
 
 /// One entry of the sidebar: quiet until it is the chosen one.
-fn draw_filter_entry(
+pub(super) fn draw_filter_entry(
     ui: &mut egui::Ui,
     selected: bool,
     symbol: Option<&str>,
     label: &str,
-    count: usize,
+    count: impl Into<Option<usize>>,
     height: f32,
 ) -> egui::Response {
     let (row_rect, response) = ui.allocate_exact_size(
@@ -1474,7 +1590,10 @@ fn draw_filter_entry(
         text_left += 24.0;
     }
     let count_galley = painter.layout_no_wrap(
-        format_count(count),
+        count
+            .into()
+            .map(format_count)
+            .unwrap_or_else(|| "   ".into()),
         fonts::regular(11.5),
         RedesignTokens::TEXT_MUTED(),
     );
@@ -1511,7 +1630,8 @@ fn draw_filter_entry(
 /// Counts what a collection lists: its titles, and all their versions.
 struct TitleCounter<'a> {
     collection: RedesignCollection,
-    parents: HashSet<&'a str>,
+    /// With their genres.
+    parents: HashSet<(&'a str, &'a str)>,
     count: TitleCount,
 }
 
@@ -1535,7 +1655,7 @@ impl<'a> TitleCounter<'a> {
                 || game
                     .parent
                     .as_deref()
-                    .is_none_or(|parent| !self.parents.contains(parent)))
+                    .is_none_or(|parent| !self.parents.contains(&(parent, game.genre()))))
     }
 
     fn add(&mut self, game: &Game) {
@@ -1552,6 +1672,7 @@ pub(crate) fn ready_to_play(app: &MameApp) -> usize {
     let shown = |game: &Game| {
         filters.rom_requirement_matches(game.requires_roms)
             && preferences.shows_kind(game)
+            && preferences.shows_genre(game)
             && preferences.shows_driver(game)
     };
     let mut counter = TitleCounter::new(&app.games, RedesignCollection::Available, &shown);
@@ -1603,15 +1724,17 @@ fn rebuild_sidebar_stats(app: &MameApp, state: &mut RedesignState) {
             filters.rom_requirement_matches(game.requires_roms) && preferences.shows_driver(game);
         let is_favorite = allowed && favorite_games.contains(game.name.as_str());
         let was_played = allowed && game_stats.contains_key(game.name.as_str());
-        if is_favorite {
+        // The genres themselves are counted with or without their ticks.
+        let ticked = preferences.shows_genre(game);
+        if is_favorite && ticked {
             favorites += 1;
         }
-        if was_played {
+        if was_played && ticked {
             played += 1;
         }
 
         let in_all_scope = shown(game);
-        if in_all_scope {
+        if in_all_scope && ticked {
             for count in &mut counts {
                 count.add(game);
             }

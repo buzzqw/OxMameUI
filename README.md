@@ -70,7 +70,12 @@ MAME options.
 - Search looks at titles, set names, makers and years together: "cave 1997"
   finds what Cave released in 1997.
 - Filter by collection, genre, maker, year, working games or CHD. **Games only**
-  hides computers, consoles and tools; **Hide slot machines** hides gambling.
+  hides computers, consoles and tools; **Hide slot machines** hides gambling, and
+  **Hide electronic pocket games** hides Game & Watch and similar games.
+- **Untick genres** in the sidebar to leave them out of the list.
+- **Your own filters**: `capcom c:fighter` lists the fighting games of Capcom,
+  `-c:chess` leaves out a category and `-sf2` a game. Save them with a name and use
+  them again; [the manual](docs/MANUAL.md#your-own-filters) has the details.
 - **Software lists** show the cartridges, disks and tapes known to MAME.
 
 ### Pictures and information
@@ -89,6 +94,7 @@ MAME options.
   controls, launch, renderer and system drivers. **All MAME options** has the
   rest, with a search.
 - **Keyboard** for four players: click a key, press the new one.
+- **Gun games** can be aimed with the mouse or with the arrow keys.
 - **BGFX** screen chains and **GLSL** shaders, as far as your MAME supports them.
 - **Other MAME versions** can be downloaded beside the one you have on Windows;
   on Linux OxMameUI uses the MAME installed by your distribution and shows the

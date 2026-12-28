@@ -8,7 +8,7 @@ use super::super::widgets::{Fit, genre_symbol, paint_picture};
 use super::detail::load_game_artwork;
 use super::library_grid::{maker_and_year, one_line, short_title, tile_types};
 use crate::app::MameApp;
-use crate::models::{Game, RomStatus, TileArt};
+use crate::models::{Game, GameQuery, RomStatus, TileArt};
 use crate::tr;
 use eframe::egui;
 
@@ -95,17 +95,21 @@ fn rank(game: &Game, words: &[&str], whole: &str, squashed_whole: &str) -> Optio
 }
 
 /// The best few matches, and how many there are in all.
-fn find(games: &[Game], query: &str) -> (Vec<usize>, usize) {
-    let whole = query.trim().to_lowercase();
-    let words: Vec<&str> = whole.split_whitespace().collect();
-    if words.is_empty() {
+fn find(games: &[Game], text: &str, has_categories: bool) -> (Vec<usize>, usize) {
+    let query = GameQuery::parse(text, has_categories);
+    if query == GameQuery::default() {
         return (Vec::new(), 0);
     }
+    let whole = query.words.join(" ");
+    let words: Vec<&str> = query.words.iter().map(String::as_str).collect();
+    let left_out = query.left_out(games);
     let squashed_whole = squash(&whole);
     let mut found: Vec<_> = games
         .iter()
         .enumerate()
-        .filter(|(_, game)| game.is_machine())
+        .filter(|(_, game)| {
+            game.is_machine() && query.wants_kind(game) && !left_out.contains(&game.name)
+        })
         .filter_map(|(index, game)| {
             rank(game, &words, &whole, &squashed_whole).map(|rank| (rank, index))
         })
@@ -169,7 +173,7 @@ pub fn show(
         return None;
     }
     if state.quick.query.as_str() != query || state.quick.games_len != app.games.len() {
-        let (results, total) = find(&app.games, query);
+        let (results, total) = find(&app.games, query, app.config.catver_ini_path.is_some());
         state.quick.results = results;
         state.quick.total = total;
         state.quick.highlighted = 0;
@@ -347,13 +351,13 @@ mod tests {
     }
 
     fn found(games: &[Game], query: &str) -> Vec<usize> {
-        find(games, query).0
+        find(games, query, true).0
     }
 
     #[test]
     fn invalidating_games_drops_cached_results_and_reopens_on_next_search() {
         let games = catalog();
-        let (results, total) = find(&games, "pac");
+        let (results, total) = find(&games, "pac", true);
         let mut quick = QuickSearch {
             query: "pac".to_string(),
             games_len: games.len(),
@@ -377,12 +381,12 @@ mod tests {
     fn ranking_prefers_exact_titles_then_available_sets() {
         let mut games = catalog();
 
-        let (matches, total) = find(&games, "pac");
+        let (matches, total) = find(&games, "pac", true);
         assert_eq!(total, 4);
         assert_eq!(matches, [2, 1, 0, 3]);
         assert_eq!(found(&games, "capcom 1991"), [4]);
         assert_eq!(found(&games, "fighter street"), [4]);
-        assert_eq!(find(&games, "  ").1, 0);
+        assert_eq!(find(&games, "  ", true).1, 0);
 
         // Punctuation in titles is ignored when matching the same words.
         assert_eq!(found(&games, "pacman"), [2, 0]);

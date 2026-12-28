@@ -148,6 +148,8 @@ settings! {
         joystick_saturation: f32 = 0.85,
         joystick_threshold: f32 = 0.3,
         coin_impulse: i32 = 0,
+        /// The mouse aims in gun games, beside the arrow keys.
+        aim_with_mouse: bool = true,
         paddle_device: AutoInputDevice = AutoInputDevice::Keyboard,
         adstick_device: AutoInputDevice = AutoInputDevice::Keyboard,
         pedal_device: AutoInputDevice = AutoInputDevice::Keyboard,

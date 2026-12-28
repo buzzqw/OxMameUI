@@ -83,6 +83,7 @@ fn build(app: &MameApp, cabinet: &mut CabinetState) {
                 && !game.is_clone
                 && game.is_game()
                 && !(app.config.preferences.modern_hide_gambling && game.is_gambling())
+                && !(app.config.preferences.modern_hide_pocket && game.is_pocket_game())
                 && game.driver_status != "preliminary"
         })
         .map(|(index, game)| (game.description.to_lowercase(), index))

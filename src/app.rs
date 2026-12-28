@@ -182,6 +182,7 @@ impl MameApp {
 
     /// Choose the games to show, after the filters changed.
     pub fn update_filtered_games_cache(&mut self) {
+        (self.game_index_manager).set_has_categories(self.config.catver_ini_path.is_some());
         self.game_index_manager
             .update_filtered_games_cache(&self.games, &self.config.filter_settings);
     }
@@ -334,7 +335,7 @@ impl MameApp {
             return;
         };
         let (exits, ctx) = (self.game_exit_tx.clone(), self.repaint_ctx.clone());
-        let started = crate::mame::launch_game_monitored(&game.name, &self.config, move |exit| {
+        let started = crate::mame::launch_game_monitored(game, &self.config, move |exit| {
             // Nobody listens any more if the window was closed.
             let _ = exits.send(exit);
             ctx.request_repaint();
@@ -1017,6 +1018,113 @@ mod tests {
             let _ = render(&mut app, &mut state, pointer_frame(switch, true));
             let _ = render(&mut app, &mut state, pointer_frame(switch, false));
         }
+    }
+
+    /// Draw the library until the rows and numbers are those of the filters.
+    fn library_rows(
+        context: &egui::Context,
+        app: &mut MameApp,
+        state: &mut crate::ui::redesign::RedesignState,
+        time: &mut f64,
+    ) -> usize {
+        for _ in 0..3 {
+            *time += 0.05;
+            let _ = run_pass(
+                context,
+                egui::vec2(1200.0, 900.0),
+                *time,
+                Vec::new(),
+                |ctx| {
+                    crate::ui::redesign::test_library::show(ctx, app, state);
+                },
+            );
+        }
+        state.table_rows.len()
+    }
+
+    /// Every game must be listed under a genre, a genre must list as many as it
+    /// says, and without its tick exactly those must be gone.
+    fn check_genres(games: Vec<Game>) -> usize {
+        use crate::ui::redesign::RedesignState;
+
+        let mut config = AppConfig {
+            show_rom_icons: false,
+            catver_ini_path: Some("catver.ini".into()),
+            ..Default::default()
+        };
+        config.preferences.modern_games_only = false;
+        config.preferences.modern_collection = "all".into();
+        config.filter_settings.hide_romless_systems = false;
+        let mut app = test_app_with_library(config, games);
+        let context = egui::Context::default();
+        RedesignTokens::install_fonts(&context);
+        RedesignTokens::apply(&context, true);
+        let mut state = RedesignState::default();
+        let mut time = 0.0;
+        let all = library_rows(&context, &mut app, &mut state, &mut time);
+        let genres = state.sidebar_stats.genres.clone();
+        assert_eq!(state.sidebar_stats.all.titles, all);
+        assert_eq!(genres.iter().map(|(_, count)| count).sum::<usize>(), all);
+        for (genre, count) in &genres {
+            state.selected_genre = Some(genre.clone());
+            state.mark_table_dirty();
+            let listed = library_rows(&context, &mut app, &mut state, &mut time);
+            assert_eq!(listed, *count, "only {genre}");
+
+            state.selected_genre = None;
+            app.config.preferences.hidden_genres = [genre.clone()].into();
+            state.mark_table_dirty();
+            state.mark_sidebar_stats_dirty();
+            let listed = library_rows(&context, &mut app, &mut state, &mut time);
+            assert_eq!(listed, all - count, "without {genre}");
+            assert_eq!(state.sidebar_stats.all.titles, listed, "without {genre}");
+            assert_eq!(state.sidebar_stats.genres, genres, "without {genre}");
+            app.config.preferences.hidden_genres.clear();
+        }
+        genres.len()
+    }
+
+    #[test]
+    fn every_game_is_listed_in_its_genre_and_goes_with_its_tick() {
+        let game = |name: &str, category: &str, parent: Option<&str>| Game {
+            category: category.into(),
+            parent: parent.map(Into::into),
+            is_clone: parent.is_some(),
+            ..fixture_game(name, name, "Capcom", "1994")
+        };
+        let genres = check_genres(vec![
+            game("armwar", "Fighter / 2.5D", None),
+            game("armwaru", "Fighter / 2.5D", Some("armwar")),
+            // A version of another genre has a row of its own.
+            game("pgear", "Platform / Fighter Scrolling", Some("armwar")),
+            game("chesspro", "Board Game / Chess Machine", None),
+        ]);
+        assert_eq!(genres, 3);
+    }
+
+    #[test]
+    #[ignore = "set OXMAMEUI_TEST_MAME to MAME and OXMAMEUI_TEST_CATVER to its catver.ini"]
+    fn every_machine_of_native_mame_is_listed_in_its_genre() {
+        let mame = std::env::var("OXMAMEUI_TEST_MAME").expect("set OXMAMEUI_TEST_MAME");
+        let file = std::env::var_os("OXMAMEUI_TEST_CATVER").expect("set OXMAMEUI_TEST_CATVER");
+        let categories = crate::mame::Categories::read(file.as_ref()).unwrap();
+        let mut games = crate::mame::scan_games(&mame, Some(&categories)).unwrap();
+        games.sort_by(|a, b| a.name.cmp(&b.name));
+        let without = games.iter().filter(|game| game.genre().is_empty()).count();
+        assert_eq!(without, 0);
+        let left_out = |text: &str| {
+            let left_out = GameQuery::parse(text, true).left_out(&games);
+            let chess = |game: &&Game| game.category.to_lowercase().contains("chess");
+            let expected = games.iter().filter(chess).count();
+            (left_out.len(), expected)
+        };
+        let (gone, chess) = left_out("-c:chess");
+        assert!(gone == chess && chess > 400, "{gone} {chess}");
+        println!(
+            "{} machines, {} genres",
+            games.len(),
+            check_genres(games.clone())
+        );
     }
 
     #[test]

@@ -5,14 +5,17 @@ pub mod filters;
 pub mod game;
 pub mod game_properties;
 pub mod keyboard;
+pub mod query;
 pub(crate) mod tables;
 
 pub use config::*;
 pub use filters::*;
 pub use game::*;
 pub use game_properties::*;
+pub use query::GameQuery;
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use tables::settings;
 
 /// How far the list of games is.
@@ -56,7 +59,11 @@ settings! {
         #[serde(alias = "modern_arcade_only")]
         modern_games_only: bool = true,
         modern_hide_gambling: bool = false,
+        modern_hide_pocket: bool = false,
         modern_working_only: bool = false,
+        /// Genres without a tick in the sidebar.
+        #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+        hidden_genres: BTreeSet<String> = BTreeSet::new(),
 
         /// Pictures instead of a table.
         modern_grid: bool = true,
@@ -125,7 +132,13 @@ impl Preferences {
         !self.modern_working_only || game.driver_status != "preliminary"
     }
 
-    /// Whether the "Games only" and "Hide slot machines" switches let it show.
+    /// Whether its genre has a tick in the sidebar.
+    pub fn shows_genre(&self, game: &Game) -> bool {
+        self.hidden_genres.is_empty() || !self.hidden_genres.contains(game.genre())
+    }
+
+    /// Whether the "Games only", "Hide slot machines" and
+    /// "Hide electronic pocket games" switches let it show.
     /// Chips, boards and BIOS sets never do.
     pub fn shows_kind(&self, game: &Game) -> bool {
         if !game.is_machine() {
@@ -134,7 +147,8 @@ impl Preferences {
         if self.modern_games_only && !game.is_game() {
             return false;
         }
-        !(self.modern_hide_gambling && game.is_gambling())
+        !(self.modern_hide_gambling && game.is_gambling()
+            || self.modern_hide_pocket && game.is_pocket_game())
     }
 
     /// The interface size, kept within usable bounds whatever was stored.

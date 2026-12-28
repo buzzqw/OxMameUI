@@ -285,6 +285,8 @@ impl RedesignShell {
                     let preferences = &mut app.config.preferences;
                     preferences.modern_games_only &= game.is_game();
                     preferences.modern_hide_gambling &= !game.is_gambling();
+                    preferences.modern_hide_pocket &= !game.is_pocket_game();
+                    preferences.hidden_genres.remove(game.genre());
                     preferences.modern_working_only &= game.driver_status != "preliminary";
                 }
                 self.state.browse(
@@ -390,6 +392,7 @@ impl RedesignShell {
         // A dialog, popup or the setup window owns the keys while it is open.
         let modal = self.state.setup_open
             || self.state.shortcuts_open
+            || self.state.filter_dialog.is_some()
             || self.state.detail_zoom.is_some()
             || app.dialog_manager.is_any_dialog_open()
             || egui::Popup::is_any_open(ctx);

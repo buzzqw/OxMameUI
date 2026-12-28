@@ -237,6 +237,9 @@ pub struct RedesignState {
     pub preview_visible: bool,
     /// Whether the search box held focus this frame, making Enter its key.
     pub search_had_focus: bool,
+    pub filter_dialog: Option<super::views::saved_filters::FilterDialog>,
+    /// Its text box has to get the focus.
+    pub filter_dialog_opened: bool,
     pub selected_manufacturer: Option<String>,
     pub selected_genre: Option<String>,
     pub year_decade: Option<YearDecade>,
@@ -322,6 +325,8 @@ impl Default for RedesignState {
             scroll_to_cursor: false,
             preview_visible: false,
             search_had_focus: false,
+            filter_dialog: None,
+            filter_dialog_opened: false,
             selected_manufacturer: None,
             selected_genre: None,
             year_decade: None,

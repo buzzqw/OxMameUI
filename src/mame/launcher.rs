@@ -4,8 +4,8 @@
 use super::launch_options::{automatic_performance, launch_options};
 use super::monitor::{GameExit, start_monitored};
 use super::{mame_home, version_manager};
-use crate::models::AppConfig;
 use crate::models::game_properties::VideoMode;
+use crate::models::{AppConfig, AutoInputDevice, Game};
 use anyhow::{Context, Result};
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -14,13 +14,13 @@ use std::process::Command;
 
 /// Start a game. `on_exit` is called on another thread when it ends.
 pub fn launch_game_monitored(
-    rom_name: &str,
+    game: &Game,
     config: &AppConfig,
     on_exit: impl FnOnce(GameExit) + Send + 'static,
 ) -> Result<()> {
     Ok(start_monitored(
-        build_launch_command(rom_name, config)?,
-        rom_name,
+        build_launch_command(game, config)?,
+        &game.name,
         on_exit,
     )?)
 }
@@ -216,7 +216,8 @@ fn installed_folder(name: &str) -> Option<PathBuf> {
 }
 
 /// The whole command for a game.
-fn build_launch_command(rom_name: &str, config: &AppConfig) -> Result<Command> {
+fn build_launch_command(game: &Game, config: &AppConfig) -> Result<Command> {
+    let rom_name = game.name.as_str();
     let mame = (config.mame_executables.get(config.selected_mame_index))
         .context("No MAME executable configured")?;
     let program = Path::new(&mame.path);
@@ -234,6 +235,15 @@ fn build_launch_command(rom_name: &str, config: &AppConfig) -> Result<Command> {
     command.args(rom_search_args(config));
     add_folders_for_saves(&mut command, config, &place);
     command.args(launch_options(properties));
+    let misc = &properties.miscellaneous;
+    if misc.aim_with_mouse {
+        // The keys keep working beside it.
+        if game.is_gun_game() {
+            command.arg("-mouse");
+        } else if misc.lightgun_device == AutoInputDevice::Keyboard {
+            command.args(["-lightgun_device", "mouse"]);
+        }
+    }
     if config.preferences.performance.auto_mame_performance {
         command.args(automatic_performance(properties));
     }
@@ -477,8 +487,15 @@ mod tests {
         }
     }
 
+    fn named(name: &str) -> Game {
+        Game {
+            name: name.into(),
+            ..Game::default()
+        }
+    }
+
     fn args_for(game: &str, config: &AppConfig) -> Vec<String> {
-        let command = build_launch_command(game, config).unwrap();
+        let command = build_launch_command(&named(game), config).unwrap();
         let args = command
             .get_args()
             .map(|arg| arg.to_str().unwrap().to_owned());
@@ -526,7 +543,34 @@ mod tests {
             assert_eq!(args[args.len() - 3..], ["-bench", seconds, game]);
         }
         config.mame_executables.clear();
-        assert!(build_launch_command("pacman", &config).is_err());
+        assert!(build_launch_command(&named("pacman"), &config).is_err());
+    }
+
+    #[test]
+    fn the_mouse_aims_in_gun_games_unless_switched_off() {
+        let mut config = config_with("mame");
+        let gun = Game {
+            category: "Shooter / Gun".into(),
+            ..named("term2")
+        };
+        let args = |game: &Game, config: &AppConfig| -> Vec<String> {
+            let command = build_launch_command(game, config).unwrap();
+            (command.get_args())
+                .map(|arg| arg.to_string_lossy().into_owned())
+                .collect()
+        };
+        assert!(args(&gun, &config).contains(&"-mouse".to_owned()));
+        let others = args(&named("pacman"), &config);
+        assert!(!others.contains(&"-mouse".to_owned()));
+        assert_eq!(value(&others, "-lightgun_device"), Some("mouse"));
+
+        let misc = &mut config.default_game_properties.miscellaneous;
+        misc.aim_with_mouse = false;
+        assert!(!args(&gun, &config).contains(&"-mouse".to_owned()));
+        assert_eq!(
+            value(&args(&named("pacman"), &config), "-lightgun_device"),
+            None
+        );
     }
 
     #[test]
@@ -571,7 +615,7 @@ mod tests {
         let mut config = config_with("mame");
         config.rom_paths = vec![odd.clone().into()];
         config.sample_paths = vec![odd.clone().into()];
-        let command = build_launch_command("pacman", &config).unwrap();
+        let command = build_launch_command(&named("pacman"), &config).unwrap();
         assert_eq!(command.get_args().filter(|arg| *arg == odd).count(), 2);
     }
 
@@ -652,7 +696,8 @@ mod tests {
 
     fn play(game: &str, config: &AppConfig) -> GameExit {
         let (sender, end) = std::sync::mpsc::channel();
-        launch_game_monitored(game, config, move |exit| sender.send(exit).unwrap()).unwrap();
+        launch_game_monitored(&named(game), config, move |exit| sender.send(exit).unwrap())
+            .unwrap();
         end.recv_timeout(std::time::Duration::from_secs(30))
             .unwrap()
     }
@@ -685,7 +730,7 @@ mod tests {
         misc.nvram_save = crate::models::NvramSaveMode::None;
         // With a command that lists, MAME reads the options and plays nothing.
         misc.custom_args = "-listfull".to_owned();
-        let answer = build_launch_command("pong", &config)
+        let answer = build_launch_command(&named("pong"), &config)
             .unwrap()
             .output()
             .unwrap();
@@ -793,7 +838,8 @@ mod tests {
             .join("oxmameui/mame/0.289");
         let executable = folder.join("mame.exe");
         let command =
-            build_launch_command("pong", &config_with(&executable.to_string_lossy())).unwrap();
+            build_launch_command(&named("pong"), &config_with(&executable.to_string_lossy()))
+                .unwrap();
         let args: Vec<_> = command
             .get_args()
             .map(|arg| arg.to_str().unwrap().to_owned())

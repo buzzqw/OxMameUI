@@ -13,6 +13,7 @@ To install the program itself, see [Installation](INSTALL.md).
 - [Options of the games](#options-of-the-games)
 - [Controls](#controls)
 - [Finding games in the library](#finding-games-in-the-library)
+- [Your own filters](#your-own-filters)
 - [Checking your ROMs](#checking-your-roms)
 - [Other MAME versions](#other-mame-versions)
 - [Backup and moving to another computer](#backup-and-moving-to-another-computer)
@@ -347,6 +348,11 @@ There are two ways. Choose one to avoid surprises.
 
 ![Controls](../screenshot/manual/controls.png)
 
+**Gun games** can be aimed with the mouse or with the arrow keys, whichever you prefer:
+both work at the same time. The left button shoots. To use the arrow keys alone, turn off
+**Settings → Controls → Aim with the mouse**. Games are recognised by their genre, so get
+the genres first.
+
 Useful keys of MAME, if you have not changed them: `5` inserts a coin, `1` starts,
 `P` pauses, `Tab` opens the menu, `Esc` quits.
 
@@ -361,11 +367,48 @@ files you have.
 
 - **Games only** leaves out computers, consoles and tools.
 - **Hide slot machines** leaves out gambling.
+- **Hide electronic pocket games** leaves out Game & Watch, Tiger and other games with a
+  fixed LCD picture or lamps, mostly in black and white. Game Boy and other consoles stay.
 - **Working games only** leaves out what MAME cannot run properly yet.
 - **Hide systems without ROMs** leaves out machines that need no files.
+- **Genre:** click a name to see only that genre. Remove its tick to leave the genre out
+  of the list; **Tick all** and **Untick all** change them together.
 - Search for several things at once: `cave 1997`.
 
 If a game is missing, remove the filters above the list first.
+
+## Your own filters
+
+The search box of the Library can also choose categories and leave games out:
+
+| Typed | What is listed |
+| --- | --- |
+| `capcom 1992` | Games with all these words in title, set name, maker or year |
+| `c:shooter` | Only this category. With more than one `c:`, any of them is enough |
+| `-c:chess` | Everything but the categories that contain *chess* |
+| `-chesspro` | Everything but the game with exactly this set name or title, and its versions |
+| `-*chess*` | Everything but the games with *chess* in their set name or title |
+| `-c:"board game"` | Quotes keep words with spaces together |
+
+They can be used together: `capcom c:fighter -sf2`. Categories are those of `catver.ini`,
+in English, such as *Board Game / Chess Machine*; without that file `c:` is left aside.
+
+To create a filter and keep it:
+
+1. In the Library, type in the search box at the top, such as `-c:chess`. The list changes
+   at once.
+2. In the sidebar, under **My filters**, press **Save the current search…**. It is there
+   only while something is typed in the search box.
+3. Give it a name and press **Save**.
+
+The filter is now listed under **My filters**.
+
+- **Use it:** click its name. Click again to stop using it.
+- **Change it:** use it, edit the text in the search box and press **Save the changes**. A
+  `*` after the name means that there are changes to save.
+- **Rename, delete or save as new:** press **…** beside its name.
+
+A saved filter holds the text of the search box only, not the other switches.
 
 ## Checking your ROMs
 

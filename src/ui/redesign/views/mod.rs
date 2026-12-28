@@ -9,6 +9,7 @@ pub mod mame_install;
 pub mod preview;
 pub mod quick_search;
 pub mod rom_match;
+pub mod saved_filters;
 pub mod settings;
 pub mod setup;
 pub mod shortcuts;

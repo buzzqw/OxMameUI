@@ -1,0 +1,265 @@
+//! What is typed to look for games: words, categories (`c:chess`) and what to
+//! leave out (`-c:chess`, `-chesspro`).
+
+use super::Game;
+use rayon::prelude::*;
+use std::collections::HashSet;
+
+/// Everything is in lower case.
+#[derive(Debug, Default, PartialEq)]
+pub struct GameQuery {
+    /// All of them have to be in the title, set name, maker or year.
+    pub words: Vec<String>,
+    /// Words with `*`: all of them have to fit the title or the set name.
+    patterns: Vec<String>,
+    /// One of them is enough.
+    categories: Vec<String>,
+    /// Whole names, or patterns with `*`.
+    without: Vec<String>,
+    without_categories: Vec<String>,
+}
+
+impl GameQuery {
+    /// Without a file of categories nothing is known about them, so what is
+    /// asked of them is left aside.
+    pub fn parse(text: &str, has_categories: bool) -> Self {
+        let mut query = Self::default();
+        for part in split(&text.to_lowercase()) {
+            let (leave_out, part) = match part.strip_prefix('-') {
+                Some(rest) => (true, rest),
+                None => (false, part.as_str()),
+            };
+            let (list, part) = match part.strip_prefix("c:") {
+                Some(_) if !has_categories => continue,
+                Some(rest) if leave_out => (&mut query.without_categories, rest),
+                Some(rest) => (&mut query.categories, rest),
+                None if leave_out => (&mut query.without, part),
+                None if part.contains('*') => (&mut query.patterns, part),
+                None => (&mut query.words, part),
+            };
+            let part = part.trim();
+            // One that is still being typed says nothing yet.
+            if !part.trim_matches('*').is_empty() {
+                list.push(part.to_owned());
+            }
+        }
+        for category in (query.categories.iter_mut()).chain(&mut query.without_categories) {
+            *category = category.trim_matches('*').to_owned();
+        }
+        query
+    }
+
+    /// Whether the text asks something about categories.
+    pub fn names_categories(text: &str) -> bool {
+        let query = Self::parse(text, true);
+        !(query.categories.is_empty() && query.without_categories.is_empty())
+    }
+
+    /// Whether the game is what was asked for, apart from what to leave out.
+    pub fn wants(&self, game: &Game) -> bool {
+        if !self.wants_kind(game) {
+            return false;
+        }
+        if self.words.is_empty() {
+            return true;
+        }
+        let fields = [
+            game.description.to_lowercase(),
+            game.name.to_lowercase(),
+            game.manufacturer.to_lowercase(),
+            game.year.to_lowercase(),
+        ];
+        (self.words.iter()).all(|word| fields.iter().any(|field| field.contains(word)))
+    }
+
+    /// The same without the plain words.
+    pub fn wants_kind(&self, game: &Game) -> bool {
+        (self.categories.is_empty() || is_in_one(&self.categories, game))
+            && (self.patterns.iter()).all(|pattern| is_named(pattern, game))
+    }
+
+    /// The set names of the games to leave out. The versions of a game that is
+    /// named go with it.
+    pub fn left_out(&self, games: &[Game]) -> HashSet<String> {
+        if self.without.is_empty() && self.without_categories.is_empty() {
+            return HashSet::new();
+        }
+        let (patterns, names): (Vec<_>, Vec<_>) =
+            (self.without.iter()).partition(|name| name.contains('*'));
+        let named: HashSet<&str> = games
+            .par_iter()
+            .filter(|game| names.iter().any(|name| is_named(name, game)))
+            .map(|game| game.name.as_str())
+            .collect();
+        games
+            .par_iter()
+            .filter(|game| {
+                named.contains(game.name.as_str())
+                    || (game.parent.as_deref()).is_some_and(|parent| named.contains(parent))
+                    || patterns.iter().any(|pattern| is_named(pattern, game))
+                    || is_in_one(&self.without_categories, game)
+            })
+            .map(|game| game.name.clone())
+            .collect()
+    }
+}
+
+/// Cut at spaces, except between quotes.
+fn split(text: &str) -> Vec<String> {
+    let mut parts = vec![String::new()];
+    let mut quoted = false;
+    for letter in text.chars() {
+        match letter {
+            '"' => quoted = !quoted,
+            _ if letter.is_whitespace() && !quoted => parts.push(String::new()),
+            _ => parts.last_mut().expect("never empty").push(letter),
+        }
+    }
+    parts.retain(|part| !part.is_empty());
+    parts
+}
+
+fn is_in_one(categories: &[String], game: &Game) -> bool {
+    if categories.is_empty() {
+        return false;
+    }
+    let own = game.category.to_lowercase();
+    categories.iter().any(|category| own.contains(category))
+}
+
+/// Whether this is the set name or the title, with or without what stands in
+/// brackets after it.
+fn is_named(pattern: &str, game: &Game) -> bool {
+    let title = game.description.to_lowercase();
+    let short = title.split(" (").next().unwrap_or_default().trim();
+    [game.name.to_lowercase().as_str(), &title, short]
+        .iter()
+        .any(|name| fits(pattern, name))
+}
+
+/// `*` stands for any letters, also none.
+fn fits(pattern: &str, text: &str) -> bool {
+    let Some((start, rest)) = pattern.split_once('*') else {
+        return pattern == text;
+    };
+    let Some(mut text) = text.strip_prefix(start) else {
+        return false;
+    };
+    let mut middle: Vec<&str> = rest.split('*').collect();
+    let end = middle.pop().unwrap_or_default();
+    for part in middle {
+        let Some(at) = text.find(part) else {
+            return false;
+        };
+        text = &text[at + part.len()..];
+    }
+    text.ends_with(end)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn game(name: &str, title: &str, category: &str, parent: Option<&str>) -> Game {
+        Game {
+            name: name.into(),
+            description: title.into(),
+            manufacturer: "Capcom".into(),
+            year: "1992".into(),
+            category: category.into(),
+            parent: parent.map(Into::into),
+            is_clone: parent.is_some(),
+            ..Game::default()
+        }
+    }
+
+    fn games() -> Vec<Game> {
+        vec![
+            game(
+                "chesspro",
+                "Chess Pro (World)",
+                "Board Game / Chess Machine",
+                None,
+            ),
+            game(
+                "chessproj",
+                "Shogi Pro (Japan)",
+                "Board Game / Chess Machine",
+                Some("chesspro"),
+            ),
+            game(
+                "chesspro2",
+                "Chess Pro 2",
+                "Board Game / Chess Machine",
+                None,
+            ),
+            game("sf2", "Street Fighter II", "Fighter / Versus", None),
+            game(
+                "1942",
+                "1942 (Revision B)",
+                "Shooter / Flying Vertical",
+                None,
+            ),
+        ]
+    }
+
+    fn found(text: &str) -> Vec<String> {
+        listed(text, true)
+    }
+
+    fn listed(text: &str, has_categories: bool) -> Vec<String> {
+        let (games, query) = (games(), GameQuery::parse(text, has_categories));
+        let left_out = query.left_out(&games);
+        (games.iter())
+            .filter(|game| query.wants(game) && !left_out.contains(&game.name))
+            .map(|game| game.name.clone())
+            .collect()
+    }
+
+    #[test]
+    fn plain_words_must_all_be_found() {
+        assert_eq!(found("capcom 1992 FIGHTER"), ["sf2"]);
+        assert_eq!(found("\"pro 2\""), ["chesspro2"]);
+        assert_eq!(found("").len(), 5);
+    }
+
+    #[test]
+    fn categories_are_chosen_or_left_out() {
+        assert_eq!(found("c:chess").len(), 3);
+        assert_eq!(found("c:fighter c:shooter"), ["sf2", "1942"]);
+        assert_eq!(found("-c:chess"), ["sf2", "1942"]);
+        assert_eq!(found("-c:\"board game\" -C:Shooter"), ["sf2"]);
+        assert_eq!(found("c:chess -chesspro"), ["chesspro2"]);
+    }
+
+    #[test]
+    fn a_name_leaves_out_that_game_and_its_versions_only() {
+        assert_eq!(found("-chesspro"), ["chesspro2", "sf2", "1942"]);
+        assert_eq!(found("-\"chess pro\""), ["chesspro2", "sf2", "1942"]);
+        assert_eq!(found("-chessproj").len(), 4);
+        assert_eq!(found("-chess").len(), 5);
+    }
+
+    #[test]
+    fn a_star_stands_for_any_letters() {
+        assert_eq!(found("-*chess*"), ["sf2", "1942"]);
+        assert_eq!(found("-chess*"), ["sf2", "1942"]);
+        assert_eq!(found("street*ii"), ["sf2"]);
+        assert!(fits("a*b*c", "a-b-b-c") && !fits("a*b*c", "a-c-b") && !fits("ab*ba", "aba"));
+    }
+
+    #[test]
+    fn what_is_not_finished_changes_nothing() {
+        for text in ["-", "c:", "-c:", "*", "-*", "-\"", "c:\""] {
+            assert_eq!(found(text).len(), 5, "{text}");
+        }
+    }
+
+    #[test]
+    fn categories_count_only_when_they_are_known() {
+        assert_eq!(listed("c:chess", false).len(), 5);
+        assert_eq!(listed("-c:chess fighter", false), ["sf2"]);
+        assert!(GameQuery::names_categories("pac -c:chess"));
+        assert!(!GameQuery::names_categories("pac -chess"));
+    }
+}

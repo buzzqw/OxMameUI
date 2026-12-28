@@ -8,6 +8,9 @@ use std::time::Instant;
 pub struct GameIndexManager {
     favorites: HashSet<String>,
     filtered_games: Vec<usize>,
+    /// Set names that the search leaves out.
+    left_out: HashSet<String>,
+    has_categories: bool,
     dirty: bool,
     last_romless_exclusion: bool,
     pub last_filter_update: Instant,
@@ -18,6 +21,8 @@ impl GameIndexManager {
         Self {
             favorites: HashSet::new(),
             filtered_games: Vec::new(),
+            left_out: HashSet::new(),
+            has_categories: true,
             dirty: true,
             last_romless_exclusion: true,
             last_filter_update: Instant::now(),
@@ -30,14 +35,17 @@ impl GameIndexManager {
             return;
         }
         let favorites = &self.favorites;
-        let search = filters.search_text.to_lowercase();
-        let words: Vec<&str> = search.split_whitespace().collect();
+        let query = GameQuery::parse(&filters.search_text, self.has_categories);
+        self.left_out = query.left_out(games);
+        let left_out = &self.left_out;
 
         self.filtered_games = games
             .par_iter()
             .enumerate()
             .filter(|(_, game)| {
-                Self::passes_filters(game, filters, favorites) && Self::matches_words(game, &words)
+                Self::passes_filters(game, filters, favorites)
+                    && query.wants(game)
+                    && !left_out.contains(&game.name)
             })
             .map(|(index, _)| index)
             .collect();
@@ -71,20 +79,15 @@ impl GameIndexManager {
             && filters.year_matches(&game.year)
     }
 
-    /// Every word must be found in the title, set name, manufacturer or year.
-    fn matches_words(game: &Game, words: &[&str]) -> bool {
-        if words.is_empty() {
-            return true;
-        }
-        let fields = [
-            game.description.to_lowercase(),
-            game.name.to_lowercase(),
-            game.manufacturer.to_lowercase(),
-            game.year.to_lowercase(),
-        ];
-        words
-            .iter()
-            .all(|word| fields.iter().any(|field| field.contains(word)))
+    /// Whether the search says to leave this game out.
+    pub fn is_left_out(&self, game: &Game) -> bool {
+        self.left_out.contains(&game.name)
+    }
+
+    /// Without categories a search for them is left aside.
+    pub fn set_has_categories(&mut self, known: bool) {
+        self.dirty |= self.has_categories != known;
+        self.has_categories = known;
     }
 
     pub fn get_filtered_games(&self) -> &[usize] {
@@ -107,6 +110,7 @@ impl GameIndexManager {
     pub fn reset(&mut self) {
         self.favorites.clear();
         self.filtered_games.clear();
+        self.left_out.clear();
         self.dirty = true;
         self.last_filter_update = Instant::now();
     }
