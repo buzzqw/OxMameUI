@@ -4,6 +4,11 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
+### Added
+
+- The manual links to ROMs that can be downloaded for free from the official MAME
+  site, with the steps to check that everything works.
+
 ## [1.0.16] - 2026-12-27
 
 ### Changed

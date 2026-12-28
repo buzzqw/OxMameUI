@@ -208,6 +208,9 @@ Notes for Debian/Ubuntu, Fedora, Arch Linux and FreeBSD are in the [installation
 4. Pick a game, press **Play**, and try not to blame us for the next three hours
    disappearing.
 
+No ROMs at hand? The manual lists some [free and legal ones to test
+with](docs/MANUAL.md#free-roms-to-test-with), from the official MAME site.
+
 The [manual](docs/MANUAL.md) covers each step, the settings worth changing and
 what to do when a game does not start.
 

@@ -5,6 +5,7 @@ To install the program itself, see [Installation](INSTALL.md).
 
 - [What you need](#what-you-need)
 - [Step by step: from nothing to the first game](#step-by-step-from-nothing-to-the-first-game)
+- [Free ROMs to test with](#free-roms-to-test-with)
 - [The MAME folder](#the-mame-folder)
 - [If you already use MAME](#if-you-already-use-mame)
 - [ROMs, CHDs and samples](#roms-chds-and-samples)
@@ -23,7 +24,8 @@ To install the program itself, see [Installation](INSTALL.md).
 2. **MAME**, the program that runs them. On Windows OxMameUI can download it; on Linux install it from your distribution.
 3. **ROMs**, the files of the games. OxMameUI neither includes nor downloads
    them. They must fit your MAME version: a set made for a very old or a much
-   newer MAME can have missing files.
+   newer MAME can have missing files. If you have none, there are
+   [free ones to test with](#free-roms-to-test-with).
 
 ## Step by step: from nothing to the first game
 
@@ -99,7 +101,8 @@ Tick what you want and press **Next**. The downloads go on while you continue.
 
 **Press Open the folder.** Your file manager opens on the `roms` folder.
 
-**Copy your ROMs in it.** Leave them zipped and do not rename them.
+**Copy your ROMs in it.** Leave them zipped and do not rename them. No ROMs yet? Get a
+[free and legal one](#free-roms-to-test-with).
 
 ![The roms folder with some games](../screenshot/manual/roms-folder.png)
 
@@ -136,6 +139,45 @@ The arrows move, and `Ctrl`,
 - After adding new ROMs, press the round arrow at the top (**Refresh**).
 
 That is all you need to play. The rest of this manual explains the settings.
+
+## Free ROMs to test with
+
+You do not need a collection to check that everything works. The MAME project offers
+some games for free download, with the permission of their owners, for
+**non-commercial use**: **[ROMs for Free Download](https://www.mamedev.org/roms/)**.
+
+Start with **Robby Roto**: it is played with a joystick or the arrows and needs no
+other files.
+
+| Game | Set | Controls | Notes |
+| --- | --- | --- | --- |
+| [The Adventures of Robby Roto!](https://www.mamedev.org/roms/robby/) (1981) | `robby` | Joystick, 1 button | The best first test |
+| [Super Tank](https://www.mamedev.org/roms/supertnk/) (1981) | `supertnk` | Joystick, 1 button | |
+| [Alien Arena](https://www.mamedev.org/roms/alienar/) (1985) | `alienar` | Joystick, 2 buttons | |
+| [Star Fire](https://www.mamedev.org/roms/starfire/) (1979) | `starfire` | Stick, 1 button | |
+| [FAX](https://www.mamedev.org/roms/fax/) (1983) | `fax` | 4 buttons | A quiz: tests the buttons |
+| [Victory](https://www.mamedev.org/roms/victory/) (1982) | `victory` | Dial, 4 buttons | Tests a dial or the mouse |
+| [Looping](https://www.mamedev.org/roms/looping/) (1982) | `looping` | Joystick, 2 buttons | MAME marks its sound as imperfect |
+| [Gridlee](https://www.mamedev.org/roms/gridlee/) (1983) | `gridlee` | Trackball, 1 button | Sound imperfect; some sounds need samples |
+
+The page of the MAME project has more games.
+
+1. Open the page of a game, tick the box to accept non-commercial use and download the
+   zip.
+2. Copy it in the `roms` folder without unpacking or renaming it: `robby.zip`.
+3. Press the round arrow (**Refresh**) in the Library and search for `robby`.
+4. Open its page: *ROM & status* should say *Ready*. **Verify ROM** checks what is
+   inside the zip against your MAME version.
+5. Press **Play**, then `5` for a coin and `1` to start. Check picture, sound and
+   controls, and leave with `Esc`.
+
+If this game works, OxMameUI and MAME are set up correctly, and a problem with another
+game is most likely in its own files. If it does not, see
+[When something does not work](#when-something-does-not-work).
+
+These ROMs may be distributed **only by the MAME site**. Do not put them on other sites
+or bundle them with other software. For this reason OxMameUI links to them and does not
+include them.
 
 ## The MAME folder
 
@@ -363,7 +405,8 @@ program in **Settings → MAME & ROMs**. If not, MAME itself needs to be install
 **No games.** Check that the dot beside **ROMs** is green, that the folder has `.zip`
 files with their original names, then press **Refresh**. Remove the filters.
 
-**A game does not start.** Open its page and look at *ROM & status*. The usual reasons
+**A game does not start.** Try a [free test ROM](#free-roms-to-test-with) first: if that
+works, the problem is in the files of the other game. Open its page and look at *ROM & status*. The usual reasons
 are a missing BIOS or parent set, a missing CHD, or a set for another MAME version.
 The page names the files that are missing. When it says *Ready*, **Verify ROM** checks
 what is inside them. Otherwise start OxMameUI from a terminal to read the message of MAME.
