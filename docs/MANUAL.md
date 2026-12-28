@@ -393,6 +393,8 @@ The search box of the Library can also choose categories and leave games out:
 | `-c:chess` | Everything but the categories that contain *chess* |
 | `-chesspro` | Everything but the game with exactly this set name or title, and its versions |
 | `-*chess*` | Everything but the games with *chess* in their set name or title |
+| `p:2` | Games for at least two players |
+| `-p:3` | Games for fewer than three players |
 | `-c:"board game"` | Quotes keep words with spaces together |
 
 They can be used together: `capcom c:fighter -sf2`. Categories are those of `catver.ini`,
@@ -413,7 +415,20 @@ The filter is now listed under **My filters**.
   `*` after the name means that there are changes to save.
 - **Rename, delete or save as new:** press **…** beside its name.
 
-A saved filter holds the text of the search box only, not the other switches.
+A saved filter holds the text of the search box only, not the other switches. In arcade
+mode each saved filter is a list of its own.
+
+## Arcade mode
+
+`F11`, or Start on a gamepad, opens and leaves a full-screen list made for a sofa or a
+cabinet. `Tab`, or LB and RB, goes through the lists: all games, favourites, those played
+lately, your own filters and the genres.
+
+- **Open it at the start:** choose **Arcade mode** in **Settings → Appearance → Start on**,
+  or start the program with `oxmameui --arcade`.
+- **When nobody plays:** after a minute it shows a game by chance every few seconds. Press
+  Enter to play the one on the screen. **Arcade mode shows other games when it is left
+  alone**, in the same settings, turns this off.
 
 ## Checking your ROMs
 

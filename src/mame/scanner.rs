@@ -29,6 +29,7 @@ struct Machine {
     genre: String,
     driver: String,
     driver_status: String,
+    players: u32,
     devices: Vec<String>,
     /// The hard disk or CD it needs. The name can be missing.
     disk: Option<String>,
@@ -177,6 +178,11 @@ impl Machine {
                 b"status" => value.clone_into(&mut self.driver_status),
                 _ => {}
             })?,
+            b"input" => each_attribute(tag, |key, value| {
+                if key == b"players" {
+                    self.players = value.parse().unwrap_or(0);
+                }
+            })?,
             b"device_ref" => {
                 let mut device = String::new();
                 each_attribute(tag, |key, value| {
@@ -249,6 +255,7 @@ fn games_of(machines: &[Machine], categories: Option<&Categories>) -> Vec<Game> 
             driver_status: given(&machine.driver_status)
                 .unwrap_or("unknown")
                 .to_owned(),
+            players: machine.players,
             parent: parent.map(str::to_owned),
             is_clone: parent.is_some(),
             is_device: machine.is_device,
@@ -395,6 +402,7 @@ mod tests {
                 <year>1992</year>
                 <manufacturer>Capcom</manufacturer>
                 <driver status="good"/>
+                <input players="2" coins="2"><control type="joy" player="1"/></input>
                 <disk name="cd" sha1="00"/>
             </machine>
             <machine name="other" sourcefile="a.c" isdevice="yes" isbios="no">
@@ -415,6 +423,7 @@ mod tests {
             ("capcom/cps1", "good")
         );
         assert_eq!((game.parent.as_deref(), game.is_clone), (Some("sf2"), true));
+        assert_eq!((game.players, games["other"].players), (2, 0));
         assert_eq!(
             (game.chd_name.as_deref(), game.requires_chd),
             (Some("cd"), true)

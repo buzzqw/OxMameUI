@@ -1,8 +1,13 @@
 [package]
 name = "oxmameui"
-version = "1.0.20"
+version = "1.0.22"
 edition = "2024"
 rust-version = "1.88"
+license = "GPL-3.0-only"
+description = "A modern frontend for MAME on Linux and Windows"
+repository = "https://github.com/buzzqw/OxMameUI"
+readme = "README.md"
+publish = false
 
 [profile.release]
 opt-level = 3

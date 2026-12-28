@@ -1,0 +1,53 @@
+name: Problem
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Please do not link to ROMs, and remove private folder names from what you paste.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be reproduced?
+      placeholder: |
+        1. Open the Library
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OxMameUI version
+      description: Shown at the top right of the window.
+    validations:
+      required: true
+  - type: input
+    id: mame
+    attributes:
+      label: MAME version
+  - type: dropdown
+    id: package
+    attributes:
+      label: Which package?
+      options: [AppImage, Linux tar.gz, deb, rpm, Windows zip, Built from source]
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Fedora 45, KDE on Wayland
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Messages
+      description: From the Activity page, or from a terminal.
+      render: text

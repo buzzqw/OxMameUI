@@ -10,6 +10,7 @@ use super::views::library::LibraryAction;
 use super::views::library_table::{CursorMove, cursor_position, fold_cursor, moved_cursor};
 use super::views::quick_search::QuickAction;
 use crate::app::MameApp;
+use crate::models::LoadingStage;
 use crate::ui::components::game_properties::PropertiesTab;
 use crate::{tr, trf};
 use eframe::egui;
@@ -58,6 +59,7 @@ impl RedesignShell {
             app.selected_game = None;
         }
         self.choose_start_page(app);
+        self.start_arcade(ctx, app);
 
         if self.state.screen == RedesignScreen::Cabinet {
             let action = views::cabinet::show(ctx, app, &mut self.state);
@@ -221,9 +223,28 @@ impl RedesignShell {
             return;
         }
         self.state.started = true;
+        self.state.arcade_wanted |= app.config.preferences.start_in_arcade;
         if app.config.preferences.modern_start_home && self.state.screen == RedesignScreen::Library
         {
             self.state.screen = RedesignScreen::Home;
+        }
+    }
+
+    /// Arcade mode, if it was asked for at the start. It waits for the games,
+    /// and gives way to the setup and to a page the user has opened meanwhile.
+    fn start_arcade(&mut self, ctx: &egui::Context, app: &MameApp) {
+        if !self.state.arcade_wanted {
+            return;
+        }
+        let at_start = matches!(
+            self.state.screen,
+            RedesignScreen::Home | RedesignScreen::Library
+        );
+        if self.state.setup_open || !at_start || app.loading_stage == LoadingStage::Error {
+            self.state.arcade_wanted = false;
+        } else if app.loading_stage == LoadingStage::Complete {
+            self.state.arcade_wanted = false;
+            views::cabinet::enter(ctx, app, &mut self.state);
         }
     }
 

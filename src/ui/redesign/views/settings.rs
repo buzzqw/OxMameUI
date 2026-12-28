@@ -1864,11 +1864,31 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
                     .font(fonts::regular(13.0))
                     .color(RedesignTokens::TEXT_PRIMARY()),
             );
-            for (home, label) in [(true, tr!("Home")), (false, tr!("Library"))] {
-                let start = &mut app.config.preferences.modern_start_home;
-                action.save_config |= ui.radio_value(start, home, label).changed();
+            let preferences = &mut app.config.preferences;
+            let start = (preferences.start_in_arcade, preferences.modern_start_home);
+            for (arcade, home, label) in [
+                (false, true, tr!("Home")),
+                (false, false, tr!("Library")),
+                (true, start.1, tr!("Arcade mode")),
+            ] {
+                let chosen = start.0 == arcade && (arcade || start.1 == home);
+                if ui.radio(chosen, label).clicked() && !chosen {
+                    preferences.start_in_arcade = arcade;
+                    preferences.modern_start_home = home;
+                    action.save_config = true;
+                }
             }
         });
+        ui.add_space(4.0);
+        action.save_config |= ui
+            .checkbox(
+                &mut app.config.preferences.arcade_attract,
+                tr!("Arcade mode shows other games when it is left alone"),
+            )
+            .on_hover_text(tr!(
+                "After a minute without a touch, a game by chance every few seconds"
+            ))
+            .changed();
         ui.add_space(4.0);
         action.style_changed |= ui
             .checkbox(
@@ -1894,6 +1914,8 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
         app.config.preferences.modern_accent = ACCENTS[0].key.to_string();
         app.config.preferences.modern_animations = true;
         app.config.preferences.modern_start_home = true;
+        app.config.preferences.start_in_arcade = false;
+        app.config.preferences.arcade_attract = true;
         app.config.preferences.enable_toast_notifications = true;
         action.style_changed = true;
         action.save_config = true;

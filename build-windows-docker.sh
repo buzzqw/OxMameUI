@@ -48,7 +48,7 @@ cargo build --release --locked --target "${TARGET}" --bin oxmameui
 
 stage="/tmp/${NAME}"
 mkdir -p "${stage}"
-cp "target/windows/${TARGET}/release/oxmameui.exe" README.md CHANGELOG.md "${stage}/"
+cp "target/windows/${TARGET}/release/oxmameui.exe" README.md CHANGELOG.md LICENSE "${stage}/"
 rm -f "${NAME}.zip"
 (cd /tmp && zip -qr "/work/${NAME}.zip" "${NAME}")
 chown "${OWNER}" "${NAME}.zip"

@@ -4,6 +4,25 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
+## [1.0.22] - 2026-12-28
+
+### Added
+
+- `oxmameui --arcade` opens arcade mode at once; **Settings → Appearance → Start on** can
+  make it the usual start. `--help` and `--version` are understood too.
+- Left alone for a minute, arcade mode shows other games by itself. It can be turned off in
+  **Settings → Appearance**.
+- Saved filters are lists of arcade mode.
+- `p:2` in the search box finds games for at least two players, `-p:3` those for fewer
+  than three.
+- The page of a game tells how many can play and how long you have played it.
+
+### Changed
+
+- OxMameUI is released under the GNU General Public License, version 3.
+- An option that is not known is refused instead of ignored.
+- The machines are read from MAME once again after the update, to learn the players.
+
 ## [1.0.20] - 2026-12-28
 
 ### Added

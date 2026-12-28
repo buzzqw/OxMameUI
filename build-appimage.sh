@@ -212,7 +212,9 @@ assemble_appdir() {
     cp -- "${BUILD_TARGET_DIR}/release/oxmameui" "${APPDIR}/usr/bin/"
     chmod +x -- "${APPDIR}/usr/bin/oxmameui"
     cp -- oxmameui.desktop "${APPDIR}/usr/share/applications/"
-    cp -- README.md CHANGELOG.md "${APPDIR}/usr/share/doc/oxmameui/"
+    install -Dm644 -- io.github.buzzqw.OxMameUI.metainfo.xml \
+        "${APPDIR}/usr/share/metainfo/io.github.buzzqw.OxMameUI.metainfo.xml"
+    cp -- README.md CHANGELOG.md LICENSE "${APPDIR}/usr/share/doc/oxmameui/"
     cp -- docs/INSTALL.md docs/MAME_FOLDER_STRUCTURE.md docs/BGFX_GLSL_INTEGRATION.md \
         docs/DEPENDENCY_REVIEW.md "${APPDIR}/usr/share/doc/oxmameui/"
 
@@ -226,7 +228,7 @@ create_tarball() {
     stage="$(mktemp -d)"
     mkdir -p "${stage}/${TARBALL_NAME}"
     cp -- "${BUILD_TARGET_DIR}/release/oxmameui" oxmameui.desktop oxmameui.1 assets/oxmameui.png \
-        README.md CHANGELOG.md docs/INSTALL.md "${stage}/${TARBALL_NAME}/"
+        README.md CHANGELOG.md LICENSE docs/INSTALL.md "${stage}/${TARBALL_NAME}/"
     tar -C "${stage}" --owner=0 --group=0 -czf "${TARBALL_NAME}.tar.gz" "${TARBALL_NAME}"
     rm -rf -- "${stage}"
 }
@@ -282,7 +284,7 @@ main() {
     ls -lh -- "${APPIMAGE_NAME}"
     print_warning "MAME is not included. Install MAME separately and set its path in OxMameUI settings."
     print_status "Run: ./${APPIMAGE_NAME}"
-    print_status "Redesign preview: ./${APPIMAGE_NAME} --redesign"
+    print_status "Arcade mode: ./${APPIMAGE_NAME} --arcade"
     print_status "If FUSE is unavailable: APPIMAGE_EXTRACT_AND_RUN=1 ./${APPIMAGE_NAME}"
 }
 

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Manual
+    url: https://github.com/buzzqw/OxMameUI/blob/main/docs/MANUAL.md#when-something-does-not-work
+    about: What to do when a game does not start or is not listed.

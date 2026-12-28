@@ -94,6 +94,8 @@ settings! {
         /// The genre, as `catver.ini` has it.
         category: String = String::new(),
         controls: String = String::new(),
+        /// How many can play, or 0 if MAME does not say.
+        players: u32 = 0,
         /// The source file of MAME it is in, and how well it works there.
         driver: String = String::new(),
         driver_status: String = String::new(),

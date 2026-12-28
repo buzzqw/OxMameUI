@@ -261,6 +261,8 @@ pub struct RedesignState {
     pub quick: super::views::quick_search::QuickSearch,
     pub home: super::views::home::HomeState,
     pub cabinet: super::views::cabinet::CabinetState,
+    /// Arcade mode opens as soon as the games are read.
+    pub arcade_wanted: bool,
     /// Columns per row and scroll position of the picture grid.
     pub grid_columns: usize,
     pub grid_offset: f32,
@@ -342,6 +344,7 @@ impl Default for RedesignState {
             quick: Default::default(),
             home: Default::default(),
             cabinet: Default::default(),
+            arcade_wanted: false,
             grid_columns: 1,
             grid_offset: 0.0,
             grid_viewport: 0.0,

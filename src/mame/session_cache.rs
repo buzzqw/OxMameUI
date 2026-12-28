@@ -20,7 +20,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use walkdir::WalkDir;
 
 /// Bump when the cached data layout or scan meaning changes.
-const CACHE_SCHEMA: u32 = 4;
+const CACHE_SCHEMA: u32 = 5;
 const CACHE_FILE: &str = "last-rom-set.json";
 const ROM_EXTENSIONS: [&str; 3] = ["zip", "7z", "chd"];
 

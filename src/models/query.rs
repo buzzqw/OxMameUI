@@ -1,5 +1,5 @@
-//! What is typed to look for games: words, categories (`c:chess`) and what to
-//! leave out (`-c:chess`, `-chesspro`).
+//! What is typed to look for games: words, categories (`c:chess`), players
+//! (`p:2`) and what to leave out (`-c:chess`, `-chesspro`).
 
 use super::Game;
 use rayon::prelude::*;
@@ -17,6 +17,9 @@ pub struct GameQuery {
     /// Whole names, or patterns with `*`.
     without: Vec<String>,
     without_categories: Vec<String>,
+    /// For at least so many players, and for fewer than so many.
+    players: Option<u32>,
+    fewer_players: Option<u32>,
 }
 
 impl GameQuery {
@@ -29,6 +32,18 @@ impl GameQuery {
                 Some(rest) => (true, rest),
                 None => (false, part.as_str()),
             };
+            if let Some(count) = part.strip_prefix("p:") {
+                // Nothing yet while the number is still being typed.
+                if let Some(count) = count.trim().parse().ok().filter(|count| *count > 0) {
+                    let limit = if leave_out {
+                        &mut query.fewer_players
+                    } else {
+                        &mut query.players
+                    };
+                    *limit = Some(count);
+                }
+                continue;
+            }
             let (list, part) = match part.strip_prefix("c:") {
                 Some(_) if !has_categories => continue,
                 Some(rest) if leave_out => (&mut query.without_categories, rest),
@@ -76,6 +91,8 @@ impl GameQuery {
     pub fn wants_kind(&self, game: &Game) -> bool {
         (self.categories.is_empty() || is_in_one(&self.categories, game))
             && (self.patterns.iter()).all(|pattern| is_named(pattern, game))
+            && self.players.is_none_or(|count| game.players >= count)
+            && (self.fewer_players).is_none_or(|count| (1..count).contains(&game.players))
     }
 
     /// The set names of the games to leave out. The versions of a game that is
@@ -167,6 +184,7 @@ mod tests {
             manufacturer: "Capcom".into(),
             year: "1992".into(),
             category: category.into(),
+            players: if name == "sf2" { 2 } else { 1 },
             parent: parent.map(Into::into),
             is_clone: parent.is_some(),
             ..Game::default()
@@ -233,6 +251,18 @@ mod tests {
     }
 
     #[test]
+    fn players_are_at_least_or_fewer_than_a_number() {
+        assert_eq!(found("p:2"), ["sf2"]);
+        assert_eq!(found("p:1").len(), 5);
+        assert_eq!(found("c:shooter -p:2"), ["1942"]);
+        assert_eq!(found("p:2 -p:3"), ["sf2"]);
+        assert!(found("p:3").is_empty());
+        // Nothing is said of a game whose players are not known.
+        let query = GameQuery::parse("-p:2", true);
+        assert!(!query.wants(&Game::default()));
+    }
+
+    #[test]
     fn a_name_leaves_out_that_game_and_its_versions_only() {
         assert_eq!(found("-chesspro"), ["chesspro2", "sf2", "1942"]);
         assert_eq!(found("-\"chess pro\""), ["chesspro2", "sf2", "1942"]);
@@ -250,7 +280,9 @@ mod tests {
 
     #[test]
     fn what_is_not_finished_changes_nothing() {
-        for text in ["-", "c:", "-c:", "*", "-*", "-\"", "c:\""] {
+        for text in [
+            "p:", "-p:", "p:x", "p:0", "-", "c:", "-c:", "*", "-*", "-\"", "c:\"",
+        ] {
             assert_eq!(found(text).len(), 5, "{text}");
         }
     }

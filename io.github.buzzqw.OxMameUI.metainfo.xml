@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.buzzqw.OxMameUI</id>
+  <name>OxMameUI</name>
+  <summary>Modern frontend for the MAME arcade emulator</summary>
+  <summary xml:lang="it">Interfaccia moderna per l'emulatore arcade MAME</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <developer id="io.github.buzzqw">
+    <name>buzzqw</name>
+  </developer>
+  <description>
+    <p>OxMameUI scans your ROM sets, shows their artwork and starts games with the right options. It has a searchable library, a full-screen arcade mode for gamepads and arcade sticks, ROM checks and options for every game or just one.</p>
+    <p>MAME and ROMs are not included.</p>
+  </description>
+  <launchable type="desktop-id">oxmameui.desktop</launchable>
+  <icon type="stock">oxmameui</icon>
+  <categories>
+    <category>Game</category>
+    <category>Emulator</category>
+  </categories>
+  <url type="homepage">https://github.com/buzzqw/OxMameUI</url>
+  <url type="bugtracker">https://github.com/buzzqw/OxMameUI/issues</url>
+  <url type="help">https://github.com/buzzqw/OxMameUI/blob/main/docs/MANUAL.md</url>
+  <url type="donation">https://ko-fi.com/buzzqw</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Home</caption>
+      <image>https://raw.githubusercontent.com/buzzqw/OxMameUI/main/screenshot/Home.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Library</caption>
+      <image>https://raw.githubusercontent.com/buzzqw/OxMameUI/main/screenshot/Library.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Arcade mode</caption>
+      <image>https://raw.githubusercontent.com/buzzqw/OxMameUI/main/screenshot/Arcade_Mode.png</image>
+    </screenshot>
+  </screenshots>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>gamepad</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.22" date="2026-12-28"/>
+  </releases>
+</component>

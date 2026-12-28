@@ -9,13 +9,16 @@ use super::detail::{animated_hue, load_game_artwork};
 use super::library::LibraryAction;
 use super::library_grid::{maker_and_year, one_line, short_title, title_card};
 use crate::app::MameApp;
-use crate::models::{Game, RomStatus};
+use crate::models::{Game, GameQuery, RomStatus};
 use crate::ui::panels::artwork_loader::ArtworkType;
 use crate::{tr, trf};
 use eframe::egui;
 use std::collections::BTreeMap;
 
 const PAGE: usize = 10;
+/// Seconds without a touch before other games are shown, and for each of them.
+const ATTRACT_AFTER: f64 = 60.0;
+const ATTRACT_EVERY: f64 = 7.0;
 
 #[derive(Default)]
 pub struct CabinetState {
@@ -27,6 +30,9 @@ pub struct CabinetState {
     stale: bool,
     /// The window was already full screen before arcade mode.
     was_fullscreen: bool,
+    /// When it was last touched, or another game was last shown by itself.
+    touched: Option<f64>,
+    attracted: Option<f64>,
 }
 
 struct GameList {
@@ -36,6 +42,7 @@ struct GameList {
 
 pub fn enter(ctx: &egui::Context, app: &MameApp, state: &mut RedesignState) {
     state.pending_open = None;
+    state.cabinet.touched = None;
     state.cabinet.was_fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
     build(app, &mut state.cabinet);
     // Start from the game that was highlighted.
@@ -106,6 +113,20 @@ fn build(app: &MameApp, cabinet: &mut CabinetState) {
     }
     played.sort_unstable_by(|a, b| b.cmp(a));
     favorites.sort_unstable();
+    let has_categories = app.config.catver_ini_path.is_some();
+    let saved = app.config.saved_filters.iter().filter_map(|filter| {
+        let query = GameQuery::parse(&filter.query, has_categories);
+        if query == GameQuery::default() {
+            return None;
+        }
+        let left_out = query.left_out(&app.games);
+        let wanted = |index: &usize| {
+            let game = &app.games[*index];
+            query.wants(game) && !left_out.contains(&game.name)
+        };
+        let games = ready.iter().copied().filter(wanted).collect();
+        Some((filter.name.clone(), games))
+    });
     let mut genres: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for &index in &ready {
         let genre = app.games[index].genre();
@@ -125,6 +146,7 @@ fn build(app: &MameApp, cabinet: &mut CabinetState) {
             played.into_iter().map(|(_, index)| index).collect(),
         ),
     ];
+    lists.extend(saved);
     lists.extend(
         genres
             .into_iter()
@@ -213,10 +235,44 @@ pub fn show(ctx: &egui::Context, app: &mut MameApp, state: &mut RedesignState) -
     if app.running_games == 0 {
         keys(ctx, app, state, &mut action);
     }
+    attract(ctx, app, &mut state.cabinet);
     egui::CentralPanel::default()
         .frame(egui::Frame::new().fill(RedesignTokens::BG_ROOT()))
         .show(ctx, |ui| draw(ui, app, state, &mut action));
     action
+}
+
+/// Show games by chance while nobody plays, as the machines of an arcade do.
+fn attract(ctx: &egui::Context, app: &MameApp, cabinet: &mut CabinetState) {
+    if app.running_games > 0 || !app.config.preferences.arcade_attract {
+        cabinet.touched = None;
+        return;
+    }
+    let (now, touched) = ctx.input(|i| (i.time, !i.events.is_empty() || !i.focused));
+    if touched || cabinet.touched.is_none() {
+        cabinet.touched = Some(now);
+        cabinet.attracted = None;
+    }
+    let due = match (cabinet.attracted, cabinet.touched) {
+        (Some(last), _) => last + ATTRACT_EVERY,
+        (None, touched) => touched.unwrap_or(now) + ATTRACT_AFTER,
+    };
+    let mut wait = due - now;
+    if wait <= 0.0 {
+        if let Some(list) = cabinet.lists.get(cabinet.list) {
+            let other = |position: &usize| {
+                *position != cabinet.position
+                    && (app.games.get(list.games[*position])).is_some_and(|game| !game.is_mature())
+            };
+            let others: Vec<usize> = (0..list.games.len()).filter(other).collect();
+            if !others.is_empty() {
+                cabinet.position = others[super::home::random_below(others.len())];
+            }
+        }
+        cabinet.attracted = Some(now);
+        wait = ATTRACT_EVERY;
+    }
+    ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait));
 }
 
 fn keys(ctx: &egui::Context, app: &MameApp, state: &mut RedesignState, action: &mut LibraryAction) {
@@ -552,11 +608,8 @@ fn draw_game(
         fonts::semibold(22.0 * unit),
         RedesignTokens::TEXT_PRIMARY(),
     );
-    let plays = app
-        .config
-        .game_stats
-        .get(&game.name)
-        .map_or(0, |stats| stats.play_count);
+    let stats = app.config.game_stats.get(&game.name);
+    let plays = stats.map_or(0, |stats| stats.play_count);
     let mut more = game.category.clone();
     if plays > 0 {
         let played = if plays == 1 {
@@ -569,6 +622,9 @@ fn draw_game(
         } else {
             format!("{more}, {played}")
         };
+        if let Some(time) = stats.and_then(|stats| stats.time_played()) {
+            more = format!("{more}, {time}");
+        }
     }
     line(
         facts + 32.0 * unit,
@@ -657,5 +713,82 @@ mod tests {
         // A stale position cannot index past the end of the list.
         assert_eq!(jump_letter(&games, &list, list.len() + 4, true), 0);
         assert_eq!(jump_letter(&games, &list, list.len() + 4, false), 0);
+    }
+
+    fn frame(ctx: &egui::Context, app: &MameApp, cabinet: &mut CabinetState, time: f64, key: bool) {
+        let event = egui::Event::Key {
+            key: egui::Key::F5,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let input = egui::RawInput {
+            time: Some(time),
+            events: if key { vec![event] } else { Vec::new() },
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| attract(ctx, app, cabinet));
+    }
+
+    #[test]
+    fn other_games_are_shown_only_when_nobody_touches_it() {
+        let ctx = egui::Context::default();
+        let mut app = MameApp::for_tests(Default::default());
+        (app.games, _) = letter_list_fixture();
+        let mut cabinet = CabinetState {
+            lists: vec![GameList {
+                title: String::new(),
+                games: (0..6).collect(),
+            }],
+            ..Default::default()
+        };
+        frame(&ctx, &app, &mut cabinet, 0.0, false);
+        frame(&ctx, &app, &mut cabinet, 50.0, true);
+        frame(&ctx, &app, &mut cabinet, 100.0, false);
+        assert_eq!(cabinet.position, 0);
+        frame(&ctx, &app, &mut cabinet, 111.0, false);
+        let first = cabinet.position;
+        assert_ne!(first, 0);
+        frame(&ctx, &app, &mut cabinet, 113.0, false);
+        assert_eq!(cabinet.position, first);
+        frame(&ctx, &app, &mut cabinet, 119.0, false);
+        let second = cabinet.position;
+        assert_ne!(second, first);
+
+        // The window sleeps during a game: that time does not count.
+        app.running_games = 1;
+        frame(&ctx, &app, &mut cabinet, 120.0, false);
+        app.running_games = 0;
+        frame(&ctx, &app, &mut cabinet, 900.0, false);
+        assert_eq!(cabinet.position, second);
+
+        app.config.preferences.arcade_attract = false;
+        frame(&ctx, &app, &mut cabinet, 2000.0, false);
+        assert_eq!(cabinet.position, second);
+    }
+
+    #[test]
+    fn saved_filters_are_lists_of_arcade_mode() {
+        let mut app = MameApp::for_tests(Default::default());
+        (app.games, _) = letter_list_fixture();
+        app.games[2].players = 2;
+        for (name, query) in [("Two", "p:2"), ("Empty", "nothing"), ("Blank", "p:")] {
+            app.config.saved_filters.push(crate::models::SavedFilter {
+                name: name.into(),
+                query: query.into(),
+            });
+        }
+        let mut cabinet = CabinetState::default();
+        build(&app, &mut cabinet);
+        let titles: Vec<_> = cabinet.lists.iter().map(|list| &list.title).collect();
+        assert!(titles.iter().any(|title| *title == "Two"), "{titles:?}");
+        assert!(
+            !titles
+                .iter()
+                .any(|title| *title == "Empty" || *title == "Blank")
+        );
+        let two = cabinet.lists.iter().find(|list| list.title == "Two");
+        assert_eq!(two.unwrap().games, [2]);
     }
 }

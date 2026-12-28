@@ -191,8 +191,14 @@ class InstallerRegressions(unittest.TestCase):
                     self.assertNotIn(dep, source)
 
     def test_the_only_packages_are_tar_appimage_and_windows(self):
-        for name in ("PKGBUILD", "debian", "oxmameui.spec", "LICENSE", "THIRD_PARTY_NOTICES.md"):
+        for name in ("PKGBUILD", "debian", "oxmameui.spec", "THIRD_PARTY_NOTICES.md"):
             self.assertFalse((ROOT / name).exists(), name)
+
+    def test_every_package_carries_the_license(self):
+        self.assertIn("GNU GENERAL PUBLIC LICENSE", (ROOT / "LICENSE").read_text())
+        for script in ("build-appimage.sh", "build-windows-docker.sh", "build-linux-packages-docker.sh"):
+            with self.subTest(script=script):
+                self.assertIn("LICENSE", (ROOT / script).read_text())
 
     def test_build_appimage_docker_installs_git_and_restores_ownership(self):
         source = (ROOT / "build-appimage-docker.sh").read_text()

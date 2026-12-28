@@ -54,6 +54,10 @@ settings! {
         modern_animations: bool = true,
         enable_toast_notifications: bool = true,
         modern_start_home: bool = true,
+        /// Arcade mode as soon as the games are read, whatever the page above.
+        start_in_arcade: bool = false,
+        /// Arcade mode shows other games by itself when nobody touches it.
+        arcade_attract: bool = true,
 
         modern_collection: String = "available".into(),
         #[serde(alias = "modern_arcade_only")]
@@ -125,6 +129,19 @@ pub const UI_SCALE_PRESETS: [(&str, f32); 5] = [
     ("Huge", 1.75),
     ("Maximum", 2.0),
 ];
+
+impl GameStats {
+    /// The time played in words, once there is some.
+    pub fn time_played(&self) -> Option<String> {
+        let minutes = self.total_play_time / 60;
+        Some(match (minutes / 60, minutes % 60) {
+            _ if self.total_play_time == 0 => return None,
+            (0, 0) => crate::tr!("less than a minute").to_owned(),
+            (0, minutes) => crate::trf!("{} min", minutes),
+            (hours, minutes) => crate::trf!("{} h {} min", hours, minutes),
+        })
+    }
+}
 
 impl Preferences {
     /// Whether the "Working games only" switch lets it show.

@@ -140,6 +140,11 @@ impl MameApp {
         }
     }
 
+    #[cfg(test)]
+    pub(crate) fn for_tests(config: AppConfig) -> Self {
+        Self::with_config(config, &egui::Context::default())
+    }
+
     pub fn new(context: &eframe::CreationContext<'_>) -> Self {
         let ctx = &context.egui_ctx;
         let saved = crate::config::load_config();
@@ -614,7 +619,7 @@ mod tests {
     use super::*;
 
     fn test_app(config: AppConfig) -> MameApp {
-        MameApp::with_config(config, &egui::Context::default())
+        MameApp::for_tests(config)
     }
 
     fn test_app_with_library(config: AppConfig, games: Vec<Game>) -> MameApp {

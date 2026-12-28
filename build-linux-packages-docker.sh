@@ -87,6 +87,8 @@ for size in 16x16 32x32 48x48 64x64 128x128 256x256; do
         "${STAGE}/usr/share/icons/hicolor/${size}/apps/oxmameui.png"
 done
 install -Dm644 assets/oxmameui.svg "${STAGE}/usr/share/icons/hicolor/scalable/apps/oxmameui.svg"
+install -Dm644 io.github.buzzqw.OxMameUI.metainfo.xml \
+    "${STAGE}/usr/share/metainfo/io.github.buzzqw.OxMameUI.metainfo.xml"
 mkdir -p "${STAGE}/usr/share/man/man1"
 gzip -9 -c oxmameui.1 > "${STAGE}/usr/share/man/man1/oxmameui.1.gz"
 chmod 644 "${STAGE}/usr/share/man/man1/oxmameui.1.gz"
@@ -94,6 +96,7 @@ chmod 644 "${STAGE}/usr/share/man/man1/oxmameui.1.gz"
 mkdir -p "${STAGE}/usr/share/doc/oxmameui"
 install -m644 README.md CHANGELOG.md docs/INSTALL.md docs/LANGUAGES.md docs/MANUAL.md \
     "${STAGE}/usr/share/doc/oxmameui/"
+install -m644 LICENSE "${STAGE}/usr/share/doc/oxmameui/copyright"
 
 mkdir -p /tmp/oxshlibs/debian
 cat > /tmp/oxshlibs/debian/control <<'\''EOF'\''
@@ -182,7 +185,7 @@ Name: oxmameui
 Version: ${APP_VERSION}
 Release: 1%{?dist}
 Summary: Modern frontend for the MAME arcade emulator
-License: Custom
+License: GPL-3.0-only
 URL: https://github.com/buzzqw/OxMameUI
 BuildArch: x86_64
 Recommends: mame
@@ -201,6 +204,8 @@ for size in 16x16 32x32 48x48 64x64 128x128 256x256; do
         "%{buildroot}/usr/share/icons/hicolor/\${size}/apps/oxmameui.png"
 done
 install -Dm644 /work/assets/oxmameui.svg %{buildroot}/usr/share/icons/hicolor/scalable/apps/oxmameui.svg
+install -Dm644 /work/io.github.buzzqw.OxMameUI.metainfo.xml %{buildroot}/usr/share/metainfo/io.github.buzzqw.OxMameUI.metainfo.xml
+install -Dm644 /work/LICENSE %{buildroot}/usr/share/licenses/oxmameui/LICENSE
 install -Dm644 /tmp/oxmameui.1.gz %{buildroot}/usr/share/man/man1/oxmameui.1.gz
 install -Dm644 /work/README.md %{buildroot}/usr/share/doc/oxmameui/README.md
 install -Dm644 /work/CHANGELOG.md %{buildroot}/usr/share/doc/oxmameui/CHANGELOG.md
@@ -212,6 +217,8 @@ install -Dm644 /work/docs/MANUAL.md %{buildroot}/usr/share/doc/oxmameui/MANUAL.m
 /usr/bin/oxmameui
 /usr/share/applications/oxmameui.desktop
 /usr/share/icons/hicolor
+/usr/share/metainfo/io.github.buzzqw.OxMameUI.metainfo.xml
+%license /usr/share/licenses/oxmameui/LICENSE
 /usr/share/man/man1/oxmameui.1.gz
 /usr/share/doc/oxmameui
 

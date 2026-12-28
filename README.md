@@ -16,6 +16,9 @@ are in, or makes a new folder. Add your ROMs and press Play.
 📖 **New here? Read the [manual](docs/MANUAL.md)**: a step-by-step guide
 with pictures, from an empty computer to the first game.
 
+[![Release](https://img.shields.io/github/v/release/buzzqw/OxMameUI)](https://github.com/buzzqw/OxMameUI/releases)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
+
 ---
 
 ## ✨ Why you'll like it
@@ -34,7 +37,7 @@ with pictures, from an empty computer to the first game.
   including interface, messages, setup, settings and dialogs. Every language
   is a single YAML file, so adding another needs no code and no rebuild.
 - **Made for the sofa too** — keyboard, gamepad or arcade stick, with a
-  full-screen arcade mode on `F11`.
+  full-screen arcade mode on `F11` or with `oxmameui --arcade`.
 
 ---
 
@@ -76,6 +79,7 @@ MAME options.
 - **Your own filters**: `capcom c:fighter` lists the fighting games of Capcom,
   `-c:chess` leaves out a category and `-sf2` a game. Save them with a name and use
   them again; [the manual](docs/MANUAL.md#your-own-filters) has the details.
+- **How many players?** `p:2` finds the games for two or more.
 - **Software lists** show the cartridges, disks and tapes known to MAME.
 
 ### Pictures and information
@@ -320,8 +324,8 @@ src/
 assets/locales/     built-in languages as YAML (en, de, es, it, zh)
 ```
 
-Contributions are welcome: fork it, make a branch, add tests where it makes
-sense, and open a pull request. Keep it friendly and keep the arcade running.
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Keep it friendly and
+keep the arcade running.
 
 ---
 
@@ -338,5 +342,12 @@ other arcade fans find the project. ⭐
 
 ---
 
+## 📜 License
+
+OxMameUI is free software under the [GNU General Public License, version 3](LICENSE).
+The license does not cover what others made: the Aileron font (CC0), the cheat collection
+of Pugsy in `tests/cheat.7z`, and the games seen in the screenshots, which belong to their
+owners.
+
 **Note**: OxMameUI is a MAME frontend, not MAME itself. It does not include
-MAME, ROMs or copyrighted game artwork.
+MAME or ROMs.

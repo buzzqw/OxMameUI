@@ -1838,6 +1838,7 @@ mod tests {
             is_device: false,
             is_bios: false,
             controls: String::new(),
+            players: 0,
             requires_roms: true,
             has_own_roms: true,
             rom_providers: Vec::new(),

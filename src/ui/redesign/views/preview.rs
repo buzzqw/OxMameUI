@@ -171,6 +171,9 @@ fn contents(
             if !game.category.is_empty() {
                 fact(ui, tr!("Genre"), &game.category);
             }
+            if game.players > 0 {
+                fact(ui, tr!("Players"), &game.players.to_string());
+            }
             fact(ui, tr!("Set"), &game.name);
             if let Some(parent) = game.parent.as_deref() {
                 fact(ui, tr!("Clone of"), parent);
@@ -183,6 +186,9 @@ fn contents(
                 tr!("Plays"),
                 &stats.map_or(0, |s| s.play_count).to_string(),
             );
+            if let Some(time) = stats.and_then(|stats| stats.time_played()) {
+                fact(ui, tr!("Time played"), &time);
+            }
             if let Some(last) = stats.and_then(|s| s.last_played.as_deref()) {
                 // The stored value is a full timestamp; the date is enough here.
                 fact(ui, tr!("Last played"), last.get(..10).unwrap_or(last));

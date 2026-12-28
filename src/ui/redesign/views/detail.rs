@@ -574,8 +574,15 @@ fn show_info_card(ui: &mut egui::Ui, app: &MameApp, game: &Game, narrow: bool) {
         info_row(ui, tr!("Driver"), &game.driver, label_width);
         info_driver_row(ui, &game.driver_status, label_width);
         info_row(ui, tr!("Category"), &game.category, label_width);
-        let plays = (app.config.game_stats.get(&game.name)).map_or(0, |stats| stats.play_count);
+        if game.players > 0 {
+            info_row(ui, tr!("Players"), &game.players.to_string(), label_width);
+        }
+        let stats = app.config.game_stats.get(&game.name);
+        let plays = stats.map_or(0, |stats| stats.play_count);
         info_row(ui, tr!("Play count"), &plays.to_string(), label_width);
+        if let Some(time) = stats.and_then(|stats| stats.time_played()) {
+            info_row(ui, tr!("Time played"), &time, label_width);
+        }
     });
 }
 
