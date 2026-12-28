@@ -78,6 +78,7 @@ pub struct MameApp {
 
     pub mame_versions: crate::mame::version_manager::MameVersionManager,
     pub media_packs: crate::mame::media_packs::MediaPacksManager,
+    pub free_roms: crate::mame::free_roms::FreeRomsManager,
     pub support_files: crate::mame::support_files::SupportFilesManager,
     pub rom_check: crate::mame::romset_check::RomSetCheckManager,
     rom_check_was_running: bool,
@@ -130,6 +131,7 @@ impl MameApp {
 
             mame_versions: crate::mame::version_manager::MameVersionManager::new(),
             media_packs: crate::mame::media_packs::MediaPacksManager::new(),
+            free_roms: Default::default(),
             support_files: crate::mame::support_files::SupportFilesManager::new(),
             rom_check: crate::mame::romset_check::RomSetCheckManager::new(),
             rom_check_was_running: false,
@@ -569,6 +571,11 @@ impl MameApp {
             self.apply_media_pack(kind, path, &note);
             active = true;
         }
+        for (rom, path) in self.free_roms.poll() {
+            let detail = trf!("{} saved in {}", rom.title, path.display());
+            self.log_activity(tr!("Free games"), detail, true);
+            active = true;
+        }
         active |= self.poll_rom_check();
         // Loading may have begun with the old file, so it has to end first.
         if self.categories_outdated
@@ -589,6 +596,7 @@ impl MameApp {
             || self.mame_versions.is_busy()
             || self.support_files.is_running()
             || self.media_packs.is_running()
+            || self.free_roms.is_running()
             || self.media_packs.is_inventory_scanning()
             || self.rom_check.is_running()
     }

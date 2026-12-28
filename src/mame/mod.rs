@@ -2,6 +2,7 @@ pub mod audit;
 pub mod audit_report;
 mod categories;
 pub mod download_queue;
+pub mod free_roms;
 pub mod input_ctrlr;
 pub mod launch_options;
 mod launcher;

@@ -4,10 +4,20 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
+## [1.0.19] - 2026-12-28
+
 ### Added
 
+- The last step of the setup can download a few free games from the official MAME
+  site, after accepting their conditions, to check that everything works.
 - The manual links to ROMs that can be downloaded for free from the official MAME
   site, with the steps to check that everything works.
+
+### Fixed
+
+- The pictures of the manual no longer show the MAME download on Linux, which was
+  removed in 1.0.16, and the manual tells Linux and Windows apart where MAME is
+  installed.
 
 ## [1.0.16] - 2026-12-27
 

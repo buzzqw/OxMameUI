@@ -22,15 +22,16 @@ To install the program itself, see [Installation](INSTALL.md).
 
 1. **OxMameUI**, which shows your games and starts them.
 2. **MAME**, the program that runs them. On Windows OxMameUI can download it; on Linux install it from your distribution.
-3. **ROMs**, the files of the games. OxMameUI neither includes nor downloads
-   them. They must fit your MAME version: a set made for a very old or a much
+3. **ROMs**, the files of the games. OxMameUI includes none; the setup can
+   only fetch a few free ones from the MAME site. They must fit your MAME version: a set made for a very old or a much
    newer MAME can have missing files. If you have none, there are
    [free ones to test with](#free-roms-to-test-with).
 
 ## Step by step: from nothing to the first game
 
 About ten minutes, most of it waiting for downloads. The pictures were made on
-Linux; on Windows the windows are the same.
+Linux; on Windows only the parts that install MAME are different, because there OxMameUI
+can download it.
 
 ### 1. Start OxMameUI
 
@@ -101,8 +102,14 @@ Tick what you want and press **Next**. The downloads go on while you continue.
 
 **Press Open the folder.** Your file manager opens on the `roms` folder.
 
-**Copy your ROMs in it.** Leave them zipped and do not rename them. No ROMs yet? Get a
-[free and legal one](#free-roms-to-test-with).
+**Copy your ROMs in it.** Leave them zipped and do not rename them.
+
+**No ROMs yet?** Press **Get free test games…**, choose the games, accept the conditions
+and press **Download**. They are put in the folder for you.
+
+![Step 4, free games](../screenshot/manual/setup-4-free-games.png)
+
+More about them in [Free ROMs to test with](#free-roms-to-test-with).
 
 ![The roms folder with some games](../screenshot/manual/roms-folder.png)
 
@@ -162,6 +169,12 @@ other files.
 
 The page of the MAME project has more games.
 
+**The easy way:** in the last step of the setup, **Get free test games…** downloads Robby
+Roto, Super Tank, Alien Arena, Star Fire and Looping from the MAME site to your ROM
+folder. Files that you already have are not replaced. Then go on from step 4 below.
+
+**By hand**, for the other games:
+
 1. Open the page of a game, tick the box to accept non-commercial use and download the
    zip.
 2. Copy it in the `roms` folder without unpacking or renaming it: `robby.zip`.
@@ -176,8 +189,8 @@ game is most likely in its own files. If it does not, see
 [When something does not work](#when-something-does-not-work).
 
 These ROMs may be distributed **only by the MAME site**. Do not put them on other sites
-or bundle them with other software. For this reason OxMameUI links to them and does not
-include them.
+or bundle them with other software. For this reason OxMameUI does not include them and
+always gets them from there.
 
 ## The MAME folder
 
@@ -371,15 +384,16 @@ Linux install the matching MAME with your distribution's package manager.
 
 ## Other MAME versions
 
-![Other MAME versions](../screenshot/manual/other-versions.png)
+**On Linux** OxMameUI does not download or manage MAME versions: it uses the MAME
+installed by your distribution, which also updates it. **Settings → MAME & ROMs → Other
+MAME versions** only shows the command to install it on Debian/Ubuntu/Mint, Fedora,
+openSUSE, Arch/Manjaro and Gentoo:
 
-On **Windows**, **Settings → MAME & ROMs → Other MAME versions** downloads a
-version and selects it. Any MAME that is already on the computer is left alone,
-and so are your saves: they are in the MAME folder, not with the program. On
-**Linux**, that section shows the package manager commands for Debian/Ubuntu/Mint,
-Fedora, openSUSE, Arch/Manjaro and Gentoo; MAME is installed and updated by the
-distribution and OxMameUI uses the installed executable. Removing a downloaded
-version on Windows deletes only that program.
+![The commands to install MAME on Linux](../screenshot/manual/other-versions.png)
+
+**On Windows** the same section downloads a version and selects it. Any MAME that is
+already on the computer is left alone, and so are your saves: they are in the MAME
+folder, not with the program. Removing a downloaded version deletes only that program.
 
 Save states usually work only with the version that made them.
 

@@ -7,6 +7,8 @@ use super::super::widgets::{accent_button, checkbox_row, format_count, secondary
 use super::mame_install;
 use super::settings::{active_mame_version, mame_download_progress, media_path, support_path};
 use crate::app::MameApp;
+use crate::mame::download_queue::DownloadState;
+use crate::mame::free_roms::{FREE_ROMS_PAGE, FreeRom};
 use crate::mame::mame_home::{self, ExistingSetup, Place};
 use crate::mame::media_packs::{self, MediaPackKind};
 use crate::mame::support_files::SupportFileKind;
@@ -49,6 +51,14 @@ pub struct SetupState {
     extras: Option<Extras>,
     /// ROM files counted in a folder, and when.
     rom_count: Option<(PathBuf, usize, Instant)>,
+    /// The free games, once asked for.
+    free_games: Option<FreeGames>,
+}
+
+struct FreeGames {
+    wanted: Vec<(FreeRom, bool)>,
+    /// The user accepts the conditions of the MAME site.
+    accepted: bool,
 }
 
 struct Extras {
@@ -98,7 +108,7 @@ pub fn show(ctx: &egui::Context, app: &mut MameApp, state: &mut SetupState) -> S
                 Step::Roms => (
                     4,
                     tr!("Your games"),
-                    tr!("Games are ROM files, usually .zip. OxMameUI does not include or download them: copy yours in this folder."),
+                    tr!("Games are ROM files, usually .zip. OxMameUI does not include any: copy yours in this folder, or get a few free ones to try."),
                 ),
             };
             ui.label(
@@ -185,7 +195,12 @@ fn buttons(ui: &mut egui::Ui, app: &mut MameApp, state: &mut SetupState, action:
             } else {
                 tr!("Next")
             };
-            let ready = state.step != Step::Mame || selected_mame(app).is_some();
+            let ready = match state.step {
+                Step::Mame => selected_mame(app).is_some(),
+                // The first scan has to find them.
+                Step::Roms => !app.free_roms.is_running(),
+                Step::Folder | Step::Extras => true,
+            };
             let next = ui
                 .add_enabled_ui(ready, |ui| accent_button(ui, label))
                 .inner;
@@ -564,7 +579,29 @@ fn roms_step(ui: &mut egui::Ui, app: &mut MameApp, state: &mut SetupState) {
             assign_rom_folder(&mut app.config.rom_paths, &mut app.config.rom_dirs, folder);
             app.save_config();
         }
+        if folder.is_some() && state.free_games.is_none() {
+            let label = tr!("Get free test games…");
+            let button = if count == 0 {
+                accent_button(ui, label)
+            } else {
+                secondary_button(ui, label)
+            };
+            if button.clicked() {
+                let first = FreeRom::ALL[0];
+                state.free_games = Some(FreeGames {
+                    wanted: FreeRom::ALL.map(|rom| (rom, rom == first)).to_vec(),
+                    accepted: false,
+                });
+            }
+        }
     });
+    if let (Some(folder), Some(games)) = (&folder, &mut state.free_games) {
+        ui.add_space(12.0);
+        if free_games(ui, app, folder, games) {
+            // Count again now, not at the next turn.
+            state.rom_count = None;
+        }
+    }
     ui.add_space(8.0);
     note(
         ui,
@@ -574,6 +611,76 @@ fn roms_step(ui: &mut egui::Ui, app: &mut MameApp, state: &mut SetupState) {
             tr!("Finish starts the first scan. It takes longer than the next ones.")
         },
     );
+}
+
+/// The games that the MAME site gives away. Returns whether files may be new.
+fn free_games(ui: &mut egui::Ui, app: &mut MameApp, folder: &Path, games: &mut FreeGames) -> bool {
+    ui.label(
+        egui::RichText::new(tr!("Free games to try"))
+            .font(fonts::semibold(14.0))
+            .color(RedesignTokens::TEXT_PRIMARY()),
+    );
+    note(
+        ui,
+        tr!(
+            "Their owners let the MAME project give them away for non-commercial use. They come from the official MAME site; do not pass them on."
+        ),
+    );
+    ui.add_space(4.0);
+    let running = app.free_roms.is_running();
+    let mut errors = Vec::new();
+    for pair in games.wanted.chunks_mut(2) {
+        ui.columns(2, |columns| {
+            for ((rom, wanted), ui) in pair.iter_mut().zip(columns) {
+                let present = rom.is_in(folder);
+                *wanted &= !present;
+                let mut label = trf!("{} ({})", rom.title, rom.year);
+                match app.free_roms.state(*rom) {
+                    _ if present => label.push_str(tr!(" — in the folder")),
+                    Some(state) if state.is_active() => label.push_str(tr!(" — downloading…")),
+                    Some(DownloadState::Failed(error)) => {
+                        errors.push(format!("{}: {error}", rom.title));
+                    }
+                    _ => {}
+                }
+                ui.add_enabled_ui(!present && !running, |ui| {
+                    checkbox_row(ui, wanted, &label, None);
+                });
+            }
+        });
+    }
+    for error in errors {
+        ui.label(
+            egui::RichText::new(error)
+                .size(12.0)
+                .color(RedesignTokens::STATUS_MISSING()),
+        );
+    }
+    ui.separator();
+    let consent = tr!("I understand that these ROM images are for non-commercial use only");
+    ui.add_enabled_ui(!running, |ui| {
+        checkbox_row(ui, &mut games.accepted, consent, None);
+    });
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        let chosen = games.wanted.iter().any(|(_, wanted)| *wanted);
+        let download = ui
+            .add_enabled_ui(games.accepted && chosen && !running, |ui| {
+                accent_button(ui, tr!("Download"))
+            })
+            .inner;
+        if download.clicked() {
+            let wanted = games.wanted.iter().filter(|(_, wanted)| *wanted);
+            app.free_roms.start(folder, wanted.map(|(rom, _)| *rom));
+        }
+        if secondary_button(ui, tr!("More on the MAME site"))
+            .on_hover_text(FREE_ROMS_PAGE)
+            .clicked()
+        {
+            let _ = webbrowser::open(FREE_ROMS_PAGE);
+        }
+    });
+    running
 }
 
 fn count_roms(folder: &Path) -> usize {

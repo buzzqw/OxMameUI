@@ -216,7 +216,7 @@ install -Dm644 /work/docs/MANUAL.md %{buildroot}/usr/share/doc/oxmameui/MANUAL.m
 /usr/share/doc/oxmameui
 
 %changelog
-* Sun Dec 27 2026 buzzqw <azanzani@gmail.com> - ${APP_VERSION}-1
+* Mon Dec 28 2026 buzzqw <azanzani@gmail.com> - ${APP_VERSION}-1
 - Release ${APP_VERSION}
 EOF
 
