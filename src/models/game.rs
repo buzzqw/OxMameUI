@@ -223,6 +223,45 @@ impl Game {
     }
 }
 
+/// Of the games `wanted` lets through, one for each: the main set or, when it is
+/// not among them, the version that suits most players.
+pub fn one_of_each(games: &[Game], wanted: impl Fn(&Game) -> bool) -> Vec<usize> {
+    let mut chosen: std::collections::HashMap<&str, usize> = Default::default();
+    for (index, game) in games.iter().enumerate().filter(|(_, game)| wanted(game)) {
+        let family = game.parent.as_deref().filter(|_| game.is_clone);
+        let best = chosen.entry(family.unwrap_or(&game.name)).or_insert(index);
+        if suits_less(game) < suits_less(&games[*best]) {
+            *best = index;
+        }
+    }
+    let mut chosen: Vec<usize> = chosen.into_values().collect();
+    chosen.sort_unstable();
+    chosen
+}
+
+/// Orders the versions of a game: the main set, then official ones before
+/// copies, those in English before others and newer ones before older ones,
+/// whose names MAME makes longer.
+fn suits_less(game: &Game) -> (bool, bool, u8, usize, &str) {
+    let maker = game.manufacturer.to_lowercase();
+    let title = game.description.to_lowercase();
+    let is_copy = ["bootleg", "hack"]
+        .iter()
+        .any(|word| maker.contains(word) || title.contains(word));
+    let details = title.split_once('(').map_or("", |(_, details)| details);
+    let names = |places: &[&str]| {
+        (details.split(|letter: char| !letter.is_alphanumeric())).any(|word| places.contains(&word))
+    };
+    let region = if names(&["world", "usa", "us", "euro", "europe", "export"]) {
+        0
+    } else if names(&["japan", "korea", "china", "taiwan"]) {
+        2
+    } else {
+        1
+    };
+    (game.is_clone, is_copy, region, game.name.len(), &game.name)
+}
+
 fn main_genre(category: &str) -> &str {
     let trimmed = category.trim();
     let without_ttl = trimmed.strip_prefix("TTL * ").unwrap_or(trimmed);
@@ -244,13 +283,42 @@ impl VerificationStatus {
 
 #[cfg(test)]
 mod genre_tests {
-    use super::{Game, main_genre};
+    use super::{Game, RomStatus, main_genre, one_of_each};
 
     fn categorised(category: &str) -> Game {
         Game {
             category: category.to_owned(),
             ..Game::default()
         }
+    }
+
+    #[test]
+    fn one_version_stands_for_a_main_set_that_is_not_there() {
+        let game = |name: &str, title: &str, parent: Option<&str>, status| Game {
+            name: name.to_owned(),
+            description: title.to_owned(),
+            parent: parent.map(str::to_owned),
+            is_clone: parent.is_some(),
+            status,
+            ..Game::default()
+        };
+        let (ready, no_disk) = (RomStatus::Available, RomStatus::ChdMissing);
+        let third = Some("sfiii3");
+        let mut games = [
+            game("sf2j", "Street Fighter II (Japan)", Some("sf2"), ready),
+            game("sf2", "Street Fighter II (World)", None, ready),
+            game("sfiii3", "3rd Strike (Euro)", None, no_disk),
+            game("sfiii3nar1", "3rd Strike (Asia 990512)", third, ready),
+            game("sfiii3na", "3rd Strike (Asia 990608)", third, ready),
+            game("sfiii3n", "3rd Strike (Japan 990608)", third, ready),
+            game("sfiii3u", "3rd Strike (USA 990608)", third, no_disk),
+        ];
+        let listed = |games: &[Game]| one_of_each(games, |game| game.status == ready);
+        assert_eq!(listed(&games), [1, 4]);
+        games[6].status = ready;
+        assert_eq!(listed(&games), [1, 6]);
+        games[6].manufacturer = "bootleg".to_owned();
+        assert_eq!(listed(&games), [1, 4]);
     }
 
     #[test]

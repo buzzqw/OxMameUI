@@ -11,7 +11,7 @@ use super::library_grid::{
     CAPTION, GAP, columns_for, maker_and_year, picture_height, tile, title_card,
 };
 use crate::app::MameApp;
-use crate::models::{Game, RomStatus, TileArt};
+use crate::models::{Game, RomStatus, TileArt, one_of_each};
 use crate::tr;
 use crate::ui::panels::artwork_loader::ArtworkType;
 use eframe::egui;
@@ -74,7 +74,6 @@ pub fn random_below(limit: usize) -> usize {
 
 fn suggestible(game: &Game) -> bool {
     game.status == RomStatus::Available
-        && !game.is_clone
         && game.requires_roms
         && game.is_game()
         && !game.is_mature()
@@ -101,7 +100,6 @@ fn sample(games: &[Game], from: &[usize], seed: u64, count: usize) -> Vec<usize>
 fn rebuild(app: &MameApp, home: &mut HomeState) {
     home.stale = false;
     home.games_len = app.games.len();
-    home.candidates.clear();
     let mut genres: HashMap<&str, Vec<usize>> = HashMap::new();
     let mut played: Vec<(&str, usize)> = Vec::new();
     let mut favorites: Vec<usize> = Vec::new();
@@ -117,13 +115,13 @@ fn rebuild(app: &MameApp, home: &mut HomeState) {
         if app.config.favorite_games.contains(&game.name) {
             favorites.push(index);
         }
-        if suggestible(game)
-            && !(app.config.preferences.modern_hide_gambling && game.is_gambling())
-            && !(app.config.preferences.modern_hide_pocket && game.is_pocket_game())
-        {
-            home.candidates.push(index);
-            genres.entry(game.genre()).or_default().push(index);
-        }
+    }
+    home.candidates = one_of_each(&app.games, |game| {
+        suggestible(game) && !app.config.preferences.hides_kind(game)
+    });
+    for &index in &home.candidates {
+        let genre = app.games[index].genre();
+        genres.entry(genre).or_default().push(index);
     }
     played.sort_unstable_by(|a, b| b.cmp(a));
     favorites.sort_by_key(|&index| app.games[index].description.to_lowercase());
@@ -622,12 +620,12 @@ mod tests {
     }
 
     #[test]
-    fn suggestions_skip_unplayable_mature_and_clone_sets() {
+    fn suggestions_skip_unplayable_and_mature_sets() {
         let good = game("sf2", "Street Fighter II", "Capcom", "1991");
         assert!(suggestible(&good));
 
         type Mutation = fn(&mut Game);
-        let rejected: [(&str, Mutation); 6] = [
+        let rejected: [(&str, Mutation); 5] = [
             ("missing ROM", |candidate| {
                 candidate.status = RomStatus::Missing
             }),
@@ -640,7 +638,6 @@ mod tests {
             ("preliminary driver", |candidate| {
                 candidate.driver_status = "preliminary".into()
             }),
-            ("clone", |candidate| candidate.is_clone = true),
             ("game without ROMs", |candidate| {
                 candidate.requires_roms = false
             }),

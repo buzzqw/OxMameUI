@@ -4,6 +4,31 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
+## [1.0.25] - 2026-12-29
+
+### Added
+
+- Typing in arcade mode looks for games: `street` shows only those. `Esc` or deleting the
+  letters brings all games back.
+- `F2`, or Y on a gamepad, shows the favorites in arcade mode, and all games again. The
+  hints at the bottom say what the space bar does: add to or remove from the favorites.
+- **Hide adult games** in the library leaves out what `catver.ini` marks as mature, in
+  arcade mode too.
+- The results of the ROM check are kept for the next start. A game has to be checked again
+  only when its files, the ROM folders or MAME change.
+
+### Changed
+
+- **Get free test games…** in the setup opens the page of the MAME project instead of
+  downloading the games, which may be distributed by that site only.
+
+### Fixed
+
+- CHDs in a folder of their own, chosen in **Settings → MAME & ROMs → CHDs**, are found.
+  Before, their games were listed as missing a CHD, though MAME could start them.
+- Arcade mode and the suggestions of the Home page have one version of a game whose main
+  set is not ready, such as *Street Fighter III 3rd Strike (NO CD)* without the CHD.
+
 ## [1.0.24] - 2026-12-28
 
 There is no 1.0.23.

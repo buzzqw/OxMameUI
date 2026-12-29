@@ -3,9 +3,8 @@
 //! Every game is one `mame -verifyroms` call. Some of them run side by side,
 //! and the window collects what they found once per frame.
 
-use super::VerificationSearchPaths;
+use super::verdicts::{Stamper, VerdictKeeper, sets_of};
 use crate::models::{AppConfig, Game, RomStatus, VerificationStatus};
-use std::collections::HashMap;
 use std::ffi::OsString;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -36,6 +35,8 @@ struct Subject {
     set: String,
     title: String,
     disk: Option<String>,
+    /// All sets whose files decide on it.
+    sets: Vec<String>,
 }
 
 impl From<&Game> for Subject {
@@ -44,6 +45,7 @@ impl From<&Game> for Subject {
             set: game.name.clone(),
             title: game.description.clone(),
             disk: game.chd_name.clone(),
+            sets: sets_of(game),
         }
     }
 }
@@ -110,11 +112,12 @@ impl Gate {
 /// The threads at work. They end when this is dropped.
 struct Run {
     gate: Arc<Gate>,
-    found: Receiver<Audit>,
+    /// With the stamp of the files that were checked.
+    found: Receiver<(Audit, Option<u64>)>,
 }
 
 impl Run {
-    fn start(mame: String, paths: VerificationSearchPaths, subjects: Vec<Subject>) -> Self {
+    fn start(mame: String, stamper: Stamper, subjects: Vec<Subject>) -> Self {
         let gate = Arc::new(Gate {
             pace: Mutex::new(Pace::Go),
             changed: Condvar::new(),
@@ -122,17 +125,19 @@ impl Run {
         let (sender, found) = mpsc::channel();
         let cores = std::thread::available_parallelism().map_or(1, usize::from);
         let workers = (cores / 2).clamp(1, MAX_WORKERS).min(subjects.len());
-        let work = Arc::new((mame, paths, subjects, AtomicUsize::new(0)));
+        let work = Arc::new((mame, stamper, subjects, AtomicUsize::new(0)));
         for _ in 0..workers {
             let (work, gate, sender) = (Arc::clone(&work), Arc::clone(&gate), sender.clone());
             std::thread::spawn(move || {
-                let (mame, paths, subjects, next) = &*work;
+                let (mame, stamper, subjects, next) = &*work;
                 while gate.pass() {
                     let Some(subject) = subjects.get(next.fetch_add(1, Ordering::Relaxed)) else {
                         break;
                     };
-                    let audit = ask(mame, &paths.for_game(&subject.set), subject);
-                    if sender.send(audit).is_err() {
+                    // Before the check: a file that changes during it counts as new.
+                    let stamp = stamper.stamp(&subject.sets);
+                    let audit = ask(mame, &stamper.args_for(&subject.set), subject);
+                    if sender.send((audit, stamp)).is_err() {
                         break;
                     }
                 }
@@ -157,8 +162,7 @@ pub struct RomAudit {
     total: usize,
     audits: Vec<Audit>,
     tally: Tally,
-    /// The newest verdict on every game checked in this session.
-    verdicts: HashMap<String, VerificationStatus>,
+    verdicts: VerdictKeeper,
     revision: u64,
     /// Time spent checking before `since`, without the pauses.
     worked: Duration,
@@ -177,7 +181,7 @@ impl RomAudit {
     }
 
     fn start(&mut self, config: &AppConfig, subjects: impl Iterator<Item = Subject>) {
-        let Some(mame) = config.mame_executables.get(config.selected_mame_index) else {
+        let (Some(mame), Some(stamper)) = (config.mame(), Stamper::new(config)) else {
             return;
         };
         let subjects: Vec<_> = subjects.collect();
@@ -189,8 +193,7 @@ impl RomAudit {
             ..Self::default()
         };
         if !subjects.is_empty() {
-            let paths = VerificationSearchPaths::new(config);
-            self.run = Some(Run::start(mame.path.clone(), paths, subjects));
+            self.run = Some(Run::start(mame.path.clone(), stamper, subjects));
         }
     }
 
@@ -214,9 +217,10 @@ impl RomAudit {
 
     /// Take over what was found since the last call.
     pub fn collect(&mut self) {
+        self.revision += u64::from(self.verdicts.follow());
         while let Some(run) = &self.run {
             match run.found.try_recv() {
-                Ok(audit) => self.add(audit),
+                Ok((audit, stamp)) => self.add(audit, stamp),
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
                     self.run = None;
@@ -226,9 +230,11 @@ impl RomAudit {
         }
     }
 
-    pub(crate) fn add(&mut self, audit: Audit) {
+    pub(crate) fn add(&mut self, audit: Audit, stamp: Option<u64>) {
         self.tally.add(&audit);
-        self.verdicts.insert(audit.set.clone(), audit.verdict);
+        // Without an answer from MAME nothing is known of the files.
+        let stamp = stamp.filter(|_| audit.failure.is_none());
+        (self.verdicts).insert(audit.set.clone(), audit.verdict, stamp);
         self.revision += 1;
         self.audits.push(audit);
     }
@@ -265,7 +271,26 @@ impl RomAudit {
     }
 
     pub fn verdict(&self, set: &str) -> VerificationStatus {
-        self.verdicts.get(set).copied().unwrap_or_default()
+        self.verdicts.get(set)
+    }
+
+    /// These games were loaded: take over what earlier checks found of them, as
+    /// far as neither MAME nor the files changed since.
+    pub fn games_loaded(&mut self, config: &AppConfig, games: &[Game]) {
+        self.verdicts.recheck(config, games);
+    }
+
+    /// Save what was found for the next start. Returns whether this has to be
+    /// called again soon.
+    pub fn keep_verdicts(&mut self) -> bool {
+        self.verdicts.save_when_due(self.is_running());
+        self.verdicts.is_busy()
+    }
+
+    /// The program ends: save what was found until now.
+    pub fn finish(&mut self) {
+        self.stop();
+        self.verdicts.finish();
     }
 
     /// A guess of the time still needed, from the time needed so far.
@@ -421,6 +446,7 @@ fn conclusion_on(set: &str, words: &str) -> Option<VerificationStatus> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::VerificationSearchPaths;
     use super::*;
     use VerificationStatus::{Failed, NotFound, Verified, Warning};
 
@@ -429,6 +455,7 @@ mod tests {
             set: set.to_owned(),
             title: format!("The game {set}"),
             disk: None,
+            sets: vec![set.to_owned()],
         }
     }
 

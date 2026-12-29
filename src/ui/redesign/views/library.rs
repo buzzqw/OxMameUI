@@ -636,6 +636,7 @@ enum ChipKind {
     GamesOnly,
     NoGambling,
     NoPocket,
+    NoMature,
     ShowingRomless,
 }
 
@@ -687,6 +688,9 @@ fn draw_active_filter_chips(
         if app.config.preferences.modern_hide_pocket && app.config.catver_ini_path.is_some() {
             chips.push((tr!("No pocket games").to_string(), ChipKind::NoPocket));
         }
+        if app.config.preferences.modern_hide_mature && app.config.catver_ini_path.is_some() {
+            chips.push((tr!("No adult games").to_string(), ChipKind::NoMature));
+        }
     }
     if !app.config.filter_settings.hide_romless_systems {
         chips.push((
@@ -737,6 +741,7 @@ fn draw_active_filter_chips(
                     ChipKind::Working => app.config.preferences.modern_working_only = false,
                     ChipKind::GamesOnly => app.config.preferences.modern_games_only = false,
                     ChipKind::NoPocket => app.config.preferences.modern_hide_pocket = false,
+                    ChipKind::NoMature => app.config.preferences.modern_hide_mature = false,
                     ChipKind::NoGambling => {
                         app.config.preferences.modern_hide_gambling = false;
                     }
@@ -829,6 +834,7 @@ fn clear_all_library_filters(app: &mut MameApp, state: &mut RedesignState) {
     app.config.preferences.modern_games_only = false;
     app.config.preferences.modern_hide_gambling = false;
     app.config.preferences.modern_hide_pocket = false;
+    app.config.preferences.modern_hide_mature = false;
     state.mark_sidebar_stats_dirty();
     state.selected_games.clear();
     state.selection_anchor = None;
@@ -1184,7 +1190,17 @@ fn render_sidebar_scroll(
             "Leaves out Game & Watch, Tiger and other games with a fixed LCD picture or lamps. Game Boy and other consoles stay."
         ))
         .clicked();
-        if games_only || no_gambling || no_pocket {
+        let no_mature = has_genres && checkbox_row(
+            ui,
+            &mut preferences.modern_hide_mature,
+            tr!("Hide adult games"),
+            None,
+        )
+        .on_hover_text(tr!(
+            "Leaves out the games that the genre file marks as mature, in arcade mode too. Favorites and played games always show."
+        ))
+        .clicked();
+        if games_only || no_gambling || no_pocket || no_mature {
             action.filters_changed = true;
             state.mark_table_dirty();
             state.mark_sidebar_stats_dirty();

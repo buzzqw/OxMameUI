@@ -49,7 +49,8 @@ impl Found {
         };
         match kind.as_str() {
             "zip" | "7z" => {
-                self.archives.insert(name, path);
+                // The folders with ROMs come before those with CHDs.
+                self.archives.entry(name).or_insert(path);
             }
             "chd" => {
                 self.disks.insert(name);

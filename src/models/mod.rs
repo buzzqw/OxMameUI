@@ -72,6 +72,7 @@ settings! {
         modern_games_only: bool = true,
         modern_hide_gambling: bool = false,
         modern_hide_pocket: bool = false,
+        modern_hide_mature: bool = false,
         modern_working_only: bool = false,
         /// Genres without a tick in the sidebar.
         #[serde(skip_serializing_if = "BTreeSet::is_empty")]
@@ -162,8 +163,15 @@ impl Preferences {
         self.hidden_genres.is_empty() || !self.hidden_genres.contains(game.genre())
     }
 
-    /// Whether the "Games only", "Hide slot machines" and
-    /// "Hide electronic pocket games" switches let it show.
+    /// Whether one of the switches that hide slot machines, electronic pocket
+    /// games and adult games is on for it.
+    pub fn hides_kind(&self, game: &Game) -> bool {
+        self.modern_hide_gambling && game.is_gambling()
+            || self.modern_hide_pocket && game.is_pocket_game()
+            || self.modern_hide_mature && game.is_mature()
+    }
+
+    /// Whether "Games only" and the switches that hide kinds let it show.
     /// Chips, boards and BIOS sets never do.
     pub fn shows_kind(&self, game: &Game) -> bool {
         if !game.is_machine() {
@@ -172,8 +180,7 @@ impl Preferences {
         if self.modern_games_only && !game.is_game() {
             return false;
         }
-        !(self.modern_hide_gambling && game.is_gambling()
-            || self.modern_hide_pocket && game.is_pocket_game())
+        !self.hides_kind(game)
     }
 
     /// The interface size, kept within usable bounds whatever was stored.

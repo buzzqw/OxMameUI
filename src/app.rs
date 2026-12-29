@@ -79,7 +79,6 @@ pub struct MameApp {
     pub mame_versions: crate::mame::version_manager::MameVersionManager,
     pub media_packs: crate::mame::media_packs::MediaPacksManager,
     pub game_videos: crate::mame::game_videos::GameVideos,
-    pub free_roms: crate::mame::free_roms::FreeRomsManager,
     pub support_files: crate::mame::support_files::SupportFilesManager,
     pub rom_check: crate::mame::romset_check::RomSetCheckManager,
     rom_check_was_running: bool,
@@ -133,7 +132,6 @@ impl MameApp {
             mame_versions: crate::mame::version_manager::MameVersionManager::new(),
             media_packs: crate::mame::media_packs::MediaPacksManager::new(),
             game_videos: Default::default(),
-            free_roms: Default::default(),
             support_files: crate::mame::support_files::SupportFilesManager::new(),
             rom_check: crate::mame::romset_check::RomSetCheckManager::new(),
             rom_check_was_running: false,
@@ -184,6 +182,7 @@ impl MameApp {
         self.game_index_manager
             .update_favorites(&self.config.favorite_games);
         self.applied_verification_revision = None;
+        self.rom_audit.games_loaded(&self.config, &self.games);
         self.library_changed();
     }
 
@@ -599,6 +598,9 @@ impl eframe::App for MameApp {
         }
         self.process_game_exits();
         self.update_game_verification_statuses();
+        if self.rom_audit.keep_verdicts() {
+            ctx.request_repaint_after(SOON);
+        }
         self.icons.update(ctx, &self.config);
 
         self.show_screen(ctx);
@@ -615,6 +617,10 @@ impl eframe::App for MameApp {
             ctx.request_repaint_after(SOON);
         }
         self.notifications.show(ctx);
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.rom_audit.finish();
     }
 }
 
@@ -649,11 +655,6 @@ impl MameApp {
             self.on_videos_made(outcome);
             active = true;
         }
-        for (rom, path) in self.free_roms.poll() {
-            let detail = trf!("{} saved in {}", rom.title, path.display());
-            self.log_activity(tr!("Free games"), detail, true);
-            active = true;
-        }
         active |= self.poll_rom_check();
         // Loading may have begun with the old file, so it has to end first.
         if self.categories_outdated
@@ -674,7 +675,6 @@ impl MameApp {
             || self.mame_versions.is_busy()
             || self.support_files.is_running()
             || self.media_packs.is_running()
-            || self.free_roms.is_running()
             || self.game_videos.is_busy()
             || self.media_packs.is_inventory_scanning()
             || self.rom_check.is_running()
@@ -1003,7 +1003,7 @@ mod tests {
             Some(VerificationStatus::NotVerified)
         );
 
-        app.rom_audit.add(crate::mame::audit::Audit {
+        let audit = crate::mame::audit::Audit {
             set: "pacman".into(),
             title: "Pac-Man".into(),
             verdict: VerificationStatus::Verified,
@@ -1012,7 +1012,8 @@ mod tests {
             extra: Vec::new(),
             missing_disks: Vec::new(),
             failure: None,
-        });
+        };
+        app.rom_audit.add(audit, None);
         app.update_game_verification_statuses();
         assert_eq!(
             app.games[0].verification_status,

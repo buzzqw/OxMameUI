@@ -75,7 +75,8 @@ MAME options.
   finds what Cave released in 1997.
 - Filter by collection, genre, maker, year, working games or CHD. **Games only**
   hides computers, consoles and tools; **Hide slot machines** hides gambling, and
-  **Hide electronic pocket games** hides Game & Watch and similar games.
+  **Hide electronic pocket games** hides Game & Watch and similar games, and
+  **Hide adult games** what the genre file marks as mature.
 - **Untick genres** in the sidebar to leave them out of the list.
 - **Your own filters**: `capcom c:fighter` lists the fighting games of Capcom,
   `-c:chess` leaves out a category and `-sf2` a game. Save them with a name and use
@@ -356,6 +357,8 @@ makes your arcade cabinet (or your desktop) happier:
 
 - **PayPal** — [Donate to OxMameUI](https://www.paypal.com/cgi-bin/webscr?cmd=_donations&business=azanzani@gmail.com&item_name=Support+OxMameUI+Project)
 - **Ko-fi** — [ko-fi.com/buzzqw](https://ko-fi.com/buzzqw)
+
+AI tools lent a hand with the development.
 
 Every contribution helps. Can't donate? A GitHub star works too — it helps
 other arcade fans find the project. ⭐

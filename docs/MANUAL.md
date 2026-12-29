@@ -105,10 +105,9 @@ Tick what you want and press **Next**. The downloads go on while you continue.
 
 **Copy your ROMs in it.** Leave them zipped and do not rename them.
 
-**No ROMs yet?** Press **Get free test games…**, choose the games, accept the conditions
-and press **Download**. They are put in the folder for you.
-
-![Step 4, free games](../screenshot/manual/setup-4-free-games.png)
+**No ROMs yet?** Press **Get free test games…**. It opens the page of the MAME project
+with games that are free for non-commercial use. Download one there and copy it in the
+folder.
 
 More about them in [Free ROMs to test with](#free-roms-to-test-with).
 
@@ -170,11 +169,7 @@ other files.
 
 The page of the MAME project has more games.
 
-**The easy way:** in the last step of the setup, **Get free test games…** downloads Robby
-Roto, Super Tank, Alien Arena, Star Fire and Looping from the MAME site to your ROM
-folder. Files that you already have are not replaced. Then go on from step 4 below.
-
-**By hand**, for the other games:
+**Get free test games…**, in the last step of the setup, opens that page. Then:
 
 1. Open the page of a game, tick the box to accept non-commercial use and download the
    zip.
@@ -190,8 +185,8 @@ game is most likely in its own files. If it does not, see
 [When something does not work](#when-something-does-not-work).
 
 These ROMs may be distributed **only by the MAME site**. Do not put them on other sites
-or bundle them with other software. For this reason OxMameUI does not include them and
-always gets them from there.
+or bundle them with other software. For this reason OxMameUI neither includes nor
+downloads them.
 
 ## The MAME folder
 
@@ -414,6 +409,8 @@ files you have.
 - **Hide slot machines** leaves out gambling.
 - **Hide electronic pocket games** leaves out Game & Watch, Tiger and other games with a
   fixed LCD picture or lamps, mostly in black and white. Game Boy and other consoles stay.
+- **Hide adult games** leaves out what `catver.ini` marks as mature, in arcade mode too.
+  Favourites and games you have played still show.
 - **Working games only** leaves out what MAME cannot run properly yet.
 - **Hide systems without ROMs** leaves out machines that need no files.
 - **Genre:** click a name to see only that genre. Remove its tick to leave the genre out
@@ -464,6 +461,15 @@ mode each saved filter is a list of its own.
 cabinet. `Tab`, or LB and RB, goes through the lists: all games, favourites, those played
 lately, your own filters and the genres.
 
+- **Look for a game:** just type, such as `street`. The titles that begin with it come
+  first, then those that have it further on or in the maker, year or set name. Backspace
+  deletes a letter; `Esc`, or B on a gamepad, ends the search and shows all games again,
+  at the one you had found. The search goes through all games, whatever the list, and understands the same as
+  [your own filters](#your-own-filters), such as `c:shooter`. While you type, the space bar
+  writes a space instead of marking a favourite.
+- **Favourites:** the space bar, or X on a gamepad, adds the highlighted game to your
+  favourites or removes it. `F2`, or Y, shows only the favourites, and all games when
+  pressed again.
 - **Open it at the start:** choose **Arcade mode** in **Settings → Appearance → Start on**,
   or start the program with `oxmameui --arcade`.
 - **When nobody plays:** after a minute it shows a game by chance every few seconds. Press
@@ -483,6 +489,10 @@ lately, your own filters and the genres.
 **Verification → Check game files** compares your files with what your MAME expects.
 It lists the games with problems and the files they lack, and can save the results as
 text, CSV or HTML.
+
+The page of a game shows the result of its last check, also after a restart. When its files,
+the ROM folders or MAME change, the game counts as not verified until it is checked again.
+The list of the files at fault is not kept: save it if you need it.
 
 If many sets are incomplete, the collection was probably made for another version.
 **Verification → Find the right MAME version** compares it with several releases and

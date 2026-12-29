@@ -317,6 +317,7 @@ impl RedesignShell {
                     preferences.modern_games_only &= game.is_game();
                     preferences.modern_hide_gambling &= !game.is_gambling();
                     preferences.modern_hide_pocket &= !game.is_pocket_game();
+                    preferences.modern_hide_mature &= !game.is_mature();
                     preferences.hidden_genres.remove(game.genre());
                     preferences.modern_working_only &= game.driver_status != "preliminary";
                 }
@@ -517,7 +518,9 @@ impl RedesignShell {
                     self.state.back_to_library();
                     repaint_needed = true;
                 } else if self.state.screen == RedesignScreen::Cabinet {
-                    arcade_mode = true;
+                    // Back from a search first, then out of arcade mode.
+                    arcade_mode = !self.state.cabinet.end_search();
+                    repaint_needed = true;
                 } else if self.state.screen == RedesignScreen::SoftwareLists {
                     self.state.screen = RedesignScreen::Library;
                     repaint_needed = true;

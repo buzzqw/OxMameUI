@@ -41,7 +41,7 @@ fn chosen_mame(config: &AppConfig) -> Option<&str> {
 }
 
 fn rom_folders(config: &AppConfig) -> Vec<PathBuf> {
-    let folders = config.rom_paths.iter().filter(|folder| folder.is_dir());
+    let folders = config.game_folders().filter(|folder| folder.is_dir());
     folders.cloned().collect()
 }
 
@@ -448,6 +448,26 @@ mod tests {
             assert_eq!(app.loading_stage, LoadingStage::LoadingMame);
             assert!(app.games.is_empty());
         }
+    }
+
+    #[test]
+    fn a_disk_in_the_folder_for_chds_is_found() {
+        let (_roms, mut app) = app_with("/no/such/mame", &["area51.zip"]);
+        let disks = tempfile::tempdir().unwrap();
+        std::fs::create_dir(disks.path().join("area51")).unwrap();
+        std::fs::write(disks.path().join("area51/area51.chd"), "").unwrap();
+        app.games = games(&["area51"]);
+        app.games[0].requires_chd = true;
+        app.games[0].chd_name = Some("area51".to_owned());
+        machines_were_read(&mut app);
+        app.on_refresh_clicked();
+        wait(&mut app);
+        assert_eq!(app.games[0].status, RomStatus::ChdMissing);
+
+        app.config.extra_rom_dirs = vec![disks.path().to_owned()];
+        app.on_directories_changed();
+        wait(&mut app);
+        assert_eq!(app.games[0].status, RomStatus::Available);
     }
 
     #[test]

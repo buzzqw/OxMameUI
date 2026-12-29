@@ -6,7 +6,7 @@ use super::super::widgets::section_header;
 use crate::tr;
 use eframe::egui;
 
-const KEYS: [(&str, &[(&str, &str)]); 4] = [
+const KEYS: [(&str, &[(&str, &str)]); 5] = [
     (
         "Anywhere",
         &[
@@ -32,6 +32,14 @@ const KEYS: [(&str, &[(&str, &str)]); 4] = [
     (
         "On a game's page",
         &[("← and →", "Previous or next game"), ("Esc", "Back")],
+    ),
+    (
+        "Arcade mode",
+        &[
+            ("A–Z", "Search"),
+            ("Esc", "Clear the search"),
+            ("F2 or Y", "Show favorites"),
+        ],
     ),
     (
         "Gamepad",

@@ -213,7 +213,7 @@ pub fn mame_fingerprint(config: &AppConfig) -> String {
 fn rom_fingerprint(config: &AppConfig) -> String {
     let mut hasher = DefaultHasher::new();
     let mut seen_dirs: HashSet<&Path> = HashSet::new();
-    for dir in config.rom_paths.iter().chain(config.rom_dirs.iter()) {
+    for dir in config.game_folders().chain(&config.rom_dirs) {
         if !seen_dirs.insert(dir.as_path()) {
             continue;
         }
@@ -444,6 +444,10 @@ mod tests {
         let mut changed_rom_dirs = config.clone();
         changed_rom_dirs.rom_dirs = vec![fixture.roms.parent().unwrap().join("extra")];
         assert_ne!(base, both_fingerprints(&changed_rom_dirs));
+
+        let mut with_disks = config.clone();
+        with_disks.extra_rom_dirs = changed_rom_dirs.rom_dirs;
+        assert_ne!(base, both_fingerprints(&with_disks));
     }
 
     #[cfg(unix)]

@@ -5,7 +5,7 @@
 //! or damaged file with defaults, a byte-for-byte copy is kept beside it, so
 //! the settings that were lost remain recoverable.
 
-mod file;
+pub(crate) mod file;
 
 use crate::models::AppConfig;
 use anyhow::{Context, Result};

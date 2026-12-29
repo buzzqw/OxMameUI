@@ -70,6 +70,11 @@ settings! {
 }
 
 impl AppConfig {
+    /// Where the files of games are: the folders with ROMs, then those with CHDs.
+    pub fn game_folders(&self) -> impl Iterator<Item = &PathBuf> {
+        self.rom_paths.iter().chain(&self.extra_rom_dirs)
+    }
+
     /// The MAME that is used, if one was chosen.
     pub fn mame(&self) -> Option<&MameExecutable> {
         self.mame_executables.get(self.selected_mame_index)

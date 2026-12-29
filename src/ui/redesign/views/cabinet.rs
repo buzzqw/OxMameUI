@@ -9,7 +9,7 @@ use super::detail::{animated_hue, load_game_artwork};
 use super::library::LibraryAction;
 use super::library_grid::{maker_and_year, one_line, short_title, title_card};
 use crate::app::MameApp;
-use crate::models::{Game, GameQuery, RomStatus};
+use crate::models::{Game, GameQuery, RomStatus, one_of_each};
 use crate::ui::panels::artwork_loader::{ArtworkLoader, ArtworkType};
 use crate::{tr, trf};
 use eframe::egui;
@@ -26,6 +26,8 @@ pub struct CabinetState {
     list: usize,
     position: usize,
     games_len: usize,
+    /// Which of the lists has the favorites, if there are any.
+    favorites: Option<usize>,
     /// Lists need rebuilding after favorites, history or the game list changed.
     stale: bool,
     /// The window was already full screen before arcade mode.
@@ -33,6 +35,11 @@ pub struct CabinetState {
     /// When it was last touched, or another game was last shown by itself.
     touched: Option<f64>,
     attracted: Option<f64>,
+    /// All games that can be started, which a search goes through.
+    ready: Vec<usize>,
+    /// What was typed, and what was found. Without it the list is shown.
+    search: String,
+    found: Vec<usize>,
 }
 
 struct GameList {
@@ -43,6 +50,7 @@ struct GameList {
 pub fn enter(ctx: &egui::Context, app: &MameApp, state: &mut RedesignState) {
     state.pending_open = None;
     state.cabinet.touched = None;
+    state.cabinet.search.clear();
     state.cabinet.was_fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
     build(app, &mut state.cabinet);
     // Start from the game that was highlighted.
@@ -64,13 +72,61 @@ pub fn leave(ctx: &egui::Context, state: &mut RedesignState) {
         ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(false));
     }
     state.cursor = state.cabinet.current().or(state.cursor);
+    state.cabinet.search.clear();
     state.scroll_to_cursor = true;
     state.screen = RedesignScreen::Library;
 }
 
 impl CabinetState {
     fn current(&self) -> Option<usize> {
-        self.lists.get(self.list)?.games.get(self.position).copied()
+        self.shown().get(self.position).copied()
+    }
+
+    /// The games to choose from: those that were found or those of the list.
+    fn shown(&self) -> &[usize] {
+        if self.is_searching() {
+            return &self.found;
+        }
+        (self.lists.get(self.list)).map_or(&[], |list| list.games.as_slice())
+    }
+
+    fn shows_favorites(&self) -> bool {
+        !self.is_searching() && self.favorites == Some(self.list)
+    }
+
+    /// Show the favorites or, from there, all games. The highlighted game stays
+    /// so if the other list has it. Returns whether there are favorites.
+    fn switch_favorites(&mut self) -> bool {
+        let Some(favorites) = self.favorites else {
+            return false;
+        };
+        let game = self.current();
+        self.list = if self.shows_favorites() { 0 } else { favorites };
+        self.search.clear();
+        self.highlight(game);
+        true
+    }
+
+    fn is_searching(&self) -> bool {
+        !self.search.is_empty()
+    }
+
+    /// Highlight this game if it is there, or else the first.
+    fn highlight(&mut self, game: Option<usize>) {
+        let place = |game| self.shown().iter().position(|&index| index == game);
+        self.position = game.and_then(place).unwrap_or(0);
+    }
+
+    /// Show the whole list again, at the game that was found. Returns whether
+    /// there was a search.
+    pub fn end_search(&mut self) -> bool {
+        let was_searching = self.is_searching();
+        if was_searching {
+            let game = self.current();
+            self.search.clear();
+            self.highlight(game);
+        }
+        was_searching
     }
 
     pub(crate) fn invalidate(&mut self) {
@@ -80,20 +136,16 @@ impl CabinetState {
 
 /// Every list only holds games that can be started now.
 fn build(app: &MameApp, cabinet: &mut CabinetState) {
-    let mut ready: Vec<(String, usize)> = app
-        .games
-        .iter()
-        .enumerate()
-        .filter(|(_, game)| {
-            game.status == RomStatus::Available
-                && game.requires_roms
-                && !game.is_clone
-                && game.is_game()
-                && !(app.config.preferences.modern_hide_gambling && game.is_gambling())
-                && !(app.config.preferences.modern_hide_pocket && game.is_pocket_game())
-                && game.driver_status != "preliminary"
-        })
-        .map(|(index, game)| (game.description.to_lowercase(), index))
+    let is_ready = |game: &Game| {
+        game.status == RomStatus::Available
+            && game.requires_roms
+            && game.is_game()
+            && !app.config.preferences.hides_kind(game)
+            && game.driver_status != "preliminary"
+    };
+    let mut ready: Vec<(String, usize)> = one_of_each(&app.games, is_ready)
+        .into_iter()
+        .map(|index| (app.games[index].description.to_lowercase(), index))
         .collect();
     ready.sort_unstable();
     let ready: Vec<usize> = ready.into_iter().map(|(_, index)| index).collect();
@@ -152,6 +204,9 @@ fn build(app: &MameApp, cabinet: &mut CabinetState) {
             .into_iter()
             .map(|(genre, games)| (genre.to_string(), games)),
     );
+    // Lists without games are left out, and only all games come before these.
+    cabinet.favorites = (!lists[1].1.is_empty()).then_some(usize::from(!ready.is_empty()));
+    cabinet.ready = ready;
     cabinet.lists = lists
         .into_iter()
         .filter(|(_, games)| !games.is_empty())
@@ -176,13 +231,66 @@ fn refresh(app: &MameApp, cabinet: &mut CabinetState) {
     {
         cabinet.list = index;
     }
-    if let Some(game) = previous_game
-        && let Some(position) = cabinet
-            .lists
-            .get(cabinet.list)
-            .and_then(|list| list.games.iter().position(|&index| index == game))
-    {
-        cabinet.position = position;
+    find(app, cabinet);
+    cabinet.highlight(previous_game);
+}
+
+/// Look for what was typed. Titles that begin with it come first, then those
+/// that have it further on; it can also be the maker, the year or anything the search box of the library knows.
+fn find(app: &MameApp, cabinet: &mut CabinetState) {
+    let query = GameQuery::parse(&cabinet.search, app.config.catver_ini_path.is_some());
+    let left_out = query.left_out(&app.games);
+    let game = |index: &usize| &app.games[*index];
+    let typed = cabinet.search.trim().to_lowercase();
+    let mut found = cabinet.ready.clone();
+    found.retain(|index| query.wants(game(index)) && !left_out.contains(&game(index).name));
+    found.sort_by_cached_key(|index| {
+        let title = game(index).description.to_lowercase();
+        if title.starts_with(&typed) {
+            0
+        } else if query.words.iter().all(|word| title.contains(word)) {
+            1
+        } else {
+            2
+        }
+    });
+    cabinet.found = found;
+    cabinet.position = 0;
+}
+
+/// Take over what was typed since the last frame.
+fn type_search(ctx: &egui::Context, app: &MameApp, cabinet: &mut CabinetState) {
+    let before = cabinet.search.clone();
+    let highlighted = cabinet.current();
+    ctx.input(|i| {
+        for event in &i.events {
+            match event {
+                egui::Event::Text(text) => {
+                    let text = text.chars().filter(|letter| !letter.is_control());
+                    cabinet.search.extend(text);
+                    // A space alone marks a favorite.
+                    if cabinet.search.trim().is_empty() {
+                        cabinet.search.clear();
+                    }
+                }
+                egui::Event::Key {
+                    key: egui::Key::Backspace,
+                    pressed: true,
+                    ..
+                } => {
+                    cabinet.search.pop();
+                }
+                _ => {}
+            }
+        }
+    });
+    if cabinet.search == before {
+        return;
+    }
+    find(app, cabinet);
+    // More letters lead to the best match; fewer keep what was found.
+    if cabinet.search.len() < before.len() {
+        cabinet.highlight(highlighted);
     }
 }
 
@@ -234,6 +342,11 @@ pub fn show(ctx: &egui::Context, app: &mut MameApp, state: &mut RedesignState) -
     }
     if app.running_games == 0 {
         keys(ctx, app, state, &mut action);
+        if wants_favorites(ctx) && !state.cabinet.switch_favorites() {
+            let message =
+                tr!("None is ready to play yet. Choose a game and press Space, or X on a gamepad.");
+            app.notifications.info(tr!("Favorites"), message);
+        }
     }
     attract(ctx, app, &mut state.cabinet);
     egui::CentralPanel::default()
@@ -259,6 +372,8 @@ fn attract(ctx: &egui::Context, app: &MameApp, cabinet: &mut CabinetState) {
     };
     let mut wait = due - now;
     if wait <= 0.0 {
+        // Whoever was looking for something has gone.
+        cabinet.end_search();
         if let Some(list) = cabinet.lists.get(cabinet.list) {
             let other = |position: &usize| {
                 *position != cabinet.position
@@ -278,13 +393,15 @@ fn attract(ctx: &egui::Context, app: &MameApp, cabinet: &mut CabinetState) {
 fn keys(ctx: &egui::Context, app: &MameApp, state: &mut RedesignState, action: &mut LibraryAction) {
     use egui::Key;
     let cabinet = &mut state.cabinet;
-    let Some(count) = cabinet.lists.get(cabinet.list).map(|list| list.games.len()) else {
-        return;
-    };
-    if count == 0 {
+    // While something is typed the space bar belongs to it, unlike the button
+    // of a gamepad that stands for the same key.
+    let types_space = cabinet.is_searching()
+        && ctx.input(|i| (i.events.iter()).any(|event| *event == egui::Event::Text(" ".into())));
+    type_search(ctx, app, cabinet);
+    if cabinet.lists.is_empty() {
         return;
     }
-    let last = count - 1;
+    let last = cabinet.shown().len().saturating_sub(1);
     let lists = cabinet.lists.len();
     let before = cabinet.position;
     ctx.input_mut(|i| {
@@ -319,15 +436,16 @@ fn keys(ctx: &egui::Context, app: &MameApp, state: &mut RedesignState, action: &
         }
         for (key, forward) in [(Key::ArrowLeft, false), (Key::ArrowRight, true)] {
             if i.key_pressed(key) {
-                let games = &cabinet.lists[cabinet.list].games;
-                cabinet.position = jump_letter(&app.games, games, before, forward);
+                cabinet.position = jump_letter(&app.games, cabinet.shown(), before, forward);
             }
         }
         // Shift first: a plain match ignores that it is held.
         if i.consume_key(egui::Modifiers::SHIFT, Key::Tab) {
+            cabinet.search.clear();
             cabinet.list = (cabinet.list + lists - 1) % lists;
             cabinet.position = 0;
         } else if i.consume_key(egui::Modifiers::NONE, Key::Tab) {
+            cabinet.search.clear();
             cabinet.list = (cabinet.list + 1) % lists;
             cabinet.position = 0;
         }
@@ -338,7 +456,7 @@ fn keys(ctx: &egui::Context, app: &MameApp, state: &mut RedesignState, action: &
     let (play, favorite) = ctx.input(|i| {
         (
             i.key_pressed(Key::Enter) && !held(i, Key::Enter),
-            i.key_pressed(Key::Space),
+            i.key_pressed(Key::Space) && !types_space,
         )
     });
     if play {
@@ -347,6 +465,18 @@ fn keys(ctx: &egui::Context, app: &MameApp, state: &mut RedesignState, action: &
     if favorite {
         action.toggle_favorite = app.games.get(index).map(|game| game.name.clone());
     }
+}
+
+/// F2, or Y on a gamepad, which stands for a letter that comes without a text.
+fn wants_favorites(ctx: &egui::Context) -> bool {
+    ctx.input(|i| {
+        let is_text = |event: &egui::Event| matches!(event, egui::Event::Text(_));
+        let pad = i.key_pressed(egui::Key::I)
+            && !i.modifiers.any()
+            && !held(i, egui::Key::I)
+            && !i.events.iter().any(is_text);
+        pad || (i.key_pressed(egui::Key::F2) && !held(i, egui::Key::F2))
+    })
 }
 
 /// The key press comes from holding the key down.
@@ -370,10 +500,32 @@ fn draw(
         .current()
         .and_then(|index| app.games.get(index))
     else {
+        let is_searching = state.cabinet.is_searching();
+        if is_searching {
+            let margin = 48.0 * unit;
+            let left = screen.left() + margin;
+            let header = egui::Rect::from_min_max(
+                egui::pos2(left, screen.top()),
+                egui::pos2(
+                    screen.left() + screen.width() * 0.46 - 24.0 * unit,
+                    screen.bottom(),
+                ),
+            );
+            draw_search(ui.painter(), &state.cabinet.search, header, unit);
+            let footer = egui::Rect::from_min_max(
+                egui::pos2(left, screen.bottom() - 58.0 * unit),
+                egui::pos2(screen.right() - margin, screen.bottom()),
+            );
+            draw_footer(ui, app, &state.cabinet, footer, unit);
+        }
         ui.painter().text(
             screen.center(),
             egui::Align2::CENTER_CENTER,
-            tr!("No games ready to play. Press Esc to go back."),
+            if is_searching {
+                tr!("Nothing matches")
+            } else {
+                tr!("No games ready to play. Press Esc to go back.")
+            },
             fonts::semibold(24.0 * unit),
             RedesignTokens::TEXT_SECONDARY(),
         );
@@ -403,6 +555,7 @@ fn draw(
     draw_footer(
         ui,
         app,
+        &state.cabinet,
         egui::Rect::from_min_max(
             egui::pos2(screen.left() + margin, footer),
             egui::pos2(screen.right() - margin, screen.bottom()),
@@ -445,9 +598,9 @@ fn draw_wheel(
     unit: f32,
 ) {
     let cabinet = &mut state.cabinet;
-    let list = &cabinet.lists[cabinet.list];
+    let games = cabinet.shown();
     let time = ui.style().animation_time;
-    let id = egui::Id::new(("cabinet_wheel", cabinet.list));
+    let id = egui::Id::new(("cabinet_wheel", cabinet.list, &cabinet.search));
     let center = ui
         .ctx()
         .animate_value_with_time(id, cabinet.position as f32, time);
@@ -468,7 +621,7 @@ fn draw_wheel(
         egui::vec2(rect.width() + 32.0 * unit, step * 1.15),
     );
     let radius = egui::CornerRadius::same(RedesignTokens::RADIUS_LG);
-    let chosen = list.games.get(cabinet.position);
+    let chosen = games.get(cabinet.position);
     let chosen_logo = chosen
         .and_then(|&index| app.games.get(index))
         .and_then(|game| logo(ui.ctx(), app, &mut state.artwork_loader, game));
@@ -489,7 +642,7 @@ fn draw_wheel(
         let Some(position) = (center.round() as usize).checked_add_signed(offset) else {
             continue;
         };
-        let Some(&index) = list.games.get(position) else {
+        let Some(&index) = games.get(position) else {
             continue;
         };
         let Some(game) = app.games.get(index) else {
@@ -549,20 +702,24 @@ fn draw_wheel(
             clicked = Some((position, index));
         }
     }
-    painter.text(
-        egui::pos2(rect.left(), rect.top() + 40.0 * unit),
-        egui::Align2::LEFT_TOP,
-        &list.title,
-        fonts::bold(26.0 * unit),
-        RedesignTokens::TEXT_BRIGHT(),
-    );
+    if cabinet.is_searching() {
+        draw_search(&painter, &cabinet.search, rect, unit);
+    } else {
+        painter.text(
+            egui::pos2(rect.left(), rect.top() + 40.0 * unit),
+            egui::Align2::LEFT_TOP,
+            &cabinet.lists[cabinet.list].title,
+            fonts::bold(26.0 * unit),
+            RedesignTokens::TEXT_BRIGHT(),
+        );
+    }
     painter.text(
         egui::pos2(rect.right(), rect.top() + 48.0 * unit),
         egui::Align2::RIGHT_TOP,
         trf!(
             "{} of {}",
             format_count(cabinet.position + 1),
-            format_count(list.games.len())
+            format_count(games.len())
         ),
         fonts::regular(17.0 * unit),
         RedesignTokens::TEXT_SECONDARY(),
@@ -574,6 +731,39 @@ fn draw_wheel(
         }
         cabinet.position = position;
     }
+}
+
+/// What was typed, in a box in place of the title of the list.
+fn draw_search(painter: &egui::Painter, search: &str, rect: egui::Rect, unit: f32) {
+    let area = egui::Rect::from_min_size(
+        egui::pos2(rect.left(), rect.top() + 32.0 * unit),
+        egui::vec2(rect.width() * 0.72, 46.0 * unit),
+    );
+    painter.rect(
+        area,
+        egui::CornerRadius::same(RedesignTokens::RADIUS_LG),
+        RedesignTokens::BG_RAISED(),
+        egui::Stroke::new(2.0 * unit, RedesignTokens::ACCENT()),
+        egui::StrokeKind::Inside,
+    );
+    let inside = area.shrink2(egui::vec2(16.0 * unit, 4.0 * unit));
+    let text = painter.layout_no_wrap(
+        trf!("Search: {}", search),
+        fonts::semibold(22.0 * unit),
+        RedesignTokens::TEXT_BRIGHT(),
+    );
+    let caret = 4.0 * unit;
+    // The end of a long text is where the user types.
+    let left = inside.left() - (text.size().x + caret - inside.width()).max(0.0);
+    let end = left + text.size().x + caret / 2.0;
+    let painter = painter.with_clip_rect(inside.intersect(painter.clip_rect()));
+    let top = inside.center().y - text.size().y / 2.0;
+    painter.galley(egui::pos2(left, top), text, RedesignTokens::TEXT_BRIGHT());
+    painter.vline(
+        end,
+        inside.shrink2(egui::vec2(0.0, 5.0 * unit)).y_range(),
+        egui::Stroke::new(2.0 * unit, RedesignTokens::ACCENT()),
+    );
 }
 
 fn draw_game(
@@ -695,25 +885,64 @@ fn draw_game(
     );
 }
 
-fn draw_footer(ui: &mut egui::Ui, app: &MameApp, rect: egui::Rect, unit: f32) {
-    let hints: [(&str, &str); 5] = if app.gamepad.is_connected() {
-        [
+fn draw_footer(
+    ui: &mut egui::Ui,
+    app: &MameApp,
+    cabinet: &CabinetState,
+    rect: egui::Rect,
+    unit: f32,
+) {
+    let game = cabinet.current().and_then(|index| app.games.get(index));
+    let favorite = if game.is_some_and(|game| app.config.favorite_games.contains(&game.name)) {
+        tr!("Remove from favorites")
+    } else {
+        tr!("Add to favorites")
+    };
+    let favorites = if cabinet.shows_favorites() {
+        tr!("All games")
+    } else {
+        tr!("Show favorites")
+    };
+    let hints = if cabinet.is_searching() {
+        let (play, clear) = if app.gamepad.is_connected() {
+            ("A", "B")
+        } else {
+            (tr!("Enter"), tr!("Esc"))
+        };
+        vec![(play, tr!("Play")), (clear, tr!("Clear the search"))]
+    } else if app.gamepad.is_connected() {
+        vec![
             ("A", tr!("Play")),
-            ("X", tr!("Favorite")),
+            ("X", favorite),
+            ("Y", favorites),
             ("← →", tr!("Letter")),
             (tr!("LB RB"), tr!("List")),
             ("B", tr!("Leave")),
         ]
     } else {
-        [
+        vec![
+            ("A–Z", tr!("Search")),
             (tr!("Enter"), tr!("Play")),
-            (tr!("Space"), tr!("Favorite")),
+            (tr!("Space"), favorite),
+            ("F2", favorites),
             ("← →", tr!("Letter")),
             (tr!("Tab"), tr!("List")),
             (tr!("Esc"), tr!("Leave")),
         ]
     };
     let painter = ui.painter();
+    // Long words on a narrow screen: smaller, rather than cut off.
+    let width: f32 = (hints.iter())
+        .map(|(key, what)| {
+            let size = |text: &str, font| {
+                let text = painter.layout_no_wrap(text.to_owned(), font, egui::Color32::WHITE);
+                text.size().x
+            };
+            let key = size(key, fonts::bold(14.0 * unit));
+            key + size(what, fonts::regular(15.0 * unit)) + 52.0 * unit
+        })
+        .sum();
+    let unit = unit * (rect.width() / width).min(1.0);
     let mut x = rect.left();
     for (key, what) in hints {
         let key = painter.layout_no_wrap(
@@ -754,7 +983,7 @@ mod tests {
     fn letter_list_fixture() -> (Vec<Game>, Vec<usize>) {
         let games = ["1942", "88 Games", "Asteroids", "Astro", "Bagman", "Zaxxon"]
             .iter()
-            .map(|title| game("x", title, "", ""))
+            .map(|title| game(&title.to_lowercase(), title, "", ""))
             .collect::<Vec<_>>();
         let list = (0..games.len()).collect();
         (games, list)
@@ -792,6 +1021,151 @@ mod tests {
         let _ = ctx.run(input, |ctx| attract(ctx, app, cabinet));
     }
 
+    /// Type into arcade mode; `<` stands for the key that deletes.
+    fn typed(ctx: &egui::Context, app: &MameApp, state: &mut RedesignState, text: &str) {
+        let key = |key| egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for letter in text.chars() {
+            let events = match letter {
+                '<' => vec![key(egui::Key::Backspace)],
+                ' ' => vec![key(egui::Key::Space), egui::Event::Text(" ".into())],
+                _ => vec![egui::Event::Text(letter.into())],
+            };
+            press(ctx, app, state, events);
+        }
+    }
+
+    fn press(
+        ctx: &egui::Context,
+        app: &MameApp,
+        state: &mut RedesignState,
+        events: Vec<egui::Event>,
+    ) -> LibraryAction {
+        let mut action = LibraryAction::default();
+        let input = egui::RawInput {
+            events,
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| keys(ctx, app, state, &mut action));
+        action
+    }
+
+    fn arcade() -> (egui::Context, MameApp, RedesignState) {
+        let mut app = MameApp::for_tests(Default::default());
+        (app.games, _) = letter_list_fixture();
+        app.games[0].manufacturer = "Astro Games".to_owned();
+        let mut state = RedesignState::default();
+        build(&app, &mut state.cabinet);
+        (egui::Context::default(), app, state)
+    }
+
+    #[test]
+    fn typing_in_arcade_mode_looks_for_games() {
+        let (ctx, app, mut state) = arcade();
+        typed(&ctx, &app, &mut state, "ast");
+        // Those with it in the title come before that of the maker.
+        assert_eq!(state.cabinet.shown(), [2, 3, 0]);
+        typed(&ctx, &app, &mut state, "ro g");
+        assert_eq!(state.cabinet.search, "astro g");
+        assert_eq!(state.cabinet.shown(), [0]);
+        typed(&ctx, &app, &mut state, "<<x");
+        assert_eq!(state.cabinet.current(), None);
+        typed(&ctx, &app, &mut state, "<");
+        assert_eq!(state.cabinet.shown(), [3, 0]);
+
+        // The whole list comes back at the game that was found.
+        typed(&ctx, &app, &mut state, "<<<<<");
+        assert!(!state.cabinet.is_searching());
+        assert_eq!(state.cabinet.shown().len(), 6);
+        assert_eq!(state.cabinet.current(), Some(3));
+        typed(&ctx, &app, &mut state, "ga");
+        assert_eq!(state.cabinet.shown(), [1, 0]);
+        typed(&ctx, &app, &mut state, "<<b");
+        assert_eq!(state.cabinet.shown(), [4]);
+        typed(&ctx, &app, &mut state, "<a");
+        // "Bagman" only has the letter; the others begin with it.
+        assert_eq!(state.cabinet.shown(), [2, 3, 1, 4, 5, 0]);
+        typed(&ctx, &app, &mut state, "<zax");
+        assert!(state.cabinet.end_search() && !state.cabinet.end_search());
+        assert_eq!(state.cabinet.current(), Some(5));
+    }
+
+    #[test]
+    fn the_space_bar_types_only_in_a_search() {
+        let (ctx, app, mut state) = arcade();
+        let key = egui::Event::Key {
+            key: egui::Key::Space,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let keyboard = vec![key.clone(), egui::Event::Text(" ".into())];
+        let marked = press(&ctx, &app, &mut state, keyboard.clone());
+        assert_eq!(marked.toggle_favorite.as_deref(), Some("1942"));
+        assert!(!state.cabinet.is_searching());
+
+        typed(&ctx, &app, &mut state, "88");
+        let marked = press(&ctx, &app, &mut state, keyboard);
+        assert_eq!(marked.toggle_favorite, None);
+        assert_eq!(state.cabinet.search, "88 ");
+        // A gamepad sends the key without a text.
+        let marked = press(&ctx, &app, &mut state, vec![key]);
+        assert_eq!(marked.toggle_favorite.as_deref(), Some("88 games"));
+    }
+
+    #[test]
+    fn one_key_shows_the_favorites_and_all_games_again() {
+        let (ctx, mut app, mut state) = arcade();
+        assert!(!state.cabinet.switch_favorites());
+        app.config.favorite_games = ["astro", "zaxxon"].map(String::from).into();
+        refresh(&app, &mut state.cabinet);
+        typed(&ctx, &app, &mut state, "zax");
+        assert!(state.cabinet.switch_favorites() && state.cabinet.shows_favorites());
+        assert_eq!(state.cabinet.shown(), [3, 5]);
+        assert_eq!(state.cabinet.current(), Some(5));
+        assert!(state.cabinet.switch_favorites() && !state.cabinet.shows_favorites());
+        assert_eq!(state.cabinet.shown().len(), 6);
+        assert_eq!(state.cabinet.current(), Some(5));
+
+        let pressed = |key, text: Option<&str>| {
+            let event = egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
+            let text = text.map(|text| egui::Event::Text(text.to_owned()));
+            let input = egui::RawInput {
+                events: std::iter::once(event).chain(text).collect(),
+                ..Default::default()
+            };
+            let mut wanted = false;
+            let _ = ctx.run(input, |ctx| wanted = wants_favorites(ctx));
+            wanted
+        };
+        assert!(pressed(egui::Key::F2, None));
+        // Y on a gamepad, and the letter on a keyboard.
+        assert!(pressed(egui::Key::I, None));
+        assert!(!pressed(egui::Key::I, Some("i")));
+    }
+
+    #[test]
+    fn a_search_outlives_a_rebuild_of_the_lists() {
+        let (ctx, app, mut state) = arcade();
+        typed(&ctx, &app, &mut state, "ast");
+        state.cabinet.position = 1;
+        refresh(&app, &mut state.cabinet);
+        assert_eq!(state.cabinet.shown(), [2, 3, 0]);
+        assert_eq!(state.cabinet.current(), Some(3));
+    }
+
     #[test]
     fn other_games_are_shown_only_when_nobody_touches_it() {
         let ctx = egui::Context::default();
@@ -827,6 +1201,28 @@ mod tests {
         app.config.preferences.arcade_attract = false;
         frame(&ctx, &app, &mut cabinet, 2000.0, false);
         assert_eq!(cabinet.position, second);
+    }
+
+    #[test]
+    fn arcade_mode_lists_one_version_and_can_leave_out_adult_games() {
+        let mut app = MameApp::for_tests(Default::default());
+        app.games = vec![
+            game("sfiii3", "Street Fighter III", "", ""),
+            game("sfiii3n", "Street Fighter III (NO CD)", "", ""),
+            game("strip", "Mahjong", "", ""),
+        ];
+        app.games[0].status = RomStatus::ChdMissing;
+        app.games[1].is_clone = true;
+        app.games[1].parent = Some("sfiii3".to_owned());
+        app.games[2].category = "Tabletop / Mahjong * Mature *".to_owned();
+        let all = |app: &MameApp| {
+            let mut cabinet = CabinetState::default();
+            build(app, &mut cabinet);
+            cabinet.lists[0].games.clone()
+        };
+        assert_eq!(all(&app), [2, 1]);
+        app.config.preferences.modern_hide_mature = true;
+        assert_eq!(all(&app), [1]);
     }
 
     #[test]
