@@ -23,10 +23,10 @@ To install the program itself, see [Installation](INSTALL.md).
 
 1. **OxMameUI**, which shows your games and starts them.
 2. **MAME**, the program that runs them. On Windows OxMameUI can download it; on Linux install it from your distribution.
-3. **ROMs**, the files of the games. OxMameUI includes none; the setup can
-   only fetch a few free ones from the MAME site. They must fit your MAME version: a set made for a very old or a much
-   newer MAME can have missing files. If you have none, there are
-   [free ones to test with](#free-roms-to-test-with).
+3. **ROMs**, the files of the games. OxMameUI neither includes nor downloads
+   any. They must fit your MAME version: a set made for a very old or a much newer MAME
+   can have missing files. If you have none, the MAME project offers
+   [free ones to test with](#free-roms-to-test-with) on its own site.
 
 ## Step by step: from nothing to the first game
 
