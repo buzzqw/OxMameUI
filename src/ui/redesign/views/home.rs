@@ -124,7 +124,7 @@ fn rebuild(app: &MameApp, home: &mut HomeState) {
         genres.entry(genre).or_default().push(index);
     }
     played.sort_unstable_by(|a, b| b.cmp(a));
-    favorites.sort_by_key(|&index| app.games[index].description.to_lowercase());
+    favorites.sort_by(|&left, &right| app.title_lower(left).cmp(&app.title_lower(right)));
 
     if !home.surprise || home.featured.is_none_or(|index| index >= app.games.len()) {
         home.surprise = false;

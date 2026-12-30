@@ -6,11 +6,13 @@ use super::super::state::RedesignState;
 use super::super::tokens::RedesignTokens;
 use super::super::widgets::{Fit, genre_symbol, paint_picture};
 use super::detail::load_game_artwork;
-use super::library_grid::{maker_and_year, one_line, short_title, tile_types};
+use super::library_grid::{maker_and_year, one_line, tile_types};
 use crate::app::MameApp;
-use crate::models::{Game, GameQuery, RomStatus, TileArt};
+use crate::models::query::squash;
+use crate::models::{Game, GameQuery, GameSearch, RomStatus, TileArt, search_at};
 use crate::tr;
 use eframe::egui;
+use rayon::prelude::*;
 
 const RESULTS: usize = 7;
 const ROW: f32 = 54.0;
@@ -50,30 +52,29 @@ pub enum QuickAction {
     Close,
 }
 
-/// Letters and digits alone, so that "pacman" finds "Pac-Man".
-fn squash(text: &str) -> String {
-    text.chars().filter(|c| c.is_alphanumeric()).collect()
-}
-
 /// How well a game answers the words typed: lower is better, `None` is no match.
-fn rank(game: &Game, words: &[&str], whole: &str, squashed_whole: &str) -> Option<(u8, usize)> {
-    let title = game.description.to_lowercase();
-    let squashed = squash(&title);
-    let maker = game.manufacturer.to_lowercase();
+fn rank(
+    game: &Game,
+    search: &GameSearch,
+    words: &[&str],
+    whole: &str,
+    squashed_whole: &str,
+) -> Option<(u8, usize)> {
+    let title = search.title.as_str();
     if !words.iter().all(|word| {
         title.contains(word)
-            || squashed.contains(word)
-            || game.name.contains(word)
-            || maker.contains(word)
-            || game.year == *word
+            || search.squashed_title.contains(word)
+            || search.name.contains(word)
+            || search.manufacturer.contains(word)
+            || search.year == *word
     }) {
         return None;
     }
     // The very title or set typed comes first, whatever else is true of it.
-    if game.name == whole || squash(short_title(game)).to_lowercase() == squashed_whole {
-        return Some((u8::from(game.name != whole), title.len()));
+    if search.name == whole || search.squashed_short == squashed_whole {
+        return Some((u8::from(search.name != whole), title.len()));
     }
-    let closeness = if squashed.starts_with(squashed_whole) {
+    let closeness = if search.squashed_title.starts_with(squashed_whole) {
         0
     } else if words.iter().all(|word| {
         title
@@ -95,23 +96,38 @@ fn rank(game: &Game, words: &[&str], whole: &str, squashed_whole: &str) -> Optio
 }
 
 /// The best few matches, and how many there are in all.
+#[cfg(test)]
 fn find(games: &[Game], text: &str, has_categories: bool) -> (Vec<usize>, usize) {
+    let searches: Vec<_> = games.iter().map(GameSearch::new).collect();
+    find_indexed(games, &searches, text, has_categories)
+}
+
+fn find_indexed(
+    games: &[Game],
+    searches: &[GameSearch],
+    text: &str,
+    has_categories: bool,
+) -> (Vec<usize>, usize) {
     let query = GameQuery::parse(text, has_categories);
     if query == GameQuery::default() {
         return (Vec::new(), 0);
     }
     let whole = query.words.join(" ");
     let words: Vec<&str> = query.words.iter().map(String::as_str).collect();
-    let left_out = query.left_out(games);
+    let left_out = query.left_out_indexed(games, searches);
     let squashed_whole = squash(&whole);
     let mut found: Vec<_> = games
-        .iter()
+        .par_iter()
         .enumerate()
-        .filter(|(_, game)| {
-            game.is_machine() && query.wants_kind(game) && !left_out.contains(&game.name)
+        .filter(|(index, game)| {
+            let search = search_at(games, searches, *index);
+            game.is_machine()
+                && query.wants_kind_indexed(game, &search)
+                && !left_out.contains(&game.name)
         })
         .filter_map(|(index, game)| {
-            rank(game, &words, &whole, &squashed_whole).map(|rank| (rank, index))
+            let search = search_at(games, searches, index);
+            rank(game, &search, &words, &whole, &squashed_whole).map(|rank| (rank, index))
         })
         .collect();
     let total = found.len();
@@ -173,7 +189,12 @@ pub fn show(
         return None;
     }
     if state.quick.query.as_str() != query || state.quick.games_len != app.games.len() {
-        let (results, total) = find(&app.games, query, app.config.catver_ini_path.is_some());
+        let (results, total) = find_indexed(
+            &app.games,
+            &app.search_index,
+            query,
+            app.config.catver_ini_path.is_some(),
+        );
         state.quick.results = results;
         state.quick.total = total;
         state.quick.highlighted = 0;

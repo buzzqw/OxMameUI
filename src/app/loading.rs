@@ -12,6 +12,8 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 
 /// What the thread reports. All but `Looked` are the last thing it says.
 pub enum Report {
+    /// What the startup cache had, or nothing if it is no longer usable.
+    Cache(Option<session_cache::CachedScan>),
     /// All machines of MAME, or why it could not tell.
     Machines(anyhow::Result<Vec<Game>>),
     /// How many games were looked for, and of how many.
@@ -57,19 +59,31 @@ fn read_machines(mame: &str, category_file: Option<PathBuf>) -> anyhow::Result<V
 
 impl MameApp {
     /// Show the games of the last time if nothing changed since, and read
-    /// again only what did.
+    /// again only what did. Reading and fingerprinting the cache happen on a
+    /// thread, so the window shows itself while they go on.
     pub(super) fn load_at_start(&mut self) {
-        use session_cache::CachedScan;
         if chosen_mame(&self.config).is_none() {
             return;
         }
-        let cached = (!self.config.rom_paths.is_empty())
-            .then(|| session_cache::load(&self.config))
-            .flatten();
+        if self.config.rom_paths.is_empty() {
+            self.read_mame();
+            return;
+        }
+        let config = self.config.clone();
+        self.start(LoadingStage::LoadingMame, move |sender| {
+            let _ = sender.send(Report::Cache(session_cache::load(&config)));
+        });
+    }
+
+    fn take_startup_cache(&mut self, cached: Option<session_cache::CachedScan>) {
+        use session_cache::CachedScan;
         let (cached, is_current) = match cached {
             Some(CachedScan::Complete(cached)) => (cached, true),
             Some(CachedScan::RomsChanged(cached)) if self.has_rom_folder() => (cached, false),
-            _ => return self.read_mame(),
+            _ => {
+                self.read_mame();
+                return;
+            }
         };
         self.metadata_source = Some(session_cache::mame_fingerprint(&self.config));
         self.games = cached.games;
@@ -171,6 +185,7 @@ impl MameApp {
             return true;
         }
         match end {
+            Some(Report::Cache(cached)) => self.take_startup_cache(cached),
             Some(Report::Machines(Ok(machines))) => self.take_machines(machines),
             Some(Report::Games(games)) => self.take_games(games),
             Some(Report::Machines(Err(error))) => {
@@ -287,6 +302,7 @@ impl MameApp {
                 game.category = genre.to_owned();
             }
         }
+        self.refresh_search_index();
         self.metadata_source = Some(session_cache::mame_fingerprint(&self.config));
         self.game_index_manager.mark_cache_dirty();
         self.library_changed();

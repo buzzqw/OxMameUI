@@ -59,6 +59,8 @@ pub struct MamePackage {
     pub filename: String,
     pub url: String,
     pub kind: ArchiveKind,
+    /// SHA-256 published with the release, when there is one.
+    pub sha256: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -117,6 +119,7 @@ pub struct MameVersionManager {
     versions_requested: bool,
     installed_result: Option<(String, String)>,
     installed_scanned: bool,
+    installed_rx: Option<Receiver<Vec<InstalledMame>>>,
     /// Download the newest release as soon as the list says which one it is.
     latest_wanted: bool,
 }
@@ -139,25 +142,41 @@ impl MameVersionManager {
             versions_requested: false,
             installed_result: None,
             installed_scanned: false,
+            installed_rx: None,
             latest_wanted: false,
         }
     }
 
-    /// Scan OxMameUI's own version folder once and cache the list for the UI.
+    /// Scan OxMameUI's own version folder once, on a thread of its own, and
+    /// keep the list for the UI.
     pub fn ensure_installed_scanned(&mut self) {
-        if !self.installed_scanned {
+        if !self.installed_scanned && self.installed_rx.is_none() {
             self.refresh_installed();
         }
     }
 
+    /// Ask for the installed copies again. The list arrives in `poll`.
     pub fn refresh_installed(&mut self) {
         self.installed_scanned = true;
-        self.installed = installed_versions();
+        let (sender, receiver) = mpsc::channel();
+        match std::thread::Builder::new()
+            .name("mame-installed-scan".to_owned())
+            .spawn(move || {
+                let _ = sender.send(installed_versions());
+            }) {
+            Ok(_) => self.installed_rx = Some(receiver),
+            Err(_) => self.installed_scanned = false,
+        }
+    }
+
+    pub fn is_installed_scanning(&self) -> bool {
+        self.installed_rx.is_some()
     }
 
     pub fn remove_installed(&mut self, version: &str) -> std::result::Result<(), String> {
         let root = install_root().map_err(|error| format!("{error:#}"))?;
         remove_installed_in(&root, version)?;
+        self.installed.retain(|item| item.version != version);
         self.refresh_installed();
         Ok(())
     }
@@ -317,6 +336,18 @@ impl MameVersionManager {
     /// Poll background work. Returns `(version, executable_path)` once when a
     /// version has just been installed or was already present locally.
     pub fn poll(&mut self) -> Option<(String, String)> {
+        if let Some(rx) = &self.installed_rx {
+            match rx.try_recv() {
+                Ok(installed) => {
+                    self.installed = installed;
+                    self.installed_rx = None;
+                }
+                Err(mpsc::TryRecvError::Empty) => {}
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.installed_rx = None;
+                }
+            }
+        }
         if let Some(rx) = &self.versions_rx {
             match rx.try_recv() {
                 Ok(Ok(packages)) => {
@@ -534,7 +565,7 @@ fn directory_size(path: &Path) -> u64 {
 }
 
 /// The releases that can be installed on this computer, newest first.
-fn fetch_packages() -> Result<Vec<MamePackage>> {
+pub(crate) fn fetch_packages() -> Result<Vec<MamePackage>> {
     if !cfg!(windows) {
         return fetch_arch_packages();
     }
@@ -555,13 +586,14 @@ fn windows_filenames(minor: u32, arm: bool) -> Vec<String> {
     names
 }
 
-fn windows_package(minor: u32, filename: String) -> MamePackage {
+fn windows_package(minor: u32, filename: String, sha256: Option<String>) -> MamePackage {
     MamePackage {
         version: format!("0.{minor}"),
         pkgrel: String::new(),
         url: format!("{GITHUB_DOWNLOADS}mame0{minor}/{filename}"),
         filename,
         kind: ArchiveKind::SelfExtracting,
+        sha256,
     }
 }
 
@@ -577,6 +609,8 @@ fn parse_github_releases(json: &str, arm: bool) -> Result<Vec<MamePackage>> {
     #[derive(serde::Deserialize)]
     struct Asset {
         name: String,
+        #[serde(default)]
+        digest: Option<String>,
     }
     let releases: Vec<Release> =
         serde_json::from_str(json).context("The list of MAME releases could not be read")?;
@@ -588,7 +622,13 @@ fn parse_github_releases(json: &str, arm: bool) -> Result<Vec<MamePackage>> {
             let filename = windows_filenames(minor, arm)
                 .into_iter()
                 .find(|name| release.assets.iter().any(|asset| asset.name == *name))?;
-            (minor >= MIN_SUPPORTED_MINOR).then(|| windows_package(minor, filename))
+            let sha256 = release
+                .assets
+                .iter()
+                .find(|asset| asset.name == filename)
+                .and_then(|asset| asset.digest.as_deref())
+                .and_then(crate::utils::hash::normalize);
+            (minor >= MIN_SUPPORTED_MINOR).then(|| windows_package(minor, filename, sha256))
         })
         .collect();
     packages.sort_by_key(|package| std::cmp::Reverse(version_key(&package.version)));
@@ -637,6 +677,7 @@ fn parse_arch_listing(html: &str) -> Result<Vec<MamePackage>> {
             pkgrel: pkgrel.to_string(),
             filename,
             kind,
+            sha256: None,
         };
         let kind_rank = |kind: ArchiveKind| match kind {
             ArchiveKind::Zstd => 1,
@@ -709,7 +750,7 @@ pub fn fallback_packages() -> Vec<MamePackage> {
             if cfg!(windows) {
                 let minor = version_minor(version).unwrap_or_default();
                 let suffix = if minor >= 281 { "x64" } else { "64bit" };
-                return windows_package(minor, format!("mame0{minor}b_{suffix}.exe"));
+                return windows_package(minor, format!("mame0{minor}b_{suffix}.exe"), None);
             }
             let filename = format!("mame-{version}-{pkgrel}-x86_64.pkg.tar.zst");
             MamePackage {
@@ -718,6 +759,7 @@ pub fn fallback_packages() -> Vec<MamePackage> {
                 url: format!("{ARCHIVE_BASE}{filename}"),
                 filename,
                 kind: ArchiveKind::Zstd,
+                sha256: None,
             }
         })
         .collect()
@@ -758,7 +800,13 @@ fn download_and_install_into(
     let _ = fs::remove_file(&partial);
 
     let total = http_content_length(&package.url);
-    if let Err(error) = download_file(&package.url, &partial, total, progress) {
+    if let Err(error) = download_file_verified(
+        &package.url,
+        &partial,
+        total,
+        package.sha256.as_deref(),
+        progress,
+    ) {
         let _ = fs::remove_file(&partial);
         return Err(error);
     }
@@ -1008,7 +1056,24 @@ pub(crate) fn download_file(
     total: Option<u64>,
     progress: &mut impl FnMut(u64, Option<u64>),
 ) -> Result<()> {
-    let result = download_file_inner(url, destination, total, progress);
+    download_file_verified(url, destination, total, None, progress)
+}
+
+/// Download a file and, when the source published a digest, check that it is
+/// the expected one before anyone uses it.
+pub(crate) fn download_file_verified(
+    url: &str,
+    destination: &Path,
+    total: Option<u64>,
+    sha256: Option<&str>,
+    progress: &mut impl FnMut(u64, Option<u64>),
+) -> Result<()> {
+    let result = download_file_inner(url, destination, total, progress).and_then(|()| {
+        if let Some(expected) = sha256 {
+            crate::utils::hash::verify_sha256(destination, expected)?;
+        }
+        Ok(())
+    });
     if result.is_err() {
         let _ = fs::remove_file(destination);
     }
@@ -1232,6 +1297,26 @@ mod tests {
     }
 
     #[test]
+    fn a_download_is_checked_against_its_published_digest() {
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("source.bin");
+        fs::write(&source, b"hello").unwrap();
+        let url = format!("file://{}", source.display());
+        let digest = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
+
+        let good = dir.path().join("good.part");
+        download_file_verified(&url, &good, None, Some(digest), &mut |_, _| {}).unwrap();
+        assert_eq!(fs::read(&good).unwrap(), b"hello");
+
+        let bad = dir.path().join("bad.part");
+        assert!(
+            download_file_verified(&url, &bad, None, Some(&"0".repeat(64)), &mut |_, _| {})
+                .is_err()
+        );
+        assert!(!bad.exists());
+    }
+
+    #[test]
     fn invalid_packages_are_rejected_before_touching_the_filesystem() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("root");
@@ -1340,6 +1425,7 @@ mod tests {
             filename: "mame.pkg.tar.xz".into(),
             url: format!("file://{}", archive.display()),
             kind: ArchiveKind::Xz,
+            sha256: None,
         };
         let root = dir.path().join("root");
         let result = download_and_install_into(&package, &root, &mut |_, _| {}, &mut |_| {});

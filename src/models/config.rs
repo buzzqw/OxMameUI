@@ -39,12 +39,9 @@ settings! {
         sort_column: SortColumn = Default::default(),
         sort_direction: SortDirection = Default::default(),
         default_game_properties: GameProperties = Default::default(),
-        show_filters: bool = false,
         show_rom_icons: bool = true,
         icon_size: u32 = 32,
         max_cached_icons: usize = 500,
-        use_mame_audit: bool = false,
-        assume_merged_sets: bool = false,
         game_properties_window: WindowSettings = Default::default(),
         preferences: Preferences = Default::default(),
         =>
@@ -63,9 +60,6 @@ settings! {
         favorite_games: HashSet<String>;
         game_stats: HashMap<String, GameStats>;
         game_properties: HashMap<String, GameProperties>;
-        selected_rom: Option<String>;
-        mame_audit_times: HashMap<String, String>;
-        last_directories: HashMap<String, PathBuf>;
     }
 }
 
@@ -215,7 +209,6 @@ mod tests {
             favorite_games: HashSet::from(["pacman".to_owned()]),
             game_stats: HashMap::from([("pacman".to_owned(), played)]),
             game_preferred_mame: HashMap::from([("pacman".to_owned(), 2)]),
-            last_directories: HashMap::from([("roms".to_owned(), "/games".into())]),
             ..AppConfig::default()
         };
         config.filter_settings.hide_romless_systems = false;

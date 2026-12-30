@@ -3,10 +3,12 @@ use crate::models::AppConfig;
 use crate::tr;
 use eframe::egui;
 use quick_xml::Reader;
-use quick_xml::events::{BytesStart, Event};
+use quick_xml::events::Event;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::{Arc, Mutex};
 
 const XML_CACHE_PREFIX: &str = "history_xml_";
 
@@ -33,6 +35,63 @@ impl HistoryTab {
     }
 }
 
+/// One file to look into on the reader thread.
+struct LoadTask {
+    key: String,
+    path: PathBuf,
+    rom_name: String,
+    history: bool,
+}
+
+/// All the entries of one DAT file or `history.xml`, so that selecting
+/// another game does not read and parse the whole file again.
+enum FileIndex {
+    History(HashMap<String, String>),
+    Dat(HashMap<String, String>),
+}
+
+impl FileIndex {
+    fn lookup(&self, rom_name: &str) -> Option<String> {
+        match self {
+            Self::History(entries) | Self::Dat(entries) => entries.get(rom_name).cloned(),
+        }
+    }
+}
+
+type FileCache = Arc<Mutex<HashMap<(u64, PathBuf), Arc<FileIndex>>>>;
+
+fn indexed_file(
+    cache: &FileCache,
+    generation: u64,
+    path: &Path,
+    history: bool,
+) -> Option<Arc<FileIndex>> {
+    let key = (generation, path.to_path_buf());
+    if let Some(index) = cache.lock().ok()?.get(&key) {
+        return Some(Arc::clone(index));
+    }
+    let content = read_lossy_text(path).ok()?;
+    let index = Arc::new(if history {
+        FileIndex::History(index_history_xml(&content))
+    } else {
+        FileIndex::Dat(index_dat_text(&content))
+    });
+    let mut cache = cache.lock().ok()?;
+    let entry = cache.entry(key).or_insert_with(|| Arc::clone(&index));
+    Some(Arc::clone(entry))
+}
+
+/// What the reader thread found: the key, and the text if there was one.
+struct LoadedEntry {
+    key: String,
+    text: Option<String>,
+}
+
+struct LoadedHistory {
+    id: u64,
+    entries: Vec<LoadedEntry>,
+}
+
 /// HistoryPanel displays game history and information from various DAT files
 pub struct HistoryPanel {
     cache: HashMap<String, String>,
@@ -43,6 +102,10 @@ pub struct HistoryPanel {
     loading: bool,
     active_tab: HistoryTab,
     bodies: [String; 3],
+    request: Option<Receiver<LoadedHistory>>,
+    request_id: u64,
+    file_cache: FileCache,
+    file_generation: u64,
 }
 
 impl HistoryPanel {
@@ -56,6 +119,10 @@ impl HistoryPanel {
             loading: false,
             active_tab: HistoryTab::History,
             bodies: [String::new(), String::new(), String::new()],
+            request: None,
+            request_id: 0,
+            file_cache: Arc::new(Mutex::new(HashMap::new())),
+            file_generation: 0,
         }
     }
 
@@ -82,6 +149,8 @@ impl HistoryPanel {
             ];
             self.cache.clear();
             self.misses.clear();
+            self.clear_file_cache();
+            self.cancel_loading();
         }
         if self.selected_game.as_deref() == game_name
             && self.selected_rom.as_deref() == rom_name
@@ -91,60 +160,159 @@ impl HistoryPanel {
         }
         self.selected_game = game_name.map(str::to_string);
         self.selected_rom = rom_name.map(str::to_string);
-        self.loading = true;
+        self.cancel_loading();
         for body in &mut self.bodies {
             body.clear();
         }
 
-        if let Some(rom_name) = rom_name {
-            let rom = rom_name.strip_suffix(".zip").unwrap_or(rom_name);
-            self.load_game_history(rom, config);
-        }
+        let Some(rom_name) = rom_name else {
+            return;
+        };
+        let rom_name = rom_name.strip_suffix(".zip").unwrap_or(rom_name);
+        self.start_loading(rom_name, config);
+    }
 
+    fn cancel_loading(&mut self) {
+        self.request = None;
+        self.request_id = self.request_id.wrapping_add(1);
         self.loading = false;
     }
 
-    fn load_game_history(&mut self, rom_name: &str, config: &AppConfig) {
-        if let Some(history_path) = &config.history_path {
-            self.load_history_xml(history_path, rom_name);
+    fn clear_file_cache(&mut self) {
+        self.file_generation = self.file_generation.wrapping_add(1);
+        if let Ok(mut cache) = self.file_cache.lock() {
+            cache.clear();
+        }
+    }
 
-            let exact_key = format!("{XML_CACHE_PREFIX}{rom_name}");
-            if let Some(text) = self.cache.get(&exact_key) {
-                self.bodies[HistoryTab::History.slot()] = text.clone();
+    fn start_loading(&mut self, rom_name: &str, config: &AppConfig) {
+        let sources = [
+            ("history", config.history_path.as_deref()),
+            ("mameinfo", config.mameinfo_dat_path.as_deref()),
+            ("command", config.command_dat_path.as_deref()),
+            ("hiscore", config.hiscore_dat_path.as_deref()),
+            ("gameinit", config.gameinit_dat_path.as_deref()),
+        ];
+        let mut tasks = Vec::new();
+        for (kind, path) in sources {
+            let Some(path) = path else {
+                continue;
+            };
+            let history = kind == "history";
+            let key = if history {
+                format!("{XML_CACHE_PREFIX}{rom_name}")
             } else {
-                let wanted = rom_name.to_lowercase();
-                let fallback = self.cache.iter().find_map(|(key, value)| {
-                    key.strip_prefix(XML_CACHE_PREFIX)
-                        .filter(|cached_rom| cached_rom.to_lowercase() == wanted)
-                        .map(|_| value.clone())
-                });
-                if let Some(text) = fallback {
-                    self.bodies[HistoryTab::History.slot()] = text;
-                }
+                format!("{kind}_{rom_name}")
+            };
+            if self.cache.contains_key(&key) || self.misses.contains(&key) || !path.exists() {
+                continue;
+            }
+            tasks.push(LoadTask {
+                key,
+                path: path.to_path_buf(),
+                rom_name: rom_name.to_owned(),
+                history,
+            });
+        }
+        self.apply_cached_bodies(rom_name);
+        if tasks.is_empty() {
+            self.loading = false;
+            return;
+        }
+        self.loading = true;
+        self.request_id = self.request_id.wrapping_add(1);
+        let id = self.request_id;
+        let generation = self.file_generation;
+        let file_cache = Arc::clone(&self.file_cache);
+        let (sender, receiver) = mpsc::channel();
+        let _ = std::thread::Builder::new()
+            .name("history-read".to_owned())
+            .spawn(move || {
+                let entries: Vec<LoadedEntry> = tasks
+                    .into_iter()
+                    .map(|task| {
+                        let text = indexed_file(&file_cache, generation, &task.path, task.history)
+                            .and_then(|index| index.lookup(&task.rom_name));
+                        if text.is_none() {
+                            // Keep the error visible for an unreadable file.
+                            if let Err(error) = std::fs::metadata(&task.path) {
+                                eprintln!("Error reading {}: {:?}", task.path.display(), error);
+                            }
+                        }
+                        LoadedEntry {
+                            key: task.key,
+                            text,
+                        }
+                    })
+                    .collect();
+                let _ = sender.send(LoadedHistory { id, entries });
+            });
+        self.request = Some(receiver);
+    }
+
+    /// Take what the reader thread found, without waiting for it.
+    fn follow(&mut self) {
+        let Some(receiver) = &self.request else {
+            return;
+        };
+        let loaded = match receiver.try_recv() {
+            Ok(loaded) => loaded,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => {
+                self.request = None;
+                self.loading = false;
+                return;
+            }
+        };
+        if loaded.id != self.request_id {
+            return;
+        }
+        self.request = None;
+        self.loading = false;
+        for entry in loaded.entries {
+            if let Some(text) = entry.text {
+                self.cache.insert(entry.key, text);
+            } else {
+                self.misses.insert(entry.key);
+            }
+        }
+        if let Some(rom_name) = self.selected_rom.as_deref() {
+            let rom_name = rom_name.strip_suffix(".zip").unwrap_or(rom_name).to_owned();
+            self.apply_cached_bodies(&rom_name);
+        }
+    }
+
+    fn apply_cached_bodies(&mut self, rom_name: &str) {
+        let exact_key = format!("{XML_CACHE_PREFIX}{rom_name}");
+        if let Some(text) = self.cache.get(&exact_key) {
+            self.bodies[HistoryTab::History.slot()] = text.clone();
+        } else {
+            let wanted = rom_name.to_lowercase();
+            let fallback = self.cache.iter().find_map(|(key, value)| {
+                key.strip_prefix(XML_CACHE_PREFIX)
+                    .filter(|cached_rom| cached_rom.to_lowercase() == wanted)
+                    .map(|_| value.clone())
+            });
+            if let Some(text) = fallback {
+                self.bodies[HistoryTab::History.slot()] = text;
             }
         }
 
-        if let Some(mameinfo_path) = &config.mameinfo_dat_path
-            && let Some(text) = self.load_dat_file(mameinfo_path, rom_name, "mameinfo")
-        {
-            self.bodies[HistoryTab::MameInfo.slot()] = text;
-        }
+        self.bodies[HistoryTab::MameInfo.slot()] = self
+            .cache
+            .get(&format!("mameinfo_{rom_name}"))
+            .cloned()
+            .unwrap_or_default();
 
         let mut combined = String::new();
-        if let Some(command_path) = &config.command_dat_path
-            && let Some(text) = self.load_dat_file(command_path, rom_name, "command")
-        {
-            append_section(&mut combined, tr!("Commands"), &text);
+        if let Some(text) = self.cache.get(&format!("command_{rom_name}")) {
+            append_section(&mut combined, tr!("Commands"), text);
         }
-        if let Some(hiscore_path) = &config.hiscore_dat_path
-            && let Some(text) = self.load_dat_file(hiscore_path, rom_name, "hiscore")
-        {
-            append_section(&mut combined, tr!("High Score Info"), &text);
+        if let Some(text) = self.cache.get(&format!("hiscore_{rom_name}")) {
+            append_section(&mut combined, tr!("High Score Info"), text);
         }
-        if let Some(gameinit_path) = &config.gameinit_dat_path
-            && let Some(text) = self.load_dat_file(gameinit_path, rom_name, "gameinit")
-        {
-            append_section(&mut combined, tr!("Game Init Info"), &text);
+        if let Some(text) = self.cache.get(&format!("gameinit_{rom_name}")) {
+            append_section(&mut combined, tr!("Game Init Info"), text);
         }
         self.bodies[HistoryTab::Other.slot()] = combined;
     }
@@ -156,6 +324,7 @@ impl HistoryPanel {
     /// Show history in the redesign detail page without nesting another
     /// scrolling text editor inside the page scroll area.
     pub fn show_redesign_reader(&mut self, ui: &mut egui::Ui, min_body_height: f32) {
+        self.follow();
         ui.label(
             egui::RichText::new(tr!("Game Information"))
                 .size(18.0)
@@ -183,6 +352,8 @@ impl HistoryPanel {
         ui.scope(|ui| {
             ui.set_min_height(min_body_height.max(160.0));
             if self.loading {
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(30));
                 ui.centered_and_justified(|ui| {
                     ui.label(tr!("Loading history data..."));
                 });
@@ -227,62 +398,14 @@ impl HistoryPanel {
         });
     }
 
-    fn load_history_xml(&mut self, path: &Path, rom_name: &str) {
-        let cache_key = format!("{XML_CACHE_PREFIX}{rom_name}");
-        if self.cache.contains_key(&cache_key) || self.misses.contains(&cache_key) || !path.exists()
-        {
-            return;
-        }
-
-        match read_lossy_text(path) {
-            Ok(content) => {
-                if let Some(entry) = extract_history_entry(&content, rom_name) {
-                    self.cache.insert(cache_key, entry);
-                } else {
-                    self.misses.insert(cache_key);
-                }
-            }
-            Err(error) => {
-                eprintln!("Error reading history.xml: {:?}", error);
-                self.misses.insert(cache_key);
-            }
-        }
-    }
-
-    fn load_dat_file(&mut self, path: &Path, rom_name: &str, dat_type: &str) -> Option<String> {
-        let cache_key = format!("{dat_type}_{rom_name}");
-        if let Some(cached) = self.cache.get(&cache_key) {
-            return Some(cached.clone());
-        }
-        if self.misses.contains(&cache_key) || !path.exists() {
-            return None;
-        }
-
-        match read_lossy_text(path) {
-            Ok(content) => {
-                if let Some(text) = extract_dat_text(&content, rom_name) {
-                    self.cache.insert(cache_key, text.clone());
-                    Some(text)
-                } else {
-                    self.misses.insert(cache_key);
-                    None
-                }
-            }
-            Err(error) => {
-                eprintln!("Error reading {}: {:?}", dat_type, error);
-                self.misses.insert(cache_key);
-                None
-            }
-        }
-    }
-
     /// Clear the cache (useful when files are updated)
     pub fn clear_cache(&mut self) {
         self.cache.clear();
         self.misses.clear();
+        self.clear_file_cache();
         self.selected_game = None;
         self.selected_rom = None;
-        self.loading = false;
+        self.cancel_loading();
         for body in &mut self.bodies {
             body.clear();
         }
@@ -299,47 +422,71 @@ fn append_section(out: &mut String, heading: &str, body: &str) {
     out.push_str(body);
 }
 
-fn has_name_attribute(tag: &BytesStart<'_>, wanted: &str) -> bool {
-    let name = tag.try_get_attribute("name").ok().flatten();
-    name.is_some_and(|name| *name.value == *wanted.as_bytes())
-}
-
-/// What `history.xml` tells of a game. An entry first names the machines and
-/// the software it is about, and has its text after that.
-fn extract_history_entry(content: &str, rom_name: &str) -> Option<String> {
+/// All the histories of `history.xml`, by the machine or software they are
+/// about. The file names several entries in each text.
+fn index_history_xml(content: &str) -> HashMap<String, String> {
+    let mut entries: HashMap<String, String> = HashMap::new();
     let mut reader = Reader::from_str(content);
+    let mut names: Vec<String> = Vec::new();
     let mut is_about_game = false;
     loop {
         let tag = match reader.read_event() {
             Ok(Event::Start(tag) | Event::Empty(tag)) => tag,
-            Ok(Event::Eof) => return None,
+            Ok(Event::Eof) => break,
             Ok(_) => continue,
             Err(error) => {
                 let place = reader.error_position();
                 eprintln!("history.xml is damaged at byte {place}: {error}");
-                return None;
+                break;
             }
         };
         match tag.name().as_ref() {
-            b"entry" => is_about_game = false,
-            b"system" | b"item" => is_about_game |= has_name_attribute(&tag, rom_name),
+            b"entry" => {
+                names.clear();
+                is_about_game = false;
+            }
+            b"system" | b"item" => {
+                if let Some(attribute) = tag.try_get_attribute("name").ok().flatten()
+                    && let Ok(name) = std::str::from_utf8(attribute.value.as_ref())
+                {
+                    names.push(name.to_owned());
+                    is_about_game = true;
+                }
+            }
             b"text" if is_about_game => {
-                let text = reader.read_text(tag.name()).ok()?;
-                let text = text.decode().ok()?;
-                let text = quick_xml::escape::unescape(&text).unwrap_or(text.clone());
+                let Ok(text) = reader.read_text(tag.name()) else {
+                    continue;
+                };
+                let Ok(text) = text.decode() else {
+                    continue;
+                };
+                let text = quick_xml::escape::unescape(&text).unwrap_or_else(|_| text.clone());
                 // What follows tells how to contribute to the file.
-                let text = text.split("-CONTRIBUTE-").next()?.trim();
+                let text = text.split("-CONTRIBUTE-").next().unwrap_or("").trim();
                 if !text.is_empty() {
-                    return Some(text.to_owned());
+                    for name in &names {
+                        entries
+                            .entry(name.clone())
+                            .or_insert_with(|| text.to_owned());
+                    }
                 }
             }
             _ => {}
         }
     }
+    entries
+}
+
+/// What `history.xml` tells of a game. An entry first names the machines and
+/// the software it is about, and has its text after that.
+#[cfg(test)]
+fn extract_history_entry(content: &str, rom_name: &str) -> Option<String> {
+    index_history_xml(content).remove(rom_name)
 }
 
 /// Start of the entry for a set. One `$info=` line may name several sets, and
 /// a name may be the beginning of another one.
+#[cfg(test)]
 fn find_info_entry(content: &str, rom_name: &str) -> Option<usize> {
     for (start, marker) in content.match_indices("$info=") {
         let rest = &content[start + marker.len()..];
@@ -354,9 +501,7 @@ fn find_info_entry(content: &str, rom_name: &str) -> Option<usize> {
     None
 }
 
-fn extract_dat_text(content: &str, rom_name: &str) -> Option<String> {
-    let start = find_info_entry(content, rom_name)?;
-    let from_entry = &content[start..];
+fn dat_entry_body(from_entry: &str) -> Option<String> {
     let newline = from_entry.find('\n');
     let entry_end = newline.map_or(from_entry.len(), |newline| {
         let after_info = &from_entry[newline + 1..];
@@ -408,6 +553,34 @@ fn extract_dat_text(content: &str, rom_name: &str) -> Option<String> {
     None
 }
 
+/// All the entries of a DAT file, by each set name in its `$info=` lines.
+fn index_dat_text(content: &str) -> HashMap<String, String> {
+    let mut entries = HashMap::new();
+    for (start, marker) in content.match_indices("$info=") {
+        let rest = &content[start + marker.len()..];
+        let Some(names) = rest.lines().next() else {
+            continue;
+        };
+        let Some(body) = dat_entry_body(&content[start..]) else {
+            continue;
+        };
+        for name in names.split(',') {
+            let name = name.trim();
+            if !name.is_empty() {
+                entries
+                    .entry(name.to_owned())
+                    .or_insert_with(|| body.clone());
+            }
+        }
+    }
+    entries
+}
+
+#[cfg(test)]
+fn extract_dat_text(content: &str, rom_name: &str) -> Option<String> {
+    index_dat_text(content).remove(rom_name)
+}
+
 fn read_lossy_text(path: &Path) -> std::io::Result<String> {
     let bytes = fs::read(path)?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
@@ -426,6 +599,12 @@ mod tests {
             config: &AppConfig,
         ) {
             self.set_selected_game_ref(game_name.as_deref(), rom_name.as_deref(), config);
+            let start = std::time::Instant::now();
+            while self.loading {
+                self.follow();
+                std::thread::sleep(std::time::Duration::from_millis(1));
+                assert!(start.elapsed() < std::time::Duration::from_secs(10));
+            }
         }
     }
 
@@ -518,6 +697,31 @@ Edit this entry</text></entry>
 
         panel.set_selected_game(Some("pacman".into()), Some("pacman".into()), &config);
         assert_eq!(panel.bodies[0], "PACMAN HISTORY");
+    }
+
+    #[test]
+    fn one_pass_indexes_all_entries_of_the_files() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let config = history_config(directory.path());
+        let mut panel = HistoryPanel::new();
+        panel.set_selected_game(Some("pacman".into()), Some("pacman".into()), &config);
+        panel.set_selected_game(Some("galaga".into()), Some("galaga".into()), &config);
+        assert_eq!(panel.bodies[0], "GALAGA HISTORY");
+        // Both texts came from the same parsed history.xml.
+        assert_eq!(
+            panel.cache.get("history_xml_pacman").map(String::as_str),
+            Some("PACMAN HISTORY")
+        );
+        assert_eq!(
+            panel.cache.get("history_xml_galaga").map(String::as_str),
+            Some("GALAGA HISTORY")
+        );
+
+        let dat = "$info=first\nA\n$info=second,third\nB\n";
+        let index = super::index_dat_text(dat);
+        assert_eq!(index.get("first").map(String::as_str), Some("A"));
+        assert_eq!(index.get("second").map(String::as_str), Some("B"));
+        assert_eq!(index.get("third").map(String::as_str), Some("B"));
     }
 
     #[test]

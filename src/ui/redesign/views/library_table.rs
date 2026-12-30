@@ -457,6 +457,7 @@ pub fn rebuild_table_rows(app: &MameApp, state: &mut RedesignState) {
     sort_table_rows(
         &mut rows,
         &app.games,
+        &app.search_index,
         app.config.sort_column,
         app.config.sort_direction,
     );
@@ -546,6 +547,7 @@ pub fn shows_latest_first(state: &RedesignState) -> bool {
 fn sort_table_rows(
     rows: &mut Vec<TableRow>,
     games: &[Game],
+    searches: &[crate::models::GameSearch],
     column: SortColumn,
     direction: SortDirection,
 ) {
@@ -560,21 +562,32 @@ fn sort_table_rows(
         families.push(vec![row]);
     }
 
-    // Build each family's key once: lowercasing inside the comparison would
-    // allocate hundreds of thousands of strings for a full library.
-    let mut decorated: Vec<(Option<RowSortKey>, Vec<TableRow>)> =
+    // Each family's key borrows the prepared texts, so sorting a full library
+    // neither lowercases nor allocates.
+    let fallback;
+    let searches = if searches.len() == games.len() {
+        searches
+    } else {
+        fallback = games
+            .iter()
+            .map(crate::models::GameSearch::new)
+            .collect::<Vec<_>>();
+        &fallback
+    };
+    let mut decorated: Vec<(Option<RowSortKey<'_>>, Vec<TableRow>)> =
         Vec::with_capacity(families.len());
     for family in families {
-        let key = family
-            .first()
-            .and_then(|row| row_game(games, row))
-            .map(|game| RowSortKey::new(game, column));
+        let key = family.first().and_then(|row| {
+            let index = row_index(row);
+            let search = searches.get(index)?;
+            row_game(games, row).map(|game| RowSortKey::new(game, search, column))
+        });
         decorated.push((key, family));
     }
     decorated.sort_by(|(left, _), (right, _)| match (left, right) {
         (Some(left), Some(right)) => left
             .compare(right, column, direction)
-            .then_with(|| left.title.cmp(&right.title)),
+            .then_with(|| left.title.cmp(right.title)),
         (Some(_), None) => Ordering::Less,
         (None, Some(_)) => Ordering::Greater,
         (None, None) => Ordering::Equal,
@@ -606,15 +619,15 @@ fn rom_status_rank(status: crate::models::RomStatus) -> u8 {
     }
 }
 
-struct RowSortKey {
+struct RowSortKey<'a> {
     year: Option<u16>,
     rank: u8,
-    text: String,
-    title: String,
+    text: &'a str,
+    title: &'a str,
 }
 
-impl RowSortKey {
-    fn new(game: &Game, column: SortColumn) -> Self {
+impl<'a> RowSortKey<'a> {
+    fn new(game: &Game, search: &'a crate::models::GameSearch, column: SortColumn) -> Self {
         Self {
             year: if column == SortColumn::Year {
                 game.year.trim().parse().ok()
@@ -627,11 +640,11 @@ impl RowSortKey {
                 0
             },
             text: match column {
-                SortColumn::Manufacturer => game.manufacturer.to_lowercase(),
-                SortColumn::Category => game.category.to_lowercase(),
-                _ => String::new(),
+                SortColumn::Manufacturer => search.manufacturer.as_str(),
+                SortColumn::Category => search.category.as_str(),
+                _ => "",
             },
-            title: game.description.to_lowercase(),
+            title: search.title.as_str(),
         }
     }
 
@@ -648,9 +661,9 @@ impl RowSortKey {
                 (None, Some(_)) => Ordering::Greater,
                 (None, None) => Ordering::Equal,
             },
-            SortColumn::Name => oriented(self.title.cmp(&other.title)),
+            SortColumn::Name => oriented(self.title.cmp(other.title)),
             SortColumn::Status => oriented(self.rank.cmp(&other.rank)),
-            SortColumn::Manufacturer | SortColumn::Category => oriented(self.text.cmp(&other.text)),
+            SortColumn::Manufacturer | SortColumn::Category => oriented(self.text.cmp(other.text)),
         }
     }
 }
@@ -1435,13 +1448,15 @@ mod tests {
             RedesignCollection::AllGames,
             true,
         );
-        sort_table_rows(&mut rows, games, column, direction);
+        let searches: Vec<_> = games.iter().map(crate::models::GameSearch::new).collect();
+        sort_table_rows(&mut rows, games, &searches, column, direction);
         rows
     }
 
     fn filtered_games(games: &[Game], filters: &FilterSettings) -> Vec<usize> {
+        let searches: Vec<_> = games.iter().map(crate::models::GameSearch::new).collect();
         let mut manager = GameIndexManager::new();
-        manager.update_filtered_games_cache(games, filters);
+        manager.update_filtered_games_cache(games, &searches, filters);
         manager.get_filtered_games().to_vec()
     }
 

@@ -13,6 +13,8 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
+use std::thread::JoinHandle;
 use toml::{Table, Value};
 
 const CONFIG_FILE: &str = "config.toml";
@@ -48,13 +50,118 @@ pub fn load_config() -> LoadedConfig {
     )
 }
 
-pub fn save_config(config: &AppConfig) -> Result<()> {
-    save_config_to(&config_path()?, config)
-}
-
+#[cfg(test)]
 fn save_config_to(path: &Path, config: &AppConfig) -> Result<()> {
     file::replace(path, &toml::to_string_pretty(config)?)
         .with_context(|| format!("{} could not be written", path.display()))
+}
+
+enum SaverMessage {
+    Save(PathBuf, String),
+    Flush(SyncSender<()>),
+    Stop,
+}
+
+/// Writes settings on a thread of its own, so saving never waits for the disk
+/// in the middle of the interface. Only the newest write still waiting is kept.
+#[derive(Default)]
+pub struct ConfigSaver {
+    sender: Option<Sender<SaverMessage>>,
+    worker: Option<JoinHandle<()>>,
+}
+
+impl ConfigSaver {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Write these settings as soon as the worker can. Fast enough to be
+    /// called for a click; the disk work happens beside the window.
+    pub fn save(&mut self, config: &AppConfig) -> Result<()> {
+        let path = config_path()?;
+        let text = toml::to_string_pretty(config)?;
+        self.queue(path, text)
+    }
+
+    fn queue(&mut self, path: PathBuf, text: String) -> Result<()> {
+        if self.sender.is_none() {
+            let (sender, receiver) = channel();
+            let worker = std::thread::Builder::new()
+                .name("config-save".to_owned())
+                .spawn(move || saver_worker(receiver))
+                .context("The thread that saves the settings could not start")?;
+            self.sender = Some(sender);
+            self.worker = Some(worker);
+        }
+        self.sender
+            .as_ref()
+            .context("The thread that saves the settings is not running")?
+            .send(SaverMessage::Save(path, text))
+            .map_err(|_| anyhow::anyhow!("The thread that saves the settings stopped"))
+    }
+
+    /// Wait until everything saved so far is on the disk.
+    pub fn flush(&mut self) {
+        let Some(sender) = &self.sender else {
+            return;
+        };
+        let (done, wait) = sync_channel(1);
+        if sender.send(SaverMessage::Flush(done)).is_ok() {
+            let _ = wait.recv();
+        }
+    }
+}
+
+impl Drop for ConfigSaver {
+    fn drop(&mut self) {
+        if let Some(sender) = self.sender.take() {
+            let _ = sender.send(SaverMessage::Stop);
+        }
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
+fn saver_worker(receiver: Receiver<SaverMessage>) {
+    let mut pending: Option<(PathBuf, String)> = None;
+    loop {
+        match receiver.recv() {
+            Ok(SaverMessage::Save(path, text)) => {
+                pending = Some((path, text));
+                while let Ok(message) = receiver.try_recv() {
+                    match message {
+                        SaverMessage::Save(path, text) => pending = Some((path, text)),
+                        SaverMessage::Flush(done) => {
+                            write_pending(&mut pending);
+                            let _ = done.send(());
+                        }
+                        SaverMessage::Stop => {
+                            write_pending(&mut pending);
+                            return;
+                        }
+                    }
+                }
+            }
+            Ok(SaverMessage::Flush(done)) => {
+                write_pending(&mut pending);
+                let _ = done.send(());
+            }
+            Ok(SaverMessage::Stop) | Err(_) => {
+                write_pending(&mut pending);
+                return;
+            }
+        }
+    }
+}
+
+fn write_pending(pending: &mut Option<(PathBuf, String)>) {
+    let Some((path, text)) = pending.take() else {
+        return;
+    };
+    if let Err(error) = file::replace(&path, &text) {
+        eprintln!("The settings could not be saved: {error}");
+    }
 }
 
 fn config_path() -> Result<PathBuf> {
@@ -356,6 +463,13 @@ const RETIRED_SETTINGS: &[&str] = &[
     "preferences.version_mismatch_warning",
     "preferences.visible_columns",
     "preferences.vsync",
+    // Settings of old interfaces and choices that no longer read anything.
+    "show_filters",
+    "use_mame_audit",
+    "assume_merged_sets",
+    "selected_rom",
+    "mame_audit_times",
+    "last_directories",
 ];
 
 fn is_retired(name: &str) -> bool {
@@ -1127,6 +1241,22 @@ mod tests {
         let preferences = table_at(&mut stored, &["preferences"]);
         preferences.insert("ui_shell".into(), "LegacyDock".into());
         preferences.insert("use_dock_layout".into(), true.into());
+        for retired in [
+            ("show_filters", true.into()),
+            ("use_mame_audit", true.into()),
+            ("assume_merged_sets", true.into()),
+            ("selected_rom", "pacman".into()),
+        ] {
+            stored.insert(retired.0.into(), retired.1);
+        }
+        stored.insert(
+            "last_directories".into(),
+            Value::Table(Table::from_iter([("roms".to_owned(), "/games".into())])),
+        );
+        stored.insert(
+            "mame_audit_times".into(),
+            Value::Table(Table::from_iter([("pacman".to_owned(), "2026".into())])),
+        );
         table_at(&mut stored, &["default_game_properties", "miscellaneous"])
             .insert("offscreen_reload".into(), true.into());
         table_at(&mut stored, &["game_properties", "pacman", "miscellaneous"])
@@ -1136,5 +1266,22 @@ mod tests {
 
         assert!(parsed.is_exact(), "{:?}", parsed.unknown);
         assert_eq!(canonical(&parsed.config), canonical(&original));
+    }
+
+    #[test]
+    fn the_background_saver_keeps_the_newest_settings_and_flushes_them() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("config.toml");
+        let mut saver = ConfigSaver::new();
+        saver.queue(path.clone(), "first = 1\n".to_owned()).unwrap();
+        saver
+            .queue(path.clone(), "second = 2\n".to_owned())
+            .unwrap();
+        saver.flush();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "second = 2\n");
+
+        saver.queue(path.clone(), "third = 3\n".to_owned()).unwrap();
+        drop(saver);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "third = 3\n");
     }
 }

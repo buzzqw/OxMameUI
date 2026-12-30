@@ -12,23 +12,29 @@ use std::io::{BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
 const PROGETTO: &str = "https://www.progettosnaps.net";
+
+/// Largest support file taken out of a downloaded archive.
+const LARGEST_SUPPORT_ENTRY: u64 = 512 * 1024 * 1024;
 const ANTOPISA: &str = "https://raw.githubusercontent.com/AntoPISA/MAME_SupportFiles/main";
 const MAMEINFO_LIST: &str = "https://api.github.com/repos/MASHinfo/mameinfo/contents/download";
 const MAMEINFO_FILES: &str = "https://raw.githubusercontent.com/MASHinfo/mameinfo/main/download";
 /// Copies of Pugsy's cheat collection, whose own site refuses programs, with
 /// their size. The first two are the same file; the last is an older one.
-const CHEAT_PACKS: [(&str, u64); 3] = [
+const CHEAT_PACKS: [(&str, u64, Option<&str>); 3] = [
     (
         "https://raw.githubusercontent.com/buzzqw/OxMameUI/v1.0.14/tests/cheat.7z",
         3_931_509,
+        Some("fa979a25c0c9db737a75b60f4ee2ab698bf8d8c2bc1fc44a7362467ed941e7df"),
     ),
     (
         "https://media.githubusercontent.com/media/Manic-EMU/ManicEMU/13e9cffe7b69d7f4b16bef175badbb63df9aad47/System.core/Libretro/system/mame/cheat/cheat.7z",
         3_931_509,
+        Some("fa979a25c0c9db737a75b60f4ee2ab698bf8d8c2bc1fc44a7362467ed941e7df"),
     ),
     (
         "https://media.githubusercontent.com/media/douglaslassance/mame-setup/72ab5002f7718baedd45952196facbd28fa691de/cheat/cheat.7z",
         3_732_950,
+        None,
     ),
 ];
 
@@ -396,15 +402,21 @@ fn entry_named(entry: &str, wanted: &str) -> bool {
 
 /// Save the first pack that downloads whole as `cheat.7z`, the name MAME wants.
 fn download_cheats(
-    packs: &[(&str, u64)],
+    packs: &[(&str, u64, Option<&str>)],
     folder: &Path,
     progress: &mut impl FnMut(String, u64, Option<u64>),
 ) -> Result<()> {
     let partial = folder.join(format!("cheat.7z.part-{}", unique_suffix()));
     let mut last_error = None;
-    for (url, size) in packs {
+    for (url, size, sha256) in packs {
         let result = download_raw(url, &partial, progress, crate::tr!("Downloading cheats"))
             .and_then(|()| check_7z(&partial, *size))
+            .and_then(|()| {
+                if let Some(expected) = sha256 {
+                    crate::utils::hash::verify_sha256(&partial, expected)?;
+                }
+                Ok(())
+            })
             .and_then(|()| media_packs::replace_file(&partial, &folder.join("cheat.7z")));
         match result {
             Ok(()) => return Ok(()),
@@ -508,7 +520,14 @@ fn extract_entry_from_zip(
     let index = found.ok_or_else(|| {
         anyhow::anyhow!("The requested file was not found in {}", archive.display())
     })?;
-    let mut entry = zip.by_index(index)?;
+    let entry = zip.by_index(index)?;
+    if entry.size() > LARGEST_SUPPORT_ENTRY {
+        bail!(
+            "{} contains a file larger than {} MB",
+            archive.display(),
+            LARGEST_SUPPORT_ENTRY / (1024 * 1024)
+        );
+    }
     let partial = destination.with_extension(format!(
         "{}.part-{}",
         destination
@@ -519,7 +538,10 @@ fn extract_entry_from_zip(
     ));
     let mut output = BufWriter::new(File::create(&partial)?);
     let copy_result = (|| -> Result<()> {
-        std::io::copy(&mut entry, &mut output)?;
+        let copied = std::io::copy(&mut entry.take(LARGEST_SUPPORT_ENTRY + 1), &mut output)?;
+        if copied > LARGEST_SUPPORT_ENTRY {
+            bail!("Archive entry is larger than the allowed size");
+        }
         output.flush()?;
         Ok(())
     })();
@@ -624,9 +646,9 @@ mod tests {
         let good = file("good", b"7z\xbc\xaf\x27\x1cdata");
         let folder = dir.path().join("cheat");
         let packs = [
-            (page.as_str(), 22),
-            (short.as_str(), 10),
-            (good.as_str(), 10),
+            (page.as_str(), 22, None),
+            (short.as_str(), 10, None),
+            (good.as_str(), 10, None),
         ];
 
         assert!(download_cheats(&packs[..2], &folder, &mut |_, _, _| {}).is_err());

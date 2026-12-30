@@ -12,11 +12,11 @@ pub use config::*;
 pub use filters::*;
 pub use game::*;
 pub use game_properties::*;
-pub use query::GameQuery;
+pub use query::{GameQuery, GameSearch, search_at};
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-use tables::settings;
+use tables::{choices, settings};
 
 /// How far the list of games is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -88,6 +88,7 @@ settings! {
         modern_show_set: bool = true,
 
         performance: PerformanceSettings = PerformanceSettings::default(),
+        gamepad: GamepadSettings = GamepadSettings::default(),
     }
 
     PerformanceSettings {
@@ -95,6 +96,72 @@ settings! {
         auto_mame_performance: bool = true,
         /// Read the icons of games when they come into view.
         enable_lazy_icons: bool = true,
+    }
+
+    /// What each button of a gamepad does in the interface.
+    GamepadSettings {
+        south: GamepadAction = GamepadAction::Enter,
+        east: GamepadAction = GamepadAction::Escape,
+        west: GamepadAction = GamepadAction::Favorite,
+        north: GamepadAction = GamepadAction::Info,
+        start: GamepadAction = GamepadAction::ArcadeMode,
+        mode: GamepadAction = GamepadAction::ArcadeMode,
+        left_bumper: GamepadAction = GamepadAction::PreviousList,
+        right_bumper: GamepadAction = GamepadAction::NextList,
+        left_trigger: GamepadAction = GamepadAction::PageUp,
+        right_trigger: GamepadAction = GamepadAction::PageDown,
+        left_thumb: GamepadAction = GamepadAction::None,
+        right_thumb: GamepadAction = GamepadAction::None,
+        dpad_up: GamepadAction = GamepadAction::Up,
+        dpad_down: GamepadAction = GamepadAction::Down,
+        dpad_left: GamepadAction = GamepadAction::Left,
+        dpad_right: GamepadAction = GamepadAction::Right,
+    }
+}
+
+choices! {
+    /// What a gamepad button does in the interface.
+    GamepadAction {
+        Enter = "enter", "Enter (play or open)";
+        Escape = "escape", "Back";
+        Favorite = "favorite", "Favourite";
+        Info = "info", "Details";
+        ArcadeMode = "arcade", "Arcade mode";
+        PreviousList = "previous_list", "Previous list";
+        NextList = "next_list", "Next list";
+        PageUp = "page_up", "Page up";
+        PageDown = "page_down", "Page down";
+        Up = "up", "Up";
+        Down = "down", "Down";
+        Left = "left", "Left";
+        Right = "right", "Right";
+        #[default]
+        None = "none", "Not assigned";
+    }
+}
+
+impl GamepadSettings {
+    /// Every button, its name, and what it does. The interface draws one row
+    /// for each.
+    pub fn rows(&mut self) -> [(&'static str, &mut GamepadAction); 16] {
+        [
+            ("South (A)", &mut self.south),
+            ("East (B)", &mut self.east),
+            ("West (X)", &mut self.west),
+            ("North (Y)", &mut self.north),
+            ("Start", &mut self.start),
+            ("Mode", &mut self.mode),
+            ("Left bumper", &mut self.left_bumper),
+            ("Right bumper", &mut self.right_bumper),
+            ("Left trigger", &mut self.left_trigger),
+            ("Right trigger", &mut self.right_trigger),
+            ("Left stick press", &mut self.left_thumb),
+            ("Right stick press", &mut self.right_thumb),
+            ("D-pad up", &mut self.dpad_up),
+            ("D-pad down", &mut self.dpad_down),
+            ("D-pad left", &mut self.dpad_left),
+            ("D-pad right", &mut self.dpad_right),
+        ]
     }
 }
 

@@ -1,4 +1,4 @@
-.TH OXMAMEUI 1 "2026" "OxMameUI 1.0.25" "User Commands"
+.TH OXMAMEUI 1 "2026" "OxMameUI 1.0.28" "User Commands"
 
 .SH NAME
 oxmameui \- Modern GUI frontend for MAME arcade emulator
@@ -6,11 +6,15 @@ oxmameui \- Modern GUI frontend for MAME arcade emulator
 .SH SYNOPSIS
 .B oxmameui
 .RB [ \-\-arcade ]
+.RB [ \-\-game " set" ]
 
 .SH OPTIONS
 .TP
 .B \-\-arcade
 Open in arcade mode, full screen
+.TP
+.BI \-\-game " set"
+Start the game with this MAME set name once the library is ready
 .TP
 .BR \-h ", " \-\-help
 Show a short help
@@ -59,6 +63,9 @@ requires MAME (>= 0.200) to be installed and accessible in the system PATH.
 .TP
 Start the application:
 .B oxmameui
+.TP
+Start a game directly:
+.B oxmameui \-\-game pacman
 
 .SH BUGS
 Report bugs to the project's GitHub issue tracker.

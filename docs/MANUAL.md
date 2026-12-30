@@ -379,7 +379,9 @@ There are two ways. Choose one to avoid surprises.
 
 - **In OxMameUI.** Open **Settings → Controls**, turn on **Play with these
   keys**, click a key and press the new one. While it is on, these keys replace the
-  general ones of MAME. **Use MAME's keys** undoes it.
+  general ones of MAME. **Use MAME's keys** undoes it. The same page has the
+  **Gamepad** section, where each button of a gamepad or arcade stick can be assigned
+  to an interface action or turned off.
 
 ![Controls](../screenshot/manual/controls.png)
 
@@ -471,7 +473,8 @@ lately, your own filters and the genres.
   favourites or removes it. `F2`, or Y, shows only the favourites, and all games when
   pressed again.
 - **Open it at the start:** choose **Arcade mode** in **Settings → Appearance → Start on**,
-  or start the program with `oxmameui --arcade`.
+  or start the program with `oxmameui --arcade`. To start a game directly, as from a
+  desktop shortcut, use `oxmameui --game pacman` with the name of the set.
 - **When nobody plays:** after a minute it shows a game by chance every few seconds. Press
   Enter to play the one on the screen. **Arcade mode shows other games when it is left
   alone**, in the same settings, turns this off.

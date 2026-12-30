@@ -4,6 +4,49 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
+## [1.0.28] - 2026-12-30
+
+### Added
+
+- `--game <set>` starts a game directly once the library is ready, for desktop
+  shortcuts and cabinet scripts.
+- A game can use one of the other configured MAME copies through
+  `game_preferred_mame` in the settings.
+- Software list entries can be started directly from their table with the
+  **Play** button.
+- Gamepad and arcade-stick buttons can be assigned to interface actions in
+  **Settings → Controls**.
+- **Check for updates** in **Settings → Appearance** reports a newer OxMameUI
+  or MAME release.
+- Downloaded files are checked against published SHA-256 digests where the
+  source provides one (GitHub MAME releases and the pinned cheat packs).
+
+### Changed
+
+- The library keeps the lower-case texts of the games once, so searching, quick
+  search, arcade mode and sorting no longer rebuild them on every keystroke or
+  filter change.
+- The startup cache is read and fingerprinted on a background thread, so the
+  window appears immediately.
+- History and the other DAT files are parsed off the interface and each file is
+  indexed once instead of being read again for every game.
+- Downloaded MAME copies are sized in the background when the settings page
+  opens.
+- Settings are written on a background thread; only the newest pending write is
+  kept, and it is flushed when the program closes.
+
+### Fixed
+
+- The startup cache now notices folders used as uncompressed ROM sets, so
+  adding or removing them rescans the library instead of reusing a stale cache.
+- Artwork and support archives are extracted with per-file and total size limits.
+
+### Removed
+
+- Legacy settings that no longer controlled anything (`show_filters`,
+  `use_mame_audit`, `assume_merged_sets`, `selected_rom`, `mame_audit_times`,
+  `last_directories`) are dropped silently from older configuration files.
+
 ## [1.0.25] - 2026-12-29
 
 ### Added

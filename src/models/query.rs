@@ -3,7 +3,64 @@
 
 use super::Game;
 use rayon::prelude::*;
+use std::borrow::Cow;
 use std::collections::HashSet;
+
+/// The texts of a game in lower case, worked out once so that searching and
+/// sorting a large library does not create them again for every keystroke.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GameSearch {
+    pub title: String,
+    pub name: String,
+    pub manufacturer: String,
+    pub year: String,
+    pub category: String,
+    pub short_title: String,
+    pub squashed_title: String,
+    pub squashed_short: String,
+}
+
+impl GameSearch {
+    pub fn new(game: &Game) -> Self {
+        let title = game.description.to_lowercase();
+        let short_title = title
+            .split(" (")
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
+        let squashed_title = squash(&title);
+        let squashed_short = squash(&short_title);
+        Self {
+            title,
+            name: game.name.to_lowercase(),
+            manufacturer: game.manufacturer.to_lowercase(),
+            year: game.year.to_lowercase(),
+            category: game.category.to_lowercase(),
+            short_title,
+            squashed_title,
+            squashed_short,
+        }
+    }
+}
+
+/// Letters and digits alone, so that "pacman" finds "Pac-Man".
+pub fn squash(text: &str) -> String {
+    text.chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
+/// The prepared texts for a game. When the index has not caught up, as in a
+/// few tests that set the list directly, they are made here.
+pub fn search_at<'a>(
+    games: &[Game],
+    searches: &'a [GameSearch],
+    index: usize,
+) -> Cow<'a, GameSearch> {
+    match searches.get(index) {
+        Some(search) => Cow::Borrowed(search),
+        None => Cow::Owned(games.get(index).map(GameSearch::new).unwrap_or_default()),
+    }
+}
 
 /// Everything is in lower case.
 #[derive(Debug, Default, PartialEq)]
@@ -71,33 +128,50 @@ impl GameQuery {
     }
 
     /// Whether the game is what was asked for, apart from what to leave out.
+    #[cfg(test)]
     pub fn wants(&self, game: &Game) -> bool {
-        if !self.wants_kind(game) {
+        self.wants_indexed(game, &GameSearch::new(game))
+    }
+
+    /// The same without what to leave out, with the texts already in lower case.
+    pub fn wants_indexed(&self, game: &Game, search: &GameSearch) -> bool {
+        if !self.wants_kind_indexed(game, search) {
             return false;
         }
         if self.words.is_empty() {
             return true;
         }
         let fields = [
-            game.description.to_lowercase(),
-            game.name.to_lowercase(),
-            game.manufacturer.to_lowercase(),
-            game.year.to_lowercase(),
+            search.title.as_str(),
+            search.name.as_str(),
+            search.manufacturer.as_str(),
+            search.year.as_str(),
         ];
         (self.words.iter()).all(|word| fields.iter().any(|field| field.contains(word)))
     }
 
     /// The same without the plain words.
-    pub fn wants_kind(&self, game: &Game) -> bool {
-        (self.categories.is_empty() || is_in_one(&self.categories, game))
-            && (self.patterns.iter()).all(|pattern| is_named(pattern, game))
+    pub fn wants_kind_indexed(&self, game: &Game, search: &GameSearch) -> bool {
+        (self.categories.is_empty()
+            || self
+                .categories
+                .iter()
+                .any(|category| search.category.contains(category)))
+            && (self.patterns.iter()).all(|pattern| is_named_indexed(pattern, search))
             && self.players.is_none_or(|count| game.players >= count)
             && (self.fewer_players).is_none_or(|count| (1..count).contains(&game.players))
     }
 
     /// The set names of the games to leave out. The versions of a game that is
     /// named go with it.
+    #[cfg(test)]
     pub fn left_out(&self, games: &[Game]) -> HashSet<String> {
+        let searches: Vec<GameSearch> = games.iter().map(GameSearch::new).collect();
+        self.left_out_indexed(games, &searches)
+    }
+
+    /// The same with the prepared texts.
+    pub fn left_out_indexed(&self, games: &[Game], searches: &[GameSearch]) -> HashSet<String> {
         if self.without.is_empty() && self.without_categories.is_empty() {
             return HashSet::new();
         }
@@ -105,18 +179,30 @@ impl GameQuery {
             (self.without.iter()).partition(|name| name.contains('*'));
         let named: HashSet<&str> = games
             .par_iter()
-            .filter(|game| names.iter().any(|name| is_named(name, game)))
-            .map(|game| game.name.as_str())
+            .enumerate()
+            .filter(|(index, _)| {
+                let search = search_at(games, searches, *index);
+                names.iter().any(|name| is_named_indexed(name, &search))
+            })
+            .map(|(_, game)| game.name.as_str())
             .collect();
         games
             .par_iter()
-            .filter(|game| {
+            .enumerate()
+            .filter(|(index, game)| {
+                let search = search_at(games, searches, *index);
                 named.contains(game.name.as_str())
                     || (game.parent.as_deref()).is_some_and(|parent| named.contains(parent))
-                    || patterns.iter().any(|pattern| is_named(pattern, game))
-                    || is_in_one(&self.without_categories, game)
+                    || patterns
+                        .iter()
+                        .any(|pattern| is_named_indexed(pattern, &search))
+                    || (!self.without_categories.is_empty()
+                        && self
+                            .without_categories
+                            .iter()
+                            .any(|category| search.category.contains(category)))
             })
-            .map(|game| game.name.clone())
+            .map(|(_, game)| game.name.clone())
             .collect()
     }
 }
@@ -136,22 +222,16 @@ fn split(text: &str) -> Vec<String> {
     parts
 }
 
-fn is_in_one(categories: &[String], game: &Game) -> bool {
-    if categories.is_empty() {
-        return false;
-    }
-    let own = game.category.to_lowercase();
-    categories.iter().any(|category| own.contains(category))
-}
-
 /// Whether this is the set name or the title, with or without what stands in
 /// brackets after it.
-fn is_named(pattern: &str, game: &Game) -> bool {
-    let title = game.description.to_lowercase();
-    let short = title.split(" (").next().unwrap_or_default().trim();
-    [game.name.to_lowercase().as_str(), &title, short]
-        .iter()
-        .any(|name| fits(pattern, name))
+fn is_named_indexed(pattern: &str, search: &GameSearch) -> bool {
+    [
+        search.name.as_str(),
+        search.title.as_str(),
+        search.short_title.as_str(),
+    ]
+    .iter()
+    .any(|name| fits(pattern, name))
 }
 
 /// `*` stands for any letters, also none.

@@ -2950,7 +2950,7 @@ dependencies = [
 
 [[package]]
 name = "oxmameui"
-version = "1.0.25"
+version = "1.0.28"
 dependencies = [
  "anyhow",
  "dirs",
@@ -2967,6 +2967,7 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "time",
  "toml",

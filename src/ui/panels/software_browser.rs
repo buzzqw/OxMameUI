@@ -41,6 +41,14 @@ enum Stage {
     Failed(String),
 }
 
+/// A cartridge, disk or tape chosen to be started.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SoftwareLaunch {
+    pub list: String,
+    pub software: String,
+    pub title: String,
+}
+
 #[derive(Default)]
 pub struct SoftwareBrowser {
     folders: Option<Folders>,
@@ -56,7 +64,8 @@ impl SoftwareBrowser {
         self.folders = None;
     }
 
-    pub fn show(&mut self, ui: &mut egui::Ui, config: &AppConfig) {
+    pub fn show(&mut self, ui: &mut egui::Ui, config: &AppConfig) -> Option<SoftwareLaunch> {
+        let mut launch = None;
         ui.horizontal(|ui| {
             ui.label(RichText::new(tr!("Software lists")).font(fonts::bold(20.0)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -73,7 +82,7 @@ impl SoftwareBrowser {
                 tr!("The software lists were not found"),
                 tr!("Choose the folder with MAME's hash files in the settings."),
             );
-            return;
+            return None;
         };
         self.follow(
             Folders {
@@ -93,9 +102,10 @@ impl SoftwareBrowser {
                 show_filters(ui, &shelf.catalog, &mut self.query, &mut self.only);
                 ui.add_space(8.0);
                 shelf.filter(&self.query, self.only.as_deref());
-                shelf.show_table(ui);
+                launch = shelf.show_table(ui);
             }
         }
+        launch
     }
 
     /// Start reading when the folders are new and take over what was read.
@@ -247,14 +257,14 @@ impl Shelf {
         });
     }
 
-    fn show_table(&self, ui: &mut egui::Ui) {
+    fn show_table(&self, ui: &mut egui::Ui) -> Option<SoftwareLaunch> {
         if self.rows.is_empty() {
             message(
                 ui,
                 tr!("Nothing matches"),
                 tr!("Try fewer words or another list."),
             );
-            return;
+            return None;
         }
         // Title and width; the width of `None` is what the others leave.
         let mut columns = vec![
@@ -269,6 +279,7 @@ impl Shelf {
         if !self.has_files.is_empty() {
             columns.push((tr!("Files"), Some(76.0)));
         }
+        columns.push((tr!("Play"), Some(58.0)));
         let height = ui.available_height().max(ROW_HEIGHT * 5.0);
         let mut table = TableBuilder::new(ui)
             .striped(true)
@@ -280,6 +291,7 @@ impl Shelf {
                 None => Column::remainder().at_least(200.0).clip(true),
             });
         }
+        let mut launch = None;
         table
             .header(ROW_HEIGHT, |mut header| {
                 for (title, _) in &columns {
@@ -327,8 +339,20 @@ impl Shelf {
                                 .on_hover_text(crate::i18n::t(FILE_CHECK_HINT));
                         });
                     }
+                    row.col(|ui| {
+                        let can_play = self.has_files.get(index).is_none_or(|there| *there);
+                        let button = ui.add_enabled(can_play, egui::Button::new("▶").small());
+                        if button.on_hover_text(tr!("Play")).clicked() {
+                            launch = Some(SoftwareLaunch {
+                                list: item.source.id.clone(),
+                                software: item.id.clone(),
+                                title: item.title.clone(),
+                            });
+                        }
+                    });
                 });
             });
+        launch
     }
 }
 

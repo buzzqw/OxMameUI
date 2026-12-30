@@ -2,11 +2,12 @@
 //! the key that does the same, so every screen that works with the keyboard
 //! works with them.
 
+use crate::models::{GamepadAction, GamepadSettings};
 use eframe::egui::{self, Key};
 use gilrs::{Axis, Button, EventType, Gilrs};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -32,6 +33,7 @@ pub struct Gamepad {
     connected: Arc<AtomicBool>,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
+    settings: Arc<Mutex<GamepadSettings>>,
 }
 
 impl Drop for Gamepad {
@@ -46,16 +48,26 @@ impl Drop for Gamepad {
 impl Gamepad {
     /// Listen on a thread of its own, which sleeps until something is pressed
     /// and then wakes the window.
-    pub fn start(ctx: &egui::Context) -> Self {
+    pub fn start(ctx: &egui::Context, settings: &GamepadSettings) -> Self {
         let (sender, presses) = mpsc::channel();
         let connected = Arc::new(AtomicBool::new(false));
         let thread_connected = Arc::clone(&connected);
         let stop = Arc::new(AtomicBool::new(false));
         let thread_stop = Arc::clone(&stop);
+        let settings = Arc::new(Mutex::new(settings.clone()));
+        let thread_settings = Arc::clone(&settings);
         let ctx = ctx.clone();
         let thread = std::thread::Builder::new()
             .name("gamepad".to_string())
-            .spawn(move || listen(&ctx, &sender, &thread_connected, &thread_stop))
+            .spawn(move || {
+                listen(
+                    &ctx,
+                    &sender,
+                    &thread_connected,
+                    &thread_stop,
+                    &thread_settings,
+                )
+            })
             .ok();
         let has_thread = thread.is_some();
         Self {
@@ -63,6 +75,15 @@ impl Gamepad {
             connected,
             stop,
             thread,
+            settings,
+        }
+    }
+
+    /// Take over changed gamepad bindings without restarting the listener.
+    pub fn update_settings(&self, settings: &GamepadSettings) {
+        let mut current = self.settings.lock().unwrap_or_else(PoisonError::into_inner);
+        if *current != *settings {
+            *current = settings.clone();
         }
     }
 
@@ -110,23 +131,48 @@ impl Gamepad {
     }
 }
 
-fn key_for(button: Button) -> Option<(Key, bool)> {
-    Some(match button {
-        Button::South => (Key::Enter, false),
-        Button::East => (Key::Escape, false),
-        Button::West => (Key::Space, false),
-        Button::North => (Key::I, false),
-        Button::Start | Button::Mode => (Key::F11, false),
-        Button::LeftTrigger => (Key::Tab, true),
-        Button::RightTrigger => (Key::Tab, false),
-        Button::LeftTrigger2 => (Key::PageUp, false),
-        Button::RightTrigger2 => (Key::PageDown, false),
-        Button::DPadUp => (Key::ArrowUp, false),
-        Button::DPadDown => (Key::ArrowDown, false),
-        Button::DPadLeft => (Key::ArrowLeft, false),
-        Button::DPadRight => (Key::ArrowRight, false),
+impl GamepadAction {
+    fn binding(self) -> Option<(Key, bool)> {
+        Some(match self {
+            Self::Enter => (Key::Enter, false),
+            Self::Escape => (Key::Escape, false),
+            Self::Favorite => (Key::Space, false),
+            Self::Info => (Key::I, false),
+            Self::ArcadeMode => (Key::F11, false),
+            Self::PreviousList => (Key::Tab, true),
+            Self::NextList => (Key::Tab, false),
+            Self::PageUp => (Key::PageUp, false),
+            Self::PageDown => (Key::PageDown, false),
+            Self::Up => (Key::ArrowUp, false),
+            Self::Down => (Key::ArrowDown, false),
+            Self::Left => (Key::ArrowLeft, false),
+            Self::Right => (Key::ArrowRight, false),
+            Self::None => return None,
+        })
+    }
+}
+
+fn key_for(button: Button, settings: &GamepadSettings) -> Option<(Key, bool)> {
+    let action = match button {
+        Button::South => settings.south,
+        Button::East => settings.east,
+        Button::West => settings.west,
+        Button::North => settings.north,
+        Button::Start => settings.start,
+        Button::Mode => settings.mode,
+        Button::LeftTrigger => settings.left_bumper,
+        Button::RightTrigger => settings.right_bumper,
+        Button::LeftTrigger2 => settings.left_trigger,
+        Button::RightTrigger2 => settings.right_trigger,
+        Button::LeftThumb => settings.left_thumb,
+        Button::RightThumb => settings.right_thumb,
+        Button::DPadUp => settings.dpad_up,
+        Button::DPadDown => settings.dpad_down,
+        Button::DPadLeft => settings.dpad_left,
+        Button::DPadRight => settings.dpad_right,
         _ => return None,
-    })
+    };
+    action.binding()
 }
 
 /// Keys worth repeating while they are held.
@@ -187,6 +233,7 @@ fn listen(
     sender: &mpsc::Sender<Press>,
     connected: &AtomicBool,
     stop: &AtomicBool,
+    settings: &Mutex<GamepadSettings>,
 ) {
     let mut gilrs = match Gilrs::new() {
         Ok(gilrs) => gilrs,
@@ -211,9 +258,13 @@ fn listen(
             .next_event_blocking(Some(wait))
             .map(|event| event.event)
         {
-            Some(EventType::ButtonPressed(button, _)) => pressed = key_for(button),
+            Some(EventType::ButtonPressed(button, _)) => {
+                let mapping = settings.lock().unwrap_or_else(PoisonError::into_inner);
+                pressed = key_for(button, &mapping);
+            }
             Some(EventType::ButtonReleased(button, _)) => {
-                if key_for(button).map(|(key, _)| key) == held.map(|(key, _)| key) {
+                let mapping = settings.lock().unwrap_or_else(PoisonError::into_inner);
+                if key_for(button, &mapping).map(|(key, _)| key) == held.map(|(key, _)| key) {
                     held = None;
                 }
             }
@@ -298,6 +349,7 @@ mod tests {
             connected: Arc::new(AtomicBool::new(true)),
             stop: Arc::new(AtomicBool::new(false)),
             thread: None,
+            settings: Arc::new(Mutex::new(GamepadSettings::default())),
         };
         (sender, gamepad)
     }
@@ -456,6 +508,7 @@ mod tests {
 
     #[test]
     fn gamepad_buttons_map_to_keyboard_keys_and_only_navigation_repeats() {
+        let settings = GamepadSettings::default();
         for (button, expected) in [
             (Button::South, Some((Key::Enter, false))),
             (Button::East, Some((Key::Escape, false))),
@@ -473,7 +526,7 @@ mod tests {
             (Button::DPadRight, Some((Key::ArrowRight, false))),
             (Button::LeftThumb, None),
         ] {
-            assert_eq!(key_for(button), expected, "{button:?}");
+            assert_eq!(key_for(button, &settings), expected, "{button:?}");
         }
 
         for key in [
@@ -496,6 +549,23 @@ mod tests {
         ] {
             assert!(!repeats(key), "{key:?}");
         }
+    }
+
+    #[test]
+    fn gamepad_buttons_can_be_remapped_and_disabled() {
+        let settings = GamepadSettings {
+            south: GamepadAction::Favorite,
+            east: GamepadAction::None,
+            ..GamepadSettings::default()
+        };
+        assert_eq!(key_for(Button::South, &settings), Some((Key::Space, false)));
+        assert_eq!(key_for(Button::East, &settings), None);
+        assert_eq!(key_for(Button::West, &settings), Some((Key::Space, false)));
+        // The listener picks up the new settings without a restart.
+        let (_sender, gamepad) = feed_fixture();
+        gamepad.update_settings(&settings);
+        let current = gamepad.settings.lock().unwrap();
+        assert_eq!(current.south, GamepadAction::Favorite);
     }
 
     #[test]
@@ -534,6 +604,7 @@ mod tests {
             connected: Arc::new(AtomicBool::new(true)),
             stop: Arc::clone(&stop),
             thread: None,
+            settings: Arc::new(Mutex::new(GamepadSettings::default())),
         };
 
         drop(gamepad);

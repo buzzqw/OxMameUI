@@ -37,8 +37,15 @@ fn record_game_exit(config: &mut AppConfig, exit: &GameExit) -> Option<String> {
 
 pub struct MameApp {
     pub config: AppConfig,
+    config_saver: crate::config::ConfigSaver,
+    pub updates: crate::update_check::UpdateChecker,
+    /// A game named on the command line, started once the library is ready.
+    startup_game: Option<String>,
     /// The library, and which game of it is chosen.
     pub games: Vec<Game>,
+    /// The texts of `games` in lower case, worked out once for searching and
+    /// sorting.
+    pub search_index: Vec<crate::models::GameSearch>,
     pub selected_game: Option<usize>,
     pub all_manufacturers: Vec<String>,
     /// Which of the games are shown.
@@ -101,7 +108,11 @@ impl MameApp {
         let (game_exit_tx, game_exit_rx) = mpsc::channel();
         Self {
             config,
+            config_saver: crate::config::ConfigSaver::new(),
+            updates: crate::update_check::UpdateChecker::default(),
+            startup_game: None,
             games: Vec::new(),
+            search_index: Vec::new(),
             selected_game: None,
             all_manufacturers: Vec::new(),
             game_index_manager: GameIndexManager::new(),
@@ -153,7 +164,8 @@ impl MameApp {
         app.config.preferences.language = language;
         // Before anything is drawn, as the styles name these fonts.
         RedesignTokens::install_fonts(ctx);
-        app.gamepad = crate::ui::gamepad::Gamepad::start(ctx);
+        let gamepad_settings = app.config.preferences.gamepad.clone();
+        app.gamepad = crate::ui::gamepad::Gamepad::start(ctx, &gamepad_settings);
 
         // Settings that could not be read must not vanish silently, even when
         // the user wants no other messages.
@@ -179,6 +191,7 @@ impl MameApp {
 
     /// The games are others than before.
     pub fn build_game_index(&mut self) {
+        self.refresh_search_index();
         self.game_index_manager
             .update_favorites(&self.config.favorite_games);
         self.applied_verification_revision = None;
@@ -186,11 +199,43 @@ impl MameApp {
         self.library_changed();
     }
 
+    /// Work out the lower-case texts of the games again.
+    pub fn refresh_search_index(&mut self) {
+        self.search_index = self
+            .games
+            .iter()
+            .map(crate::models::GameSearch::new)
+            .collect();
+    }
+
+    fn ensure_search_index(&mut self) {
+        if self.search_index.len() != self.games.len() {
+            self.refresh_search_index();
+        }
+    }
+
+    /// The title of a game in lower case, from the prepared texts.
+    pub fn title_lower(&self, index: usize) -> std::borrow::Cow<'_, str> {
+        if let Some(search) = self.search_index.get(index) {
+            std::borrow::Cow::Borrowed(search.title.as_str())
+        } else {
+            std::borrow::Cow::Owned(
+                self.games
+                    .get(index)
+                    .map_or_else(String::new, |game| game.description.to_lowercase()),
+            )
+        }
+    }
+
     /// Choose the games to show, after the filters changed.
     pub fn update_filtered_games_cache(&mut self) {
+        self.ensure_search_index();
         (self.game_index_manager).set_has_categories(self.config.catver_ini_path.is_some());
-        self.game_index_manager
-            .update_filtered_games_cache(&self.games, &self.config.filter_settings);
+        self.game_index_manager.update_filtered_games_cache(
+            &self.games,
+            &self.search_index,
+            &self.config.filter_settings,
+        );
     }
 
     /// Keep a short newest-first history of finished background jobs.
@@ -336,6 +381,87 @@ impl MameApp {
                 tab,
             );
         self.dialog_manager.open_game_properties(dialog);
+    }
+
+    /// The machine that owns a software list: its own name, or the start of
+    /// its name before the kind of media (`a800_flop` belongs to `a800`).
+    fn machine_for_software(&self, list: &str) -> Option<usize> {
+        let find = |name: &str| {
+            self.games
+                .iter()
+                .position(|game| game.is_machine() && game.name.eq_ignore_ascii_case(name))
+        };
+        if let Some(index) = find(list) {
+            return Some(index);
+        }
+        (list.match_indices('_').rev()).find_map(|(at, _)| find(&list[..at]))
+    }
+
+    /// Start a cartridge, disk or tape from the software lists page.
+    fn launch_software(&mut self, request: crate::ui::panels::software_browser::SoftwareLaunch) {
+        let Some(machine) = self.machine_for_software(&request.list) else {
+            self.notifications.error_detailed(
+                tr!("Launch failed"),
+                format!("{}: {}", tr!("not found"), request.list),
+            );
+            return;
+        };
+        let Some(game) = self.games.get(machine) else {
+            return;
+        };
+        let (exits, ctx) = (self.game_exit_tx.clone(), self.repaint_ctx.clone());
+        let started = crate::mame::launch_software_monitored(
+            game,
+            &request.list,
+            &request.software,
+            &self.config,
+            move |exit| {
+                let _ = exits.send(exit);
+                ctx.request_repaint();
+            },
+        );
+        match started {
+            Ok(()) => {
+                self.running_games += 1;
+                if self.config.preferences.enable_toast_notifications {
+                    self.notifications.info(tr!("Launching"), request.title);
+                }
+            }
+            Err(error) => {
+                eprintln!("{} could not be started: {error:#}", request.software);
+                let message = format!("{}\n{error:#}", request.title);
+                self.notifications
+                    .error_detailed(tr!("Launch failed"), message);
+            }
+        }
+    }
+
+    /// Ask for a game to start when the library has been read.
+    pub fn request_startup_game(&mut self, game: Option<String>) {
+        self.startup_game = game;
+    }
+
+    fn launch_startup_game(&mut self) {
+        if self.startup_game.is_none() || self.loading_stage != LoadingStage::Complete {
+            return;
+        }
+        let Some(wanted) = self.startup_game.take() else {
+            return;
+        };
+        let found = self.games.iter().position(|game| {
+            game.name.eq_ignore_ascii_case(&wanted)
+                || game.description.eq_ignore_ascii_case(&wanted)
+        });
+        match found {
+            Some(index) => self.launch_game_at_index(index),
+            None => {
+                eprintln!("Game not found: {wanted}");
+                self.notifications.error_detailed(
+                    tr!("Launch failed"),
+                    format!("{}: {wanted}", tr!("not found")),
+                );
+            }
+        }
     }
 
     pub fn launch_game_at_index(&mut self, index: usize) {
@@ -515,7 +641,7 @@ impl MameApp {
 
 impl MameApp {
     pub fn save_config(&mut self) {
-        if let Err(error) = crate::config::save_config(&self.config) {
+        if let Err(error) = self.config_saver.save(&self.config) {
             eprintln!("The settings could not be saved: {error:#}");
         }
     }
@@ -590,12 +716,19 @@ impl eframe::App for MameApp {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.gamepad
+            .update_settings(&self.config.preferences.gamepad);
+        self.updates.poll();
+        if self.updates.is_busy() {
+            ctx.request_repaint_after(crate::update_check::POLL_INTERVAL);
+        }
         if self.sync_ui_scale(ctx) {
             self.save_config();
         }
         if self.follow_background_work() {
             ctx.request_repaint_after(SOON);
         }
+        self.launch_startup_game();
         self.process_game_exits();
         self.update_game_verification_statuses();
         if self.rom_audit.keep_verdicts() {
@@ -620,6 +753,7 @@ impl eframe::App for MameApp {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.config_saver.flush();
         self.rom_audit.finish();
     }
 }
@@ -673,6 +807,7 @@ impl MameApp {
         active
             || self.is_loading()
             || self.mame_versions.is_busy()
+            || self.mame_versions.is_installed_scanning()
             || self.support_files.is_running()
             || self.media_packs.is_running()
             || self.game_videos.is_busy()
@@ -683,7 +818,10 @@ impl MameApp {
 
 impl MameApp {
     pub fn show_software_lists(&mut self, ui: &mut egui::Ui) {
-        self.software_browser.show(ui, &self.config);
+        let request = self.software_browser.show(ui, &self.config);
+        if let Some(request) = request {
+            self.launch_software(request);
+        }
     }
 }
 
@@ -1204,6 +1342,21 @@ mod tests {
             games.len(),
             check_genres(games.clone())
         );
+    }
+
+    #[test]
+    fn software_lists_find_their_machine_by_name_or_media_prefix() {
+        let app = test_app_with_library(
+            AppConfig::default(),
+            vec![
+                fixture_game("a800", "Atari 800", "Atari", "1979"),
+                fixture_game("nes", "Nintendo Entertainment System", "Nintendo", "1983"),
+            ],
+        );
+        assert_eq!(app.machine_for_software("nes"), Some(1));
+        assert_eq!(app.machine_for_software("a800_flop"), Some(0));
+        assert_eq!(app.machine_for_software("a800_flop_orig"), Some(0));
+        assert_eq!(app.machine_for_software("unknown_flop"), None);
     }
 
     #[test]

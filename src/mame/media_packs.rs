@@ -13,7 +13,7 @@ use crate::ui::panels::video_player::ENDINGS as VIDEO_ENDINGS;
 use anyhow::{Context, Result, bail};
 use std::collections::HashMap;
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::time::{Duration, Instant};
@@ -754,16 +754,30 @@ fn flattened_file_name(entry_name: &str) -> Option<&str> {
 /// prefix (`snap/pacman.png` → `<target>/pacman.png`). Progettosnaps full
 /// sets keep the images in a nested `.7z`, which is unpacked with the system
 /// 7-Zip command.
+/// Largest file taken out of an artwork pack, and the most all of them may
+/// take together. The packs come from the internet, so a damaged or hostile
+/// archive must not be able to fill the disk.
+const LARGEST_PACK_ENTRY: u64 = 64 * 1024 * 1024;
+const LARGEST_PACK_TOTAL: u64 = 8 * 1024 * 1024 * 1024;
+
 fn extract_images_from_zip(archive: &Path, target: &Path) -> Result<usize> {
     let file =
         File::open(archive).with_context(|| format!("Could not open {}", archive.display()))?;
     let mut zip = zip::ZipArchive::new(file)
         .with_context(|| format!("{} is not a valid ZIP archive", archive.display()))?;
     let mut count = 0usize;
+    let mut total_bytes = 0u64;
     for index in 0..zip.len() {
         let mut entry = zip.by_index(index)?;
         if entry.is_dir() {
             continue;
+        }
+        if entry.size() > LARGEST_PACK_ENTRY {
+            bail!(
+                "{} contains a file larger than {} MB",
+                archive.display(),
+                LARGEST_PACK_ENTRY / (1024 * 1024)
+            );
         }
         let entry_name = entry.name().unwrap_or_default().to_string();
         let Some(file_name) = flattened_file_name(&entry_name).map(str::to_string) else {
@@ -778,8 +792,15 @@ fn extract_images_from_zip(archive: &Path, target: &Path) -> Result<usize> {
             let nested = target.join(format!(".oxmameui-nested-{}-{index}.7z", unique_suffix()));
             let write_result = (|| -> Result<()> {
                 let mut output = File::create(&nested)?;
-                std::io::copy(&mut entry, &mut output)?;
+                total_bytes = total_bytes.saturating_add(copy_capped(
+                    &mut entry,
+                    &mut output,
+                    LARGEST_PACK_ENTRY,
+                )?);
                 output.flush()?;
+                if total_bytes > LARGEST_PACK_TOTAL {
+                    bail!("The downloaded pack is larger than expected");
+                }
                 Ok(())
             })();
             if let Err(error) = write_result {
@@ -800,8 +821,15 @@ fn extract_images_from_zip(archive: &Path, target: &Path) -> Result<usize> {
         ));
         let write_result = (|| -> Result<()> {
             let mut output = File::create(&partial)?;
-            std::io::copy(&mut entry, &mut output)?;
+            total_bytes = total_bytes.saturating_add(copy_capped(
+                &mut entry,
+                &mut output,
+                LARGEST_PACK_ENTRY,
+            )?);
             output.flush()?;
+            if total_bytes > LARGEST_PACK_TOTAL {
+                bail!("The downloaded pack is larger than expected");
+            }
             Ok(())
         })();
         if let Err(error) = write_result {
@@ -815,6 +843,20 @@ fn extract_images_from_zip(archive: &Path, target: &Path) -> Result<usize> {
         count += 1;
     }
     Ok(count)
+}
+
+/// Copy at most `limit` bytes of an archive entry, rejecting a larger one even
+/// when its declared size lied.
+fn copy_capped(
+    reader: &mut impl std::io::Read,
+    output: &mut impl Write,
+    limit: u64,
+) -> Result<u64> {
+    let copied = std::io::copy(&mut reader.take(limit.saturating_add(1)), output)?;
+    if copied > limit {
+        bail!("Archive entry is larger than the allowed size");
+    }
+    Ok(copied)
 }
 
 pub(super) fn replace_file(source: &Path, destination: &Path) -> Result<()> {

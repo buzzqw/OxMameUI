@@ -187,9 +187,15 @@ const SETTINGS_SEARCH_INDEX: &[(&str, &str, SearchTarget, &str)] = &[
     ),
     (
         "Keyboard and input settings",
-        "controller keys buttons remap default controls joystick mouse light gun lightgun touch keymap",
+        "controller keys buttons remap default controls joystick gamepad arcade stick mouse light gun lightgun touch keymap",
         Section(SettingsSection::Input),
         "",
+    ),
+    (
+        "Check for updates",
+        "update version newer github release oxmameui mame",
+        Section(SettingsSection::Appearance),
+        "Updates",
     ),
     (
         "Display options",
@@ -2056,6 +2062,102 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
     if action.style_changed {
         action.save_config = true;
     }
+    updates_section(ui, app);
+}
+
+fn updates_section(ui: &mut egui::Ui, app: &mut MameApp) {
+    settings_header(ui, tr!("Updates"));
+    ui.add_space(4.0);
+    card(ui, |ui| {
+        let current_ui = env!("OXMAMEUI_VERSION");
+        ui.label(
+            egui::RichText::new(trf!("OxMameUI version {}", current_ui))
+                .font(fonts::regular(13.0))
+                .color(RedesignTokens::TEXT_PRIMARY()),
+        );
+        let current_mame = app
+            .config
+            .mame()
+            .map(|mame| mame.version.trim().to_owned())
+            .filter(|version| !version.is_empty());
+        if let Some(version) = &current_mame {
+            ui.label(
+                egui::RichText::new(trf!("MAME version {}", version))
+                    .font(fonts::regular(13.0))
+                    .color(RedesignTokens::TEXT_PRIMARY()),
+            );
+        }
+        ui.add_space(6.0);
+        let status = app.updates.status.clone();
+        let mut open_url = None;
+        match status {
+            crate::update_check::UpdateStatus::Idle => {}
+            crate::update_check::UpdateStatus::Checking => {
+                ui.horizontal(|ui| {
+                    ui.spinner();
+                    ui.label(tr!("Checking for updates…"));
+                });
+            }
+            crate::update_check::UpdateStatus::Failed(reason) => {
+                ui.label(
+                    egui::RichText::new(trf!("Could not check for updates: {}", reason))
+                        .size(12.0)
+                        .color(RedesignTokens::STATUS_WARN()),
+                );
+            }
+            crate::update_check::UpdateStatus::Done(found) => {
+                if let Some(latest) = &found.ui_latest {
+                    if crate::update_check::is_newer(latest, current_ui) {
+                        ui.label(
+                            egui::RichText::new(trf!(
+                                "OxMameUI {} is available (you have {})",
+                                latest,
+                                current_ui
+                            ))
+                            .font(fonts::semibold(12.5))
+                            .color(RedesignTokens::ACCENT()),
+                        );
+                        if found.ui_url.is_some() {
+                            open_url = found.ui_url.clone();
+                        }
+                    } else {
+                        ui.label(tr!("OxMameUI is up to date"));
+                    }
+                }
+                if let Some(latest) = &found.mame_latest {
+                    let newer = current_mame
+                        .as_deref()
+                        .is_some_and(|current| crate::update_check::is_newer(latest, current));
+                    if newer {
+                        ui.label(
+                            egui::RichText::new(trf!("MAME {} is available", latest))
+                                .font(fonts::semibold(12.5))
+                                .color(RedesignTokens::ACCENT()),
+                        );
+                    } else if current_mame.is_some() {
+                        ui.label(tr!("MAME is up to date"));
+                    }
+                }
+            }
+        }
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            let clicked = ui
+                .add_enabled_ui(!app.updates.is_busy(), |ui| {
+                    secondary_button(ui, tr!("Check for updates"))
+                })
+                .inner
+                .clicked();
+            if clicked {
+                app.updates.start();
+            }
+            if let Some(url) = open_url
+                && secondary_button(ui, tr!("Open the download page")).clicked()
+            {
+                let _ = webbrowser::open(&url);
+            }
+        });
+    });
 }
 
 fn language_section(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {
@@ -2407,6 +2509,50 @@ fn page_input(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction)
         .size(11.5)
         .color(RedesignTokens::TEXT_FAINT()),
     );
+    ui.add_space(16.0);
+    let gamepad_before = app.config.preferences.gamepad.clone();
+    card(ui, |ui| {
+        ui.label(
+            egui::RichText::new(tr!("Gamepad"))
+                .font(fonts::semibold(14.0))
+                .color(RedesignTokens::TEXT_PRIMARY()),
+        );
+        ui.label(
+            egui::RichText::new(tr!(
+                "What each button of a gamepad or arcade stick does in the interface."
+            ))
+            .size(12.0)
+            .color(RedesignTokens::TEXT_MUTED()),
+        );
+        ui.add_space(10.0);
+        for (name, action) in app.config.preferences.gamepad.rows() {
+            ui.horizontal(|ui| {
+                ui.set_min_height(28.0);
+                ui.label(
+                    egui::RichText::new(crate::i18n::t(name))
+                        .font(fonts::regular(12.5))
+                        .color(RedesignTokens::TEXT_SECONDARY()),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    egui::ComboBox::from_id_salt(("gamepad_action", name))
+                        .width(190.0)
+                        .selected_text(action.label())
+                        .show_ui(ui, |ui| {
+                            for option in crate::models::GamepadAction::ALL {
+                                ui.selectable_value(action, *option, option.label());
+                            }
+                        });
+                });
+            });
+        }
+        ui.add_space(8.0);
+        if secondary_button(ui, tr!("Reset gamepad controls")).clicked() {
+            app.config.preferences.gamepad = crate::models::GamepadSettings::default();
+        }
+    });
+    if app.config.preferences.gamepad != gamepad_before {
+        action.save_config = true;
+    }
 }
 
 fn page_performance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAction) {

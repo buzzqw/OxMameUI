@@ -36,7 +36,8 @@ with pictures, from an empty computer to the first game.
 - **Speaks your language** — English, Deutsch, Español, Italiano and 中文,
   including interface, messages, setup, settings and dialogs. Every language
   is a single YAML file, so adding another needs no code and no rebuild.
-- **Made for the sofa too** — keyboard, gamepad or arcade stick, with a
+- **Made for the sofa too** — keyboard, gamepad or arcade stick, with remappable
+  gamepad buttons, a
   full-screen arcade mode on `F11` or with `oxmameui --arcade`, with wheel
   logos and videos of the games if you have them.
 
@@ -82,7 +83,8 @@ MAME options.
   `-c:chess` leaves out a category and `-sf2` a game. Save them with a name and use
   them again; [the manual](docs/MANUAL.md#your-own-filters) has the details.
 - **How many players?** `p:2` finds the games for two or more.
-- **Software lists** show the cartridges, disks and tapes known to MAME.
+- **Software lists** show the cartridges, disks and tapes known to MAME and can start
+  them directly.
 
 ### Pictures and information
 

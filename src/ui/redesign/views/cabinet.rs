@@ -145,7 +145,7 @@ fn build(app: &MameApp, cabinet: &mut CabinetState) {
     };
     let mut ready: Vec<(String, usize)> = one_of_each(&app.games, is_ready)
         .into_iter()
-        .map(|index| (app.games[index].description.to_lowercase(), index))
+        .map(|index| (app.title_lower(index).into_owned(), index))
         .collect();
     ready.sort_unstable();
     let ready: Vec<usize> = ready.into_iter().map(|(_, index)| index).collect();
@@ -160,7 +160,7 @@ fn build(app: &MameApp, cabinet: &mut CabinetState) {
             played.push((stats.last_played.as_deref().unwrap_or_default(), index));
         }
         if app.config.favorite_games.contains(&game.name) {
-            favorites.push((game.description.to_lowercase(), index));
+            favorites.push((app.title_lower(index).into_owned(), index));
         }
     }
     played.sort_unstable_by(|a, b| b.cmp(a));
@@ -171,10 +171,11 @@ fn build(app: &MameApp, cabinet: &mut CabinetState) {
         if query == GameQuery::default() {
             return None;
         }
-        let left_out = query.left_out(&app.games);
+        let left_out = query.left_out_indexed(&app.games, &app.search_index);
         let wanted = |index: &usize| {
             let game = &app.games[*index];
-            query.wants(game) && !left_out.contains(&game.name)
+            let search = crate::models::search_at(&app.games, &app.search_index, *index);
+            query.wants_indexed(game, &search) && !left_out.contains(&game.name)
         };
         let games = ready.iter().copied().filter(wanted).collect();
         Some((filter.name.clone(), games))
@@ -239,22 +240,35 @@ fn refresh(app: &MameApp, cabinet: &mut CabinetState) {
 /// that have it further on; it can also be the maker, the year or anything the search box of the library knows.
 fn find(app: &MameApp, cabinet: &mut CabinetState) {
     let query = GameQuery::parse(&cabinet.search, app.config.catver_ini_path.is_some());
-    let left_out = query.left_out(&app.games);
+    let left_out = query.left_out_indexed(&app.games, &app.search_index);
     let game = |index: &usize| &app.games[*index];
     let typed = cabinet.search.trim().to_lowercase();
-    let mut found = cabinet.ready.clone();
-    found.retain(|index| query.wants(game(index)) && !left_out.contains(&game(index).name));
-    found.sort_by_cached_key(|index| {
-        let title = game(index).description.to_lowercase();
-        if title.starts_with(&typed) {
-            0
-        } else if query.words.iter().all(|word| title.contains(word)) {
-            1
-        } else {
-            2
-        }
+    let mut found: Vec<(u8, usize)> = cabinet
+        .ready
+        .iter()
+        .copied()
+        .filter(|index| {
+            let search = crate::models::search_at(&app.games, &app.search_index, *index);
+            query.wants_indexed(game(index), &search) && !left_out.contains(&game(index).name)
+        })
+        .map(|index| {
+            let title = app.title_lower(index);
+            let rank = if title.starts_with(&typed) {
+                0
+            } else if query.words.iter().all(|word| title.contains(word)) {
+                1
+            } else {
+                2
+            };
+            (rank, index)
+        })
+        .collect();
+    found.sort_by(|(left_rank, left), (right_rank, right)| {
+        left_rank
+            .cmp(right_rank)
+            .then_with(|| app.title_lower(*left).cmp(&app.title_lower(*right)))
     });
-    cabinet.found = found;
+    cabinet.found = found.into_iter().map(|(_, index)| index).collect();
     cabinet.position = 0;
 }
 

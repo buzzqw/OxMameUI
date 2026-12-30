@@ -25,6 +25,21 @@ pub fn launch_game_monitored(
     )?)
 }
 
+/// Start a cartridge, disk or tape of a software list on its machine.
+pub fn launch_software_monitored(
+    machine: &Game,
+    list: &str,
+    software: &str,
+    config: &AppConfig,
+    on_exit: impl FnOnce(GameExit) + Send + 'static,
+) -> Result<()> {
+    Ok(start_monitored(
+        build_software_command(machine, list, software, config)?,
+        &format!("{list}:{software}"),
+        on_exit,
+    )?)
+}
+
 /// Several folders as one value, the way MAME wants them.
 fn join_paths<P: AsRef<Path>>(paths: impl IntoIterator<Item = P>) -> OsString {
     let paths: Vec<OsString> = paths.into_iter().map(|path| path.as_ref().into()).collect();
@@ -217,14 +232,38 @@ fn installed_folder(name: &str) -> Option<PathBuf> {
 
 /// The whole command for a game.
 fn build_launch_command(game: &Game, config: &AppConfig) -> Result<Command> {
+    build_command(game, None, config)
+}
+
+fn build_software_command(
+    machine: &Game,
+    list: &str,
+    software: &str,
+    config: &AppConfig,
+) -> Result<Command> {
+    build_command(machine, Some((list, software)), config)
+}
+
+fn build_command(
+    game: &Game,
+    software: Option<(&str, &str)>,
+    config: &AppConfig,
+) -> Result<Command> {
     let rom_name = game.name.as_str();
-    let mame = (config.mame_executables.get(config.selected_mame_index))
+    let properties_key = rom_name;
+    // A game may name another of the configured MAME copies; otherwise the
+    // chosen one is used.
+    let mame = config
+        .game_preferred_mame
+        .get(properties_key)
+        .and_then(|&index| config.mame_executables.get(index))
+        .or_else(|| config.mame_executables.get(config.selected_mame_index))
         .context("No MAME executable configured")?;
     let program = Path::new(&mame.path);
     let home = mame_home::home_folder();
     let place = working_place(config, &mame.path, home.as_deref());
     let properties =
-        (config.game_properties.get(rom_name)).unwrap_or(&config.default_game_properties);
+        (config.game_properties.get(properties_key)).unwrap_or(&config.default_game_properties);
 
     let mut command = crate::utils::process::command(program);
     if let Some(folder) = &place.directory {
@@ -254,7 +293,7 @@ fn build_launch_command(game: &Game, config: &AppConfig) -> Result<Command> {
         command.arg("-cheatpath").arg(cheats);
     }
     add_artwork(&mut command, config, program);
-    add_controllers(&mut command, config, program, rom_name);
+    add_controllers(&mut command, config, program, properties_key);
     if !config.sample_paths.is_empty() {
         command
             .arg("-samplepath")
@@ -298,6 +337,9 @@ fn build_launch_command(game: &Game, config: &AppConfig) -> Result<Command> {
 
     command.args(split_custom_args(&properties.miscellaneous.custom_args));
     command.arg(rom_name);
+    if let Some((list, software)) = software {
+        command.arg(format!("{list}:{software}"));
+    }
     if cfg!(debug_assertions) {
         eprintln!("Starting {command:?}");
     }
@@ -676,6 +718,35 @@ mod tests {
         }
         config.mame_executables.clear();
         assert!(build_launch_command(&named("pacman"), &config).is_err());
+    }
+
+    #[test]
+    fn a_software_item_is_started_on_its_machine_with_its_list() {
+        let config = config_with("mame");
+        let args = build_software_command(&named("a2600"), "a2600", "adventp", &config)
+            .unwrap()
+            .get_args()
+            .map(|arg| arg.to_str().unwrap().to_owned())
+            .collect::<Vec<_>>();
+        assert_eq!(args[args.len() - 2..], ["a2600", "a2600:adventp"]);
+    }
+
+    #[test]
+    fn a_game_may_use_another_configured_mame_copy() {
+        let mut config = config_with("mame-one");
+        config.mame_executables.push(crate::models::MameExecutable {
+            path: "mame-two".to_owned(),
+            ..Default::default()
+        });
+        config.game_preferred_mame.insert("pacman".to_owned(), 1);
+        let chosen = build_launch_command(&named("pacman"), &config).unwrap();
+        assert_eq!(chosen.get_program(), "mame-two");
+        // Another game still uses the chosen MAME, and a bad index is ignored.
+        let chosen = build_launch_command(&named("galaga"), &config).unwrap();
+        assert_eq!(chosen.get_program(), "mame-one");
+        config.game_preferred_mame.insert("galaga".to_owned(), 9);
+        let chosen = build_launch_command(&named("galaga"), &config).unwrap();
+        assert_eq!(chosen.get_program(), "mame-one");
     }
 
     #[test]

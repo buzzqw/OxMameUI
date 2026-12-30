@@ -222,19 +222,31 @@ fn rom_fingerprint(config: &AppConfig) -> String {
         if !dir.is_dir() {
             continue;
         }
-        let mut files: Vec<PathBuf> = WalkDir::new(dir)
+        // Files matter for their metadata; folders matter too, since a set can
+        // be a folder of loose ROMs named after it, with no archive at all.
+        let mut entries: Vec<(PathBuf, bool)> = WalkDir::new(dir)
+            .min_depth(1)
             .max_depth(3)
             .follow_links(true)
             .into_iter()
             .filter_map(|entry| entry.ok())
-            .filter(|entry| entry.file_type().is_file())
-            .map(|entry| entry.into_path())
-            .filter(|path| is_rom_file(path))
+            .filter_map(|entry| {
+                let is_file = entry.file_type().is_file();
+                let path = entry.into_path();
+                if is_file {
+                    is_rom_file(&path).then_some((path, false))
+                } else {
+                    Some((path, true))
+                }
+            })
             .collect();
-        files.sort();
-        for file in files {
-            file.hash(&mut hasher);
-            hash_file_metadata_path(&file, &mut hasher);
+        entries.sort();
+        for (path, is_folder) in entries {
+            is_folder.hash(&mut hasher);
+            path.hash(&mut hasher);
+            if !is_folder {
+                hash_file_metadata_path(&path, &mut hasher);
+            }
         }
     }
 
@@ -408,6 +420,24 @@ mod tests {
         assert!(load_fresh(&other_mame, &fixture.cache_file).is_some());
         other_mame.mame_executables[0].path = "/another/mame".into();
         assert!(load_fresh(&other_mame, &fixture.cache_file).is_none());
+    }
+
+    #[test]
+    fn folders_with_loose_roms_invalidate_the_scan_cache() {
+        let fixture = RomFixture::new();
+        let config = fixture.config();
+        let before = both_fingerprints(&config);
+
+        // A set may be a folder named after it, with no archive at all.
+        fs::create_dir_all(fixture.roms.join("loosegame")).unwrap();
+        fs::write(fixture.roms.join("loosegame").join("rom.bin"), b"data").unwrap();
+        assert_ne!(before, both_fingerprints(&config));
+
+        // Removing the folder changes the fingerprint too.
+        let with_folder = both_fingerprints(&config);
+        fs::remove_dir_all(fixture.roms.join("loosegame")).unwrap();
+        assert_eq!(before, both_fingerprints(&config));
+        assert_ne!(with_folder, before);
     }
 
     #[test]

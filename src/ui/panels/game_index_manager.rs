@@ -30,21 +30,26 @@ impl GameIndexManager {
     }
 
     /// Recompute the listed games unless nothing changed.
-    pub fn update_filtered_games_cache(&mut self, games: &[Game], filters: &FilterSettings) {
+    pub fn update_filtered_games_cache(
+        &mut self,
+        games: &[Game],
+        searches: &[GameSearch],
+        filters: &FilterSettings,
+    ) {
         if !self.dirty && self.last_romless_exclusion == filters.hide_romless_systems {
             return;
         }
         let favorites = &self.favorites;
         let query = GameQuery::parse(&filters.search_text, self.has_categories);
-        self.left_out = query.left_out(games);
+        self.left_out = query.left_out_indexed(games, searches);
         let left_out = &self.left_out;
 
         self.filtered_games = games
             .par_iter()
             .enumerate()
-            .filter(|(_, game)| {
+            .filter(|(index, game)| {
                 Self::passes_filters(game, filters, favorites)
-                    && query.wants(game)
+                    && query.wants_indexed(game, &search_at(games, searches, *index))
                     && !left_out.contains(&game.name)
             })
             .map(|(index, _)| index)
@@ -160,6 +165,10 @@ mod tests {
         games
     }
 
+    fn prepared(games: &[Game]) -> Vec<GameSearch> {
+        games.iter().map(GameSearch::new).collect()
+    }
+
     fn filters() -> FilterSettings {
         FilterSettings {
             hide_romless_systems: false,
@@ -178,7 +187,7 @@ mod tests {
         let games = library();
         let mut manager = GameIndexManager::new();
         manager.update_favorites(&HashSet::from(["pacman".to_string()]));
-        manager.update_filtered_games_cache(&games, filters);
+        manager.update_filtered_games_cache(&games, &prepared(&games), filters);
         manager.get_filtered_games().to_vec()
     }
 
@@ -228,21 +237,21 @@ mod tests {
         let games = library();
         let mut manager = GameIndexManager::new();
         manager.update_favorites(&HashSet::new());
-        manager.update_filtered_games_cache(&games, &filters());
+        manager.update_filtered_games_cache(&games, &prepared(&games), &filters());
         assert!(!manager.is_cache_dirty());
 
-        manager.update_filtered_games_cache(&games, &searching("cave"));
+        manager.update_filtered_games_cache(&games, &prepared(&games), &searching("cave"));
         assert_eq!(manager.get_filtered_games().len(), 5);
         manager.mark_cache_dirty();
-        manager.update_filtered_games_cache(&games, &searching("cave"));
+        manager.update_filtered_games_cache(&games, &prepared(&games), &searching("cave"));
         assert_eq!(manager.get_filtered_games(), [1, 2]);
 
         manager.mark_cache_dirty();
-        manager.update_filtered_games_cache(&games, &searching("pong"));
+        manager.update_filtered_games_cache(&games, &prepared(&games), &searching("pong"));
         assert_eq!(manager.get_filtered_games(), [3]);
         let mut hidden = searching("pong");
         hidden.hide_romless_systems = true;
-        manager.update_filtered_games_cache(&games, &hidden);
+        manager.update_filtered_games_cache(&games, &prepared(&games), &hidden);
         assert!(manager.get_filtered_games().is_empty());
     }
 
@@ -253,10 +262,10 @@ mod tests {
         manager.update_favorites(&HashSet::new());
         let mut wanted = filters();
         wanted.other_filters.show_favorites = true;
-        manager.update_filtered_games_cache(&games, &wanted);
+        manager.update_filtered_games_cache(&games, &prepared(&games), &wanted);
         assert!(manager.get_filtered_games().is_empty());
         manager.update_favorites(&HashSet::from(["esprade".to_string()]));
-        manager.update_filtered_games_cache(&games, &wanted);
+        manager.update_filtered_games_cache(&games, &prepared(&games), &wanted);
         assert_eq!(manager.get_filtered_games(), [2]);
     }
 }
