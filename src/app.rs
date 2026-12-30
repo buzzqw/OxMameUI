@@ -41,6 +41,13 @@ pub struct MameApp {
     pub updates: crate::update_check::UpdateChecker,
     /// A game named on the command line, started once the library is ready.
     startup_game: Option<String>,
+    /// Videos asked for when the program was started.
+    startup_videos: Option<crate::mame::BatchRequest>,
+    /// Whether a batch of videos from the command line is still running.
+    video_batch_quit: Option<bool>,
+    /// The same two for wheel logos.
+    startup_wheels: Option<crate::mame::BatchRequest>,
+    wheel_batch_quit: Option<bool>,
     /// The library, and which game of it is chosen.
     pub games: Vec<Game>,
     /// The texts of `games` in lower case, worked out once for searching and
@@ -86,6 +93,7 @@ pub struct MameApp {
     pub mame_versions: crate::mame::version_manager::MameVersionManager,
     pub media_packs: crate::mame::media_packs::MediaPacksManager,
     pub game_videos: crate::mame::game_videos::GameVideos,
+    pub game_wheels: crate::mame::game_wheels::GameWheels,
     pub support_files: crate::mame::support_files::SupportFilesManager,
     pub rom_check: crate::mame::romset_check::RomSetCheckManager,
     rom_check_was_running: bool,
@@ -111,6 +119,10 @@ impl MameApp {
             config_saver: crate::config::ConfigSaver::new(),
             updates: crate::update_check::UpdateChecker::default(),
             startup_game: None,
+            startup_videos: None,
+            video_batch_quit: None,
+            startup_wheels: None,
+            wheel_batch_quit: None,
             games: Vec::new(),
             search_index: Vec::new(),
             selected_game: None,
@@ -143,6 +155,7 @@ impl MameApp {
             mame_versions: crate::mame::version_manager::MameVersionManager::new(),
             media_packs: crate::mame::media_packs::MediaPacksManager::new(),
             game_videos: Default::default(),
+            game_wheels: Default::default(),
             support_files: crate::mame::support_files::SupportFilesManager::new(),
             rom_check: crate::mame::romset_check::RomSetCheckManager::new(),
             rom_check_was_running: false,
@@ -441,6 +454,222 @@ impl MameApp {
         self.startup_game = game;
     }
 
+    /// Ask for demo videos to be made once the library has been read.
+    pub fn request_startup_videos(&mut self, request: Option<crate::mame::BatchRequest>) {
+        self.startup_videos = request;
+    }
+
+    fn poll_startup_videos(&mut self) {
+        if self.startup_videos.is_none() {
+            return;
+        }
+        match self.loading_stage {
+            LoadingStage::Complete => {
+                if let Some(request) = self.startup_videos.take() {
+                    self.start_video_batch(request);
+                }
+            }
+            LoadingStage::Error | LoadingStage::Idle if !self.is_loading() => {
+                let request = self.startup_videos.take().unwrap_or_default();
+                eprintln!(
+                    "The library could not be read, so no demo videos were made. Check the MAME and ROM settings."
+                );
+                self.notifications.error_detailed(
+                    tr!("Videos"),
+                    tr!("The library could not be read").to_owned(),
+                );
+                if request.quit_when_done {
+                    self.repaint_ctx
+                        .send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Choose the games of a command line batch of videos, and notes about
+    /// those left out.
+    fn choose_video_batch(&self, request: &crate::mame::BatchRequest) -> (Vec<usize>, Vec<String>) {
+        use crate::mame::{game_videos, media_packs};
+        let folder = media_packs::target_for(media_packs::MediaPackKind::Videos, &self.config);
+        self.choose_batch(request, |game| {
+            !request.force && game_videos::has_video(&folder, &game.name)
+        })
+    }
+
+    /// Choose the games of a command line batch, without those that have a
+    /// video already.
+    fn choose_batch(
+        &self,
+        request: &crate::mame::BatchRequest,
+        has_video: impl Fn(&Game) -> bool,
+    ) -> (Vec<usize>, Vec<String>) {
+        let mut notes = Vec::new();
+        if request.games.is_empty() {
+            let filters = &self.config.filter_settings;
+            let preferences = &self.config.preferences;
+            let ready = |game: &Game| {
+                game.status == RomStatus::Available
+                    && filters.rom_requirement_matches(game.requires_roms)
+                    && preferences.shows_kind(game)
+                    && preferences.shows_driver(game)
+                    && preferences.shows_genre(game)
+            };
+            let games = crate::models::one_of_each(&self.games, ready)
+                .into_iter()
+                .filter(|&index| !has_video(&self.games[index]))
+                .collect();
+            return (games, notes);
+        }
+        let mut chosen = Vec::new();
+        for wanted in &request.games {
+            let found = self.games.iter().enumerate().find(|(_, game)| {
+                game.name.eq_ignore_ascii_case(wanted)
+                    || game.description.eq_ignore_ascii_case(wanted)
+            });
+            let Some((index, game)) = found else {
+                notes.push(format!("Game not found: {wanted}"));
+                continue;
+            };
+            if game.status != RomStatus::Available {
+                notes.push(format!("Skipping {wanted}: ROMs are not ready"));
+                continue;
+            }
+            if has_video(game) {
+                notes.push(format!("Skipping {wanted}: a video exists already"));
+                continue;
+            }
+            chosen.push(index);
+        }
+        chosen.sort_unstable();
+        chosen.dedup();
+        (chosen, notes)
+    }
+
+    fn start_video_batch(&mut self, request: crate::mame::BatchRequest) {
+        if crate::ui::panels::video_player::ffmpeg().is_none() {
+            let message =
+                tr!("ffmpeg is needed to make videos. Install it and try again.").to_string();
+            eprintln!("{message}");
+            self.notifications.error_detailed(tr!("Videos"), message);
+            if request.quit_when_done {
+                self.repaint_ctx
+                    .send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            return;
+        }
+        let (indices, notes) = self.choose_video_batch(&request);
+        for note in notes {
+            eprintln!("{note}");
+        }
+        if indices.is_empty() {
+            let message =
+                tr!("These games have a video already, or their ROMs are missing").to_string();
+            eprintln!("{message}");
+            self.notifications.info(tr!("Videos"), message);
+            if request.quit_when_done {
+                self.repaint_ctx
+                    .send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            return;
+        }
+        let games: Vec<&Game> = indices
+            .iter()
+            .filter_map(|&index| self.games.get(index))
+            .collect();
+        eprintln!("Making videos of {} games, one at a time...", games.len());
+        self.video_batch_quit = Some(request.quit_when_done);
+        let message = trf!("To make, in the background: {}", games.len());
+        self.notifications.info(tr!("Videos"), message);
+        self.game_videos.record_demos(&self.config, games);
+    }
+
+    /// Ask for wheel logos to be made once the library has been read.
+    pub fn request_startup_wheels(&mut self, request: Option<crate::mame::BatchRequest>) {
+        self.startup_wheels = request;
+    }
+
+    fn poll_startup_wheels(&mut self) {
+        if self.startup_wheels.is_none() {
+            return;
+        }
+        let is_ready = self.loading_stage == LoadingStage::Complete;
+        let has_failed = matches!(self.loading_stage, LoadingStage::Error | LoadingStage::Idle)
+            && !self.is_loading();
+        if !is_ready && !has_failed {
+            return;
+        }
+        let Some(request) = self.startup_wheels.take() else {
+            return;
+        };
+        let started = if is_ready {
+            self.start_wheel_batch(&request)
+        } else {
+            Err(anyhow::anyhow!(tr!("The library could not be read")))
+        };
+        if let Err(error) = started {
+            eprintln!("No wheel logos were made: {error:#}");
+            self.notifications
+                .error_detailed(tr!("Wheel logos"), format!("{error:#}"));
+            if request.quit_when_done {
+                self.repaint_ctx
+                    .send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
+    }
+
+    fn start_wheel_batch(&mut self, request: &crate::mame::BatchRequest) -> anyhow::Result<()> {
+        // Logos that exist are looked for while the work goes on.
+        let (indices, notes) = self.choose_batch(request, |_| false);
+        for note in notes {
+            eprintln!("{note}");
+        }
+        let games: Vec<Game> = indices
+            .iter()
+            .filter_map(|&index| self.games.get(index).cloned())
+            .collect();
+        if games.is_empty() {
+            anyhow::bail!("No game is ready to play");
+        }
+        eprintln!("Making wheel logos of {} games...", games.len());
+        self.game_wheels.start(&self.config, games, request.force)?;
+        self.wheel_batch_quit = Some(request.quit_when_done);
+        Ok(())
+    }
+
+    fn on_wheels_made(&mut self, outcome: crate::mame::game_wheels::Outcome) {
+        for (game, reason) in &outcome.failed {
+            eprintln!("No wheel logo of {game}: {reason}");
+        }
+        eprintln!(
+            "Wheel logos made: {} ({} cut out, {} drawn), left alone: {}, failed: {}",
+            outcome.made(),
+            outcome.cut_out,
+            outcome.drawn,
+            outcome.kept,
+            outcome.failed.len()
+        );
+        let message = trf!("Wheel logos made: {}", outcome.made());
+        if outcome.made() > 0 {
+            self.config.wheel_path.get_or_insert(outcome.folder);
+            self.save_config();
+            self.media_packs.invalidate_inventory();
+            self.redesign_shell.state.artwork_loader.clear_cache();
+            self.log_activity(tr!("Wheel logos"), message.clone(), true);
+        }
+        if let Some((game, reason)) = outcome.failed.first() {
+            let text = format!("{game}: {reason}");
+            self.log_activity(tr!("Wheel logos"), text.clone(), false);
+            self.notifications.error_detailed(tr!("Wheel logos"), text);
+        } else if self.config.preferences.enable_toast_notifications {
+            self.notifications.success(tr!("Wheel logos"), message);
+        }
+        if self.wheel_batch_quit.take() == Some(true) {
+            self.repaint_ctx
+                .send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+
     fn launch_startup_game(&mut self) {
         if self.startup_game.is_none() || self.loading_stage != LoadingStage::Complete {
             return;
@@ -728,6 +957,8 @@ impl eframe::App for MameApp {
         if self.follow_background_work() {
             ctx.request_repaint_after(SOON);
         }
+        self.poll_startup_videos();
+        self.poll_startup_wheels();
         self.launch_startup_game();
         self.process_game_exits();
         self.update_game_verification_statuses();
@@ -786,7 +1017,20 @@ impl MameApp {
             active = true;
         }
         if let Some(outcome) = self.game_videos.poll() {
+            let made = outcome.made;
+            let failed = outcome.failed.len();
             self.on_videos_made(outcome);
+            if let Some(quit_when_done) = self.video_batch_quit.take() {
+                eprintln!("Demo videos made: {made}, failed: {failed}");
+                if quit_when_done {
+                    self.repaint_ctx
+                        .send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            }
+            active = true;
+        }
+        if let Some(outcome) = self.game_wheels.poll() {
+            self.on_wheels_made(outcome);
             active = true;
         }
         active |= self.poll_rom_check();
@@ -811,6 +1055,7 @@ impl MameApp {
             || self.support_files.is_running()
             || self.media_packs.is_running()
             || self.game_videos.is_busy()
+            || self.game_wheels.is_running()
             || self.media_packs.is_inventory_scanning()
             || self.rom_check.is_running()
     }
@@ -1357,6 +1602,82 @@ mod tests {
         assert_eq!(app.machine_for_software("a800_flop"), Some(0));
         assert_eq!(app.machine_for_software("a800_flop_orig"), Some(0));
         assert_eq!(app.machine_for_software("unknown_flop"), None);
+    }
+
+    #[test]
+    fn video_batches_choose_ready_games_and_honour_force_and_names() {
+        use crate::mame::BatchRequest;
+        let folder = tempfile::tempdir().unwrap();
+        let config = AppConfig {
+            video_path: Some(folder.path().to_path_buf()),
+            ..AppConfig::default()
+        };
+        let mut clone = fixture_game("pacman_clone", "Pac-Man Clone", "Namco", "1980");
+        clone.is_clone = true;
+        clone.parent = Some("pacman".to_owned());
+        let mut missing = fixture_game("missing", "Missing", "Test", "1990");
+        missing.status = RomStatus::Missing;
+        let mut computer = fixture_game("computer", "Computer", "Test", "1980");
+        computer.category = "Computer / Home System".to_owned();
+        let app = test_app_with_library(
+            config,
+            vec![
+                fixture_game("pacman", "Pac-Man", "Namco", "1980"),
+                clone,
+                fixture_game("galaga", "Galaga", "Namco", "1981"),
+                missing,
+                computer,
+            ],
+        );
+
+        let all = BatchRequest::default();
+        let (chosen, notes) = app.choose_video_batch(&all);
+        assert!(notes.is_empty());
+        let names: Vec<_> = chosen
+            .iter()
+            .map(|&index| app.games[index].name.as_str())
+            .collect();
+        assert_eq!(names, ["pacman", "galaga"]);
+
+        // An existing video is kept unless --force is given.
+        std::fs::write(folder.path().join("pacman.mp4"), b"video").unwrap();
+        let (chosen, _) = app.choose_video_batch(&all);
+        assert_eq!(
+            chosen
+                .iter()
+                .map(|&index| app.games[index].name.as_str())
+                .collect::<Vec<_>>(),
+            ["galaga"]
+        );
+        let forced = BatchRequest {
+            force: true,
+            ..BatchRequest::default()
+        };
+        assert_eq!(app.choose_video_batch(&forced).0.len(), 2);
+
+        let named = BatchRequest {
+            games: vec![
+                "Pac-Man".into(),
+                "missing".into(),
+                "pacman".into(),
+                "nope".into(),
+                "Galaga".into(),
+            ],
+            force: false,
+            quit_when_done: false,
+        };
+        let (chosen, notes) = app.choose_video_batch(&named);
+        assert_eq!(
+            chosen
+                .iter()
+                .map(|&index| app.games[index].name.as_str())
+                .collect::<Vec<_>>(),
+            ["galaga"]
+        );
+        assert_eq!(notes.len(), 4);
+        assert!(notes.iter().any(|note| note.contains("nope")));
+        assert!(notes.iter().any(|note| note.contains("missing")));
+        assert!(notes.iter().any(|note| note.contains("video exists")));
     }
 
     #[test]

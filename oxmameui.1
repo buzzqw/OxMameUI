@@ -1,4 +1,4 @@
-.TH OXMAMEUI 1 "2026" "OxMameUI 1.0.28" "User Commands"
+.TH OXMAMEUI 1 "2026" "OxMameUI 1.0.29" "User Commands"
 
 .SH NAME
 oxmameui \- Modern GUI frontend for MAME arcade emulator
@@ -7,6 +7,10 @@ oxmameui \- Modern GUI frontend for MAME arcade emulator
 .B oxmameui
 .RB [ \-\-arcade ]
 .RB [ \-\-game " set" ]
+.RB [ \-\-make-videos " [set ...]" ]
+.RB [ \-\-make-wheels " [set ...]" ]
+.RB [ \-\-force ]
+.RB [ \-\-quit-when-done ]
 
 .SH OPTIONS
 .TP
@@ -15,6 +19,18 @@ Open in arcade mode, full screen
 .TP
 .BI \-\-game " set"
 Start the game with this MAME set name once the library is ready
+.TP
+.BI \-\-make-videos " [set ...]"
+Make the demo video of every ready-to-play game, or of the named sets
+.TP
+.BI \-\-make-wheels " [set ...]"
+Make the wheel logo of every ready-to-play game, or of the named sets
+.TP
+.B \-\-force
+Make videos again even if they already exist, or the wheel logos that OxMameUI made before
+.TP
+.B \-\-quit-when-done
+Close the window when all has been made
 .TP
 .BR \-h ", " \-\-help
 Show a short help
@@ -66,6 +82,12 @@ Start the application:
 .TP
 Start a game directly:
 .B oxmameui \-\-game pacman
+.TP
+Make demo videos of all ready games and exit:
+.B oxmameui \-\-make-videos \-\-quit-when-done
+.TP
+Make wheel logos of all ready games and exit:
+.B oxmameui \-\-make-wheels \-\-quit-when-done
 
 .SH BUGS
 Report bugs to the project's GitHub issue tracker.

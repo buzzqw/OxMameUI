@@ -20,14 +20,17 @@ pub fn sha256_file(path: &Path) -> Result<String> {
         }
         hasher.update(&buffer[..read]);
     }
-    let digest = hasher.finalize();
-    let bytes: &[u8] = digest.as_ref();
+    Ok(to_hex(&hasher.finalize()))
+}
+
+/// Bytes in lower-case hexadecimal.
+pub fn to_hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(64);
     for byte in bytes {
         use std::fmt::Write;
         let _ = write!(&mut out, "{byte:02x}");
     }
-    Ok(out)
+    out
 }
 
 /// Check that `path` has the expected digest. Digests are hexadecimal, with

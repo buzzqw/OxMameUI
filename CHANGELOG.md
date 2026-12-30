@@ -4,6 +4,19 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
+## [1.0.29] - 2026-12-30
+
+### Added
+
+- **Command line video batches:** `oxmameui --make-videos [SET...]` makes the
+  demo video of every ready-to-play game, or of the named sets. `--force`
+  replaces videos that already exist and `--quit-when-done` closes the window
+  when the batch has finished.
+- **Wheel logos made from the title screens:** `oxmameui --make-wheels [SET...]`
+  cuts the logo of every ready-to-play game, or of the named sets, out of its
+  title screen. Where that is not possible, it draws the title. Logos that came
+  from elsewhere are never replaced; `--force` makes only its own again.
+
 ## [1.0.28] - 2026-12-30
 
 ### Added

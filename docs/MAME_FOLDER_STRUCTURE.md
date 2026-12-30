@@ -33,7 +33,8 @@ pack, the folder that holds it, or the unpacked folder.
 
 **Wheel logos** are the cut-out logos shown in the list of arcade mode, named the same way
 and kept in any folder or in `wheel.zip`. They are not in MAME EXTRAs: its `logo.zip` has
-the screens with the logo of the maker.
+the screens with the logo of the maker. `oxmameui --make-wheels` makes them from your title
+screens, but only into a folder: unpack a `wheel.zip` first.
 
 **Videos** are named the same way, such as `pacman.mp4`, and are always loose files.
 `ffmpeg` or `mpv` has to be installed to see them.

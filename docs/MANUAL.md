@@ -205,7 +205,7 @@ another. MAME runs in it, so saves always end up in the same place.
 | `software` | Loose cartridges, disks and tapes | You |
 | `cheat` | Cheat files you already have | You |
 | `snap`, `titles`, `flyers`, `icons` | Pictures for the library | OxMameUI, or you |
-| `wheel`, `videosnaps` | Logos and videos of the games; make these yourself if you have some | You |
+| `wheel`, `videosnaps` | Logos and videos of the games | OxMameUI, or you |
 | `cfg` | Keys and settings changed inside a game | MAME |
 | `nvram` | Memory of the machines, often with high scores | MAME |
 | `sta` | Save states | MAME |
@@ -330,6 +330,14 @@ With `ffmpeg` installed, OxMameUI can make the videos.
 **Seconds to keep**, in the same place, is the length of the videos made in either way.
 While a video is made, keep one or two gigabytes free on the disk with the videos.
 Some games have no demo, or one without sound.
+
+To make the demo videos of every ready-to-play game from a terminal, use
+`oxmameui --make-videos --quit-when-done`. Add set names such as
+`oxmameui --make-videos pacman galaga` for just those games, or `--force` to
+replace videos that already exist. It needs `ffmpeg` in the `PATH`; on a
+computer without a display run it with `xvfb-run -a`. A whole library takes many hours:
+close the window to stop, and give the same command later to go on with the games that
+have no video yet.
 
 ## Options of the games
 
@@ -483,6 +491,11 @@ lately, your own filters and the genres.
   named `wheel` in the MAME folder is found when you open that page. Files
   have the name of the set: `pacman.png`. A game without a logo keeps its title. The `logo`
   pack of MAME is something else: it has the screens with the logo of the maker.
+  `oxmameui --make-wheels --quit-when-done` makes logos of every ready-to-play game: cut
+  out of its title screen if the background has one colour, else the title is drawn. Add
+  set names for just those games. Logos that you have are never replaced; `--force` makes
+  again only those that OxMameUI made. Some cut-outs show the wrong part of the screen:
+  put your own picture in their place.
 - **Videos:** see [Videos of the games](#videos-of-the-games).
 
 ## Checking your ROMs

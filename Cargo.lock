@@ -2950,8 +2950,9 @@ dependencies = [
 
 [[package]]
 name = "oxmameui"
-version = "1.0.28"
+version = "1.0.29"
 dependencies = [
+ "ab_glyph",
  "anyhow",
  "dirs",
  "eframe",
@@ -2961,6 +2962,7 @@ dependencies = [
  "gilrs",
  "image",
  "num_cpus",
+ "png",
  "quick-xml",
  "rayon",
  "regex",

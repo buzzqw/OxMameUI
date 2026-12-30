@@ -90,11 +90,13 @@ MAME options.
 
 - Snapshots, title screens, flyers, cabinets, marquees, PCBs and icons, from
   folders or straight from MAME EXTRAs packs such as `snap.zip`.
-- Wheel logos in the list of arcade mode, from your own folder.
+- Wheel logos in the list of arcade mode, from your own folder. None yet?
+  `oxmameui --make-wheels` cuts them out of your title screens, or draws the title.
 - Videos of the games in arcade mode and in the library, from your own folder. They need
   `ffmpeg` or `mpv`.
 - No videos yet? **Make a video** lets MAME record the demo of a game, or of all the games
   you select, and what you recorded while playing can be used too. This needs `ffmpeg`.
+  `oxmameui --make-videos` does it for the whole library.
 - Each game has a page with overview, media, history and ROM status.
 - Snapshots, titles, flyers and icons can be downloaded from the settings, and
   so can `catver.ini`, history, cheats and other data files.
