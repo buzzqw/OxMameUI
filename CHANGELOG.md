@@ -4,7 +4,7 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
-## [1.0.29] - 2026-12-30
+## [1.0.31] - 2026-12-30
 
 ### Added
 
