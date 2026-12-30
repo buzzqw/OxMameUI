@@ -17,6 +17,11 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
   title screen. Where that is not possible, it draws the title. Logos that came
   from elsewhere are never replaced; `--force` makes only its own again.
 
+### Security
+
+- Updated `zbus` and `zvariant`, used to talk to the desktop on Linux, for
+  RUSTSEC-2026-0740 and RUSTSEC-2026-0741.
+
 ## [1.0.28] - 2026-12-30
 
 ### Added
