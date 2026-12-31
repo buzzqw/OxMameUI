@@ -69,6 +69,66 @@ pub fn scan_games(mame: &str, categories: Option<&Categories>) -> Result<Vec<Gam
     Ok(games_of(&machines?, categories))
 }
 
+/// A screen of a machine.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Screen {
+    /// Its picture fills a tube of 4:3, whatever its pixels are.
+    pub is_tube: bool,
+    /// It stands on its side.
+    pub is_turned: bool,
+    /// Width and height in pixels, before it is turned. A vector screen has none.
+    pub size: Option<(u32, u32)>,
+}
+
+/// The screens of one machine.
+pub(super) fn screens_of(mame: &str, game: &str) -> Result<Vec<Screen>> {
+    let output = crate::utils::process::command(mame)
+        .args(["-listxml", game])
+        .stdin(Stdio::null())
+        .output()
+        .with_context(|| format!("{mame} cannot be started"))?;
+    ensure!(output.status.success(), "MAME does not know {game}");
+    read_screens(output.stdout.as_slice(), game)
+}
+
+/// The list also has the devices of the machine, which are machines too.
+fn read_screens(output: impl BufRead, game: &str) -> Result<Vec<Screen>> {
+    let mut screens = Vec::new();
+    let mut reader = Reader::from_reader(output);
+    let mut is_it = false;
+    let mut buffer = Vec::new();
+    loop {
+        buffer.clear();
+        match reader.read_event_into(&mut buffer)? {
+            Event::Start(tag) if tag.name().as_ref() == b"machine" => {
+                is_it = false;
+                each_attribute(&tag, |name, value| {
+                    is_it |= name == b"name" && value == game;
+                })?;
+            }
+            Event::Start(tag) | Event::Empty(tag) if is_it && tag.name().as_ref() == b"display" => {
+                let (mut width, mut height) = (None, None);
+                let (mut is_tube, mut is_turned) = (false, false);
+                each_attribute(&tag, |name, value| match name {
+                    b"type" => is_tube = matches!(value, "raster" | "vector"),
+                    b"rotate" => is_turned = matches!(value, "90" | "270"),
+                    b"width" => width = value.parse().ok(),
+                    b"height" => height = value.parse().ok(),
+                    _ => {}
+                })?;
+                screens.push(Screen {
+                    is_tube,
+                    is_turned,
+                    size: width.zip(height),
+                });
+            }
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    Ok(screens)
+}
+
 fn read_machines(output: impl BufRead) -> Result<Vec<Machine>> {
     let mut machines = Vec::new();
     let mut reader = Reader::from_reader(output);
@@ -391,6 +451,35 @@ mod tests {
         let mut names: Vec<_> = chosen.map(|game| game.name.as_str()).collect();
         names.sort_unstable();
         names.join(" ")
+    }
+
+    #[test]
+    fn the_screens_of_the_machine_itself_are_read() {
+        let list = r#"<mame><machine name="tempest">
+            <display tag="screen" type="vector" rotate="270" refresh="60"/>
+            <display tag="a" type="raster" rotate="0" width="416" height="224"/>
+            <display tag="b" type="svg" rotate="0" width="384" height="160"/>
+            </machine><machine name="other">
+            <display tag="screen" type="raster" rotate="0" width="1" height="1"/>
+            </machine></mame>"#;
+        let screen = |is_tube, is_turned, size| Screen {
+            is_tube,
+            is_turned,
+            size,
+        };
+        assert_eq!(
+            read_screens(list.as_bytes(), "tempest").unwrap(),
+            [
+                screen(true, true, None),
+                screen(true, false, Some((416, 224))),
+                screen(false, false, Some((384, 160))),
+            ]
+        );
+        assert!(
+            read_screens(&b"<mame></mame>"[..], "tempest")
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]

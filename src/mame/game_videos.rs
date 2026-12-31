@@ -4,6 +4,7 @@
 //! MAME writes videos without compression, about a gigabyte for each minute, so
 //! ffmpeg makes small ones of them. One is made at a time.
 
+use super::scanner::{self, Screen};
 use super::{launcher, media_packs};
 use crate::models::{AppConfig, Game};
 use crate::ui::panels::video_player;
@@ -32,12 +33,6 @@ const LONGEST_CONVERSION: Duration = Duration::from_secs(10 * 60);
 const LARGEST_PICTURE: u32 = 1280 * 1024;
 /// As many pixels as the finished video has.
 const SMALLER_PICTURE: u32 = 640 * 480;
-
-/// Pixels stay sharp, and the picture gets the shape of the screen: 4:3, or
-/// 3:4 upright. Handhelds and machines with several screens keep theirs.
-const SHAPE: &str = "fps=30,scale=iw*2:ih*2:flags=neighbor,scale=\
-    'if(between(a,1.1,1.75),640,if(between(a,0.57,0.91),480,trunc(a*240)*2))':\
-    'if(between(a,0.57,0.91),640,480)':flags=area,setsar=1";
 
 /// The best first: not every ffmpeg has them all.
 const ENCODERS: [&[&str]; 3] = [
@@ -71,6 +66,8 @@ enum Source {
 
 struct Job {
     game: String,
+    /// Knows the screens of the game.
+    mame: Option<String>,
     title: String,
     source: Source,
     folder: PathBuf,
@@ -169,6 +166,7 @@ impl GameVideos {
             if recording.is_chosen {
                 self.waiting.push_back(Job {
                     game: recording.game.clone(),
+                    mame: mame_of(config),
                     title: recording.title.clone(),
                     source: Source::Recording {
                         file: recording.file.clone(),
@@ -197,6 +195,7 @@ impl GameVideos {
             }
             self.waiting.push_back(Job {
                 game: game.name.clone(),
+                mame: mame_of(&config),
                 title: game.description.clone(),
                 source: Source::Demo {
                     game: Box::new(game.clone()),
@@ -360,20 +359,27 @@ impl Job {
         let work = tempfile::Builder::new()
             .prefix(".oxmameui-video-")
             .tempdir_in(&self.folder)?;
+        let found;
         let (input, start) = match &self.source {
-            Source::Recording { file, .. } => (file.clone(), 0),
+            Source::Recording { file, .. } => {
+                found = recording_size(file);
+                (file.clone(), 0)
+            }
             Source::Demo { game, config } => {
                 let file = "demo.avi";
                 let seconds = DEMO_STARTS + self.seconds;
                 let path = work.path().join(file);
                 let command = launcher::demo_command(game, config, work.path(), file, seconds)?;
-                // Only MAME knows how large the picture is, once it records.
-                let smaller = || recording_size(&path).and_then(smaller_size);
+                // Only MAME knows how large the picture is, once it records. Then
+                // begin again with a fixed size: else a game that changes to
+                // other pixels fills only a part of the picture.
                 let mut recorded =
                     run_unless(command, work.path(), LONGEST_RECORDING, stop, &|| {
-                        smaller().is_some()
+                        recording_size(&path).is_some()
                     });
-                if let Some((width, height)) = smaller() {
+                found = recording_size(&path);
+                if let Some(size) = found {
+                    let (width, height) = smaller_size(size).unwrap_or(size);
                     fs::remove_file(&path)?;
                     let mut command =
                         launcher::demo_command(game, config, work.path(), file, seconds)?;
@@ -385,12 +391,16 @@ impl Job {
                 (path, DEMO_STARTS)
             }
         };
+        let screens = (self.mame.as_ref())
+            .and_then(|mame| scanner::screens_of(mame, &self.game).ok())
+            .unwrap_or_default();
+        let size = video_size(found.map_or(4.0 / 3.0, |found| shape_of(found, &screens)));
         let made = work.path().join("video.mp4");
         convert(
             &ffmpeg,
             &input,
-            start,
-            self.seconds,
+            (start, self.seconds),
+            size,
             &made,
             work.path(),
             stop,
@@ -412,7 +422,71 @@ fn recording_size(file: &Path) -> Option<(u32, u32)> {
         return None;
     }
     let number = |at: usize| Some(u32::from_le_bytes(start[at..at + 4].try_into().ok()?));
-    Some((number(64)?, number(68)?))
+    Some((number(64)?, number(68)?)).filter(|(width, height)| *width > 0 && *height > 0)
+}
+
+fn mame_of(config: &AppConfig) -> Option<String> {
+    config.mame().map(|mame| mame.path.clone())
+}
+
+/// Width by height of what the player saw, from the size of the recording.
+fn shape_of((width, height): (u32, u32), screens: &[Screen]) -> f64 {
+    let pixels = f64::from(width) / f64::from(height);
+    let guess = match pixels {
+        1.1..=1.75 => 4.0 / 3.0,
+        0.57..=0.91 => 0.75,
+        _ => pixels,
+    };
+    let Some(first) = screens.first() else {
+        return guess;
+    };
+    // Artwork and displays of handhelds have square pixels.
+    if !screens.iter().any(|screen| screen.is_tube) {
+        return pixels;
+    }
+    let is_like_first = |it: &Screen| it.is_tube && it.is_turned == first.is_turned;
+    if !screens.iter().all(is_like_first) {
+        return guess;
+    }
+    let tube = if first.is_turned { 0.75 } else { 4.0 / 3.0 };
+    let sizes: Option<Vec<_>> = (screens.iter())
+        .map(|screen| {
+            let (w, h) = screen.size?;
+            Some(if screen.is_turned { (h, w) } else { (w, h) })
+        })
+        .collect();
+    let Some(sizes) = sizes else {
+        return if screens.len() == 1 { tube } else { guess };
+    };
+    if let [(w, h)] = sizes[..] {
+        // A larger picture may have artwork around the screen.
+        return if width <= w && height <= h {
+            tube
+        } else {
+            guess
+        };
+    }
+    let count = screens.len() as f64;
+    if height == sizes[0].1 && width == sizes.iter().map(|size| size.0).sum::<u32>() {
+        tube * count
+    } else if width == sizes[0].0 && height == sizes.iter().map(|size| size.1).sum::<u32>() {
+        tube / count
+    } else {
+        guess
+    }
+}
+
+/// The size of the finished video for a picture of this shape.
+fn video_size(shape: f64) -> (u32, u32) {
+    let (width, height) = if shape >= 1.0 {
+        let width = (480.0 * shape).min(1920.0);
+        (width, width / shape)
+    } else {
+        let height = (480.0 / shape).min(720.0);
+        (height * shape, height)
+    };
+    let even = |length: f64| ((length / 2.0).round() as u32 * 2).max(2);
+    (even(width), even(height))
 }
 
 /// The size to record a huge picture with, in the same shape.
@@ -430,8 +504,8 @@ fn smaller_size((width, height): (u32, u32)) -> Option<(u32, u32)> {
 fn convert(
     ffmpeg: &Path,
     input: &Path,
-    start: u32,
-    seconds: u32,
+    (start, seconds): (u32, u32),
+    (width, height): (u32, u32),
     output: &Path,
     work: &Path,
     stop: &AtomicBool,
@@ -447,7 +521,9 @@ fn convert(
             .args(["-map", "0:v:0", "-map", "0:a:0?"])
             .arg("-vf")
             .arg(format!(
-                "trim=start={start}:duration={seconds},setpts=PTS-STARTPTS,{SHAPE}"
+                // Pixels stay sharp.
+                "trim=start={start}:duration={seconds},setpts=PTS-STARTPTS,fps=30,\
+                scale=iw*2:ih*2:flags=neighbor,scale={width}:{height}:flags=area,setsar=1"
             ))
             // All games about as loud as each other.
             .arg("-af")
@@ -687,6 +763,54 @@ mod tests {
         let wanted = AtomicBool::new(false);
         assert!(run(sleep(), folder.path(), Duration::ZERO, &wanted).is_err());
         assert!(started.elapsed() < Duration::from_secs(10));
+    }
+
+    fn crt(size: Option<(u32, u32)>, is_turned: bool) -> Screen {
+        Screen {
+            is_tube: true,
+            is_turned,
+            size,
+        }
+    }
+
+    /// The pixels of a tube are seldom square: MAME knows its shape.
+    #[test]
+    fn a_picture_gets_the_shape_of_its_screens() {
+        let lying = |w, h| crt(Some((w, h)), false);
+        let upright = |w, h| crt(Some((w, h)), true);
+        let drawn = Screen {
+            is_tube: false,
+            is_turned: false,
+            size: Some((384, 160)),
+        };
+        for (game, size, screens, shape) in [
+            ("mp_gaxe2", (1280, 224), vec![lying(1280, 224)], 4.0 / 3.0),
+            ("ga2", (416, 224), vec![lying(416, 224)], 4.0 / 3.0),
+            ("argus", (256, 240), vec![lying(256, 240)], 4.0 / 3.0),
+            ("dkong", (224, 256), vec![upright(256, 224)], 0.75),
+            ("amidar", (224, 768), vec![upright(768, 224)], 0.75),
+            ("darius", (864, 224), vec![lying(288, 224); 3], 4.0),
+            ("pc_1942", (256, 480), vec![lying(256, 240); 2], 2.0 / 3.0),
+            // It started in a smaller mode than MAME lists.
+            ("ps", (256, 240), vec![lying(640, 480)], 4.0 / 3.0),
+            ("tempest", (480, 640), vec![crt(None, true)], 0.75),
+            ("centurion", (3008, 1792), vec![drawn], 3008.0 / 1792.0),
+            ("unknown", (320, 240), vec![], 4.0 / 3.0),
+            ("unknown", (600, 200), vec![], 3.0),
+        ] {
+            let found = shape_of(size, &screens);
+            assert!((found - shape).abs() < 0.001, "{game}: {found}");
+        }
+    }
+
+    #[test]
+    fn a_video_has_a_moderate_size() {
+        assert_eq!(video_size(4.0 / 3.0), (640, 480));
+        assert_eq!(video_size(0.75), (480, 640));
+        assert_eq!(video_size(2.0 / 3.0), (480, 720));
+        assert_eq!(video_size(4.0), (1920, 480));
+        assert_eq!(video_size(8.0), (1920, 240));
+        assert_eq!(video_size(0.25), (180, 720));
     }
 
     #[test]

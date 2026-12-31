@@ -2950,7 +2950,7 @@ dependencies = [
 
 [[package]]
 name = "oxmameui"
-version = "1.0.32"
+version = "1.0.33"
 dependencies = [
  "ab_glyph",
  "anyhow",

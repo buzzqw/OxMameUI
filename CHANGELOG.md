@@ -4,6 +4,16 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
+## [1.0.33] - 2026-12-31
+
+### Fixed
+
+- Demo videos and converted recordings have the proportions of the real screen,
+  which MAME is asked for. Before, games with unusual pixels, such as those of
+  the Mega Play, came out much too wide or too narrow.
+- Demo videos of games that change their resolution, such as Golden Axe: The
+  Revenge of Death Adder, are no longer cut off or left with a black band.
+
 ## [1.0.32] - 2026-12-31
 
 ### Fixed
