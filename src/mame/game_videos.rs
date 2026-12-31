@@ -11,6 +11,7 @@ use crate::{tr, trf};
 use anyhow::{Context, Result, bail};
 use std::collections::{HashMap, VecDeque};
 use std::fs::{self, File};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -25,6 +26,12 @@ const DEMO_STARTS: u32 = 30;
 /// A game may run slower than on the real machine.
 const LONGEST_RECORDING: Duration = Duration::from_secs(10 * 60);
 const LONGEST_CONVERSION: Duration = Duration::from_secs(10 * 60);
+
+/// Machines drawn as artwork, such as chess computers, have pictures of many
+/// megapixels: MAME would need too long and tens of gigabytes to record them.
+const LARGEST_PICTURE: u32 = 1280 * 1024;
+/// As many pixels as the finished video has.
+const SMALLER_PICTURE: u32 = 640 * 480;
 
 /// Pixels stay sharp, and the picture gets the shape of the screen: 4:3, or
 /// 3:4 upright. Handhelds and machines with several screens keep theirs.
@@ -358,10 +365,24 @@ impl Job {
             Source::Demo { game, config } => {
                 let file = "demo.avi";
                 let seconds = DEMO_STARTS + self.seconds;
+                let path = work.path().join(file);
                 let command = launcher::demo_command(game, config, work.path(), file, seconds)?;
-                run(command, work.path(), LONGEST_RECORDING, stop)
-                    .with_context(|| tr!("MAME could not record the demo"))?;
-                (work.path().join(file), DEMO_STARTS)
+                // Only MAME knows how large the picture is, once it records.
+                let smaller = || recording_size(&path).and_then(smaller_size);
+                let mut recorded =
+                    run_unless(command, work.path(), LONGEST_RECORDING, stop, &|| {
+                        smaller().is_some()
+                    });
+                if let Some((width, height)) = smaller() {
+                    fs::remove_file(&path)?;
+                    let mut command =
+                        launcher::demo_command(game, config, work.path(), file, seconds)?;
+                    // The last of two equal options counts.
+                    command.args(["-snapsize", &format!("{width}x{height}")]);
+                    recorded = run(command, work.path(), LONGEST_RECORDING, stop);
+                }
+                recorded.with_context(|| tr!("MAME could not record the demo"))?;
+                (path, DEMO_STARTS)
             }
         };
         let made = work.path().join("video.mp4");
@@ -381,6 +402,28 @@ impl Job {
         }
         Ok(())
     }
+}
+
+/// The width and height at the start of an AVI file, also while it is written.
+fn recording_size(file: &Path) -> Option<(u32, u32)> {
+    let mut start = [0; 72];
+    File::open(file).ok()?.read_exact(&mut start).ok()?;
+    if !start.starts_with(b"RIFF") || &start[24..28] != b"avih" {
+        return None;
+    }
+    let number = |at: usize| Some(u32::from_le_bytes(start[at..at + 4].try_into().ok()?));
+    Some((number(64)?, number(68)?))
+}
+
+/// The size to record a huge picture with, in the same shape.
+fn smaller_size((width, height): (u32, u32)) -> Option<(u32, u32)> {
+    let pixels = f64::from(width) * f64::from(height);
+    if pixels <= f64::from(LARGEST_PICTURE) {
+        return None;
+    }
+    let scale = (f64::from(SMALLER_PICTURE) / pixels).sqrt();
+    let even = |length: u32| ((f64::from(length) * scale / 2.0) as u32 * 2).max(2);
+    Some((even(width), even(height)))
 }
 
 /// Make a small video and check that it can be read to its end.
@@ -442,7 +485,18 @@ fn convert(
 }
 
 /// Run a program to its end, but no longer than allowed or wanted.
-fn run(mut command: Command, work: &Path, longest: Duration, stop: &AtomicBool) -> Result<()> {
+fn run(command: Command, work: &Path, longest: Duration, stop: &AtomicBool) -> Result<()> {
+    run_unless(command, work, longest, stop, &|| false)
+}
+
+/// The same, but end the program early when its work turns out to be of no use.
+fn run_unless(
+    mut command: Command,
+    work: &Path,
+    longest: Duration,
+    stop: &AtomicBool,
+    is_useless: &dyn Fn() -> bool,
+) -> Result<()> {
     let messages = work.join("messages");
     let mut program = command
         .stdin(Stdio::null())
@@ -456,7 +510,7 @@ fn run(mut command: Command, work: &Path, longest: Duration, stop: &AtomicBool) 
             break status;
         }
         let is_stopped = stop.load(Ordering::Relaxed);
-        if is_stopped || started.elapsed() > longest {
+        if is_stopped || started.elapsed() > longest || is_useless() {
             let _ = program.kill();
             let _ = program.wait();
             bail!(
@@ -632,6 +686,53 @@ mod tests {
         assert!(run(sleep(), folder.path(), LONGEST_RECORDING, &stopped).is_err());
         let wanted = AtomicBool::new(false);
         assert!(run(sleep(), folder.path(), Duration::ZERO, &wanted).is_err());
+        assert!(started.elapsed() < Duration::from_secs(10));
+    }
+
+    #[test]
+    fn only_huge_pictures_are_made_smaller() {
+        for usual in [(224, 256), (640, 480), (864, 224), (1280, 1024)] {
+            assert_eq!(smaller_size(usual), None);
+        }
+        for (width, height) in [(3008, 1792), (4496, 1820), (1000, 4000)] {
+            let (w, h) = smaller_size((width, height)).unwrap();
+            assert!(w * h <= SMALLER_PICTURE, "{w}x{h}");
+            assert_eq!((w % 2, h % 2), (0, 0));
+            let shape = |w: u32, h: u32| f64::from(w) / f64::from(h);
+            let change = shape(w, h) / shape(width, height);
+            assert!((0.99..1.01).contains(&change), "{w}x{h}");
+        }
+    }
+
+    #[test]
+    fn the_picture_size_is_read_from_a_recording() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("demo.avi");
+        assert_eq!(recording_size(&file), None);
+        // As MAME starts its files.
+        let mut start = b"RIFF\0\0\0\0AVI LIST\0\0\0\0hdrlavih\x38\0\0\0".to_vec();
+        start.resize(64, 0);
+        fs::write(&file, &start).unwrap();
+        assert_eq!(recording_size(&file), None);
+        start.extend(3008u32.to_le_bytes());
+        start.extend(1792u32.to_le_bytes());
+        fs::write(&file, &start).unwrap();
+        assert_eq!(recording_size(&file), Some((3008, 1792)));
+        start[0] = b'X';
+        fs::write(&file, &start).unwrap();
+        assert_eq!(recording_size(&file), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_ends_when_its_work_is_of_no_use() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut command = Command::new("sleep");
+        command.arg("60");
+        let started = Instant::now();
+        let stop = AtomicBool::new(false);
+        let ended = run_unless(command, folder.path(), LONGEST_RECORDING, &stop, &|| true);
+        assert!(ended.is_err());
         assert!(started.elapsed() < Duration::from_secs(10));
     }
 

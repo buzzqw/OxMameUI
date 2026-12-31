@@ -4,6 +4,14 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
+## [1.0.32] - 2026-12-31
+
+### Fixed
+
+- Demo videos of machines drawn as artwork, such as chess computers, no longer
+  fail with "It took too long". Their huge pictures are recorded at a smaller
+  size, which also needs far less space on the disk.
+
 ## [1.0.31] - 2026-12-30
 
 ### Added

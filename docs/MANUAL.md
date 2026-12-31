@@ -328,7 +328,7 @@ With `ffmpeg` installed, OxMameUI can make the videos.
   once its new video was checked.
 
 **Seconds to keep**, in the same place, is the length of the videos made in either way.
-While a video is made, keep one or two gigabytes free on the disk with the videos.
+While a video is made, keep a few gigabytes free on the disk with the videos.
 Some games have no demo, or one without sound.
 
 To make the demo videos of every ready-to-play game from a terminal, use
