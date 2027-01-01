@@ -722,8 +722,8 @@ fn draw_shades(painter: &egui::Painter, screen: egui::Rect, layout: &Layout, uni
     if texts > 0.0 {
         let top = screen.bottom() - texts;
         let rows = |from: f32, to: f32| egui::Rect::from_x_y_ranges(screen.x_range(), from..=to);
-        shade(rows(top - 60.0 * unit, top), [0, 0, 120, 120]);
-        shade(rows(top, screen.bottom()), [120, 120, 200, 200]);
+        shade(rows(top - 60.0 * unit, top), [0, 0, 180, 180]);
+        shade(rows(top, screen.bottom()), [180, 180, 225, 225]);
     }
 }
 

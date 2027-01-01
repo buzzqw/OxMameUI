@@ -295,8 +295,8 @@ plugin, which uses the one installed with MAME.
 ### Videos of the games
 
 A short video can take the place of the snapshot, in arcade mode and in the preview beside
-the library. It starts half a second after a game is chosen and stops when you move on,
-start a game or use another window.
+the library. It starts half a second after a game is chosen, or sooner if you choose so,
+and stops when you move on, start a game or use another window.
 
 1. Install `ffmpeg` or `mpv`. With both, `ffmpeg` is used. On Windows its folder has to be
    in the `PATH`.
@@ -305,8 +305,9 @@ start a game or use another window.
    They have to be loose files, not in an archive. A folder named `videosnaps` in the MAME
    folder is found when you open that page.
 
-**Settings → Appearance** has a switch for arcade mode, one for the library and one for the
-sound, which is off at first. The sound is played by `ffplay`, which often comes with
+**Settings → Appearance → Videos of the games** has a switch for arcade mode, one for the
+library, the wait before a video, and its sound, which is off at first, with the volume.
+The sound is played by `ffplay`, which often comes with
 `ffmpeg`, or by `mpv`. On a slow computer or on battery, turn off the videos of the library.
 
 #### Make them yourself
@@ -485,7 +486,7 @@ lately, your own filters and the genres.
   desktop shortcut, use `oxmameui --game pacman` with the name of the set.
 - **When nobody plays:** after a minute it shows a game by chance every few seconds. Press
   Enter to play the one on the screen. **Arcade mode shows other games when it is left
-  alone**, in the same settings, turns this off.
+  alone**, in **Settings → Arcade mode**, turns this off.
 - **Logos instead of titles:** in **Settings → Images & data → Wheel logos** choose a folder
   with the cut-out logo of each game, such as the wheel folder of another front-end. One
   named `wheel` in the MAME folder is found when you open that page. Files
@@ -497,6 +498,26 @@ lately, your own filters and the genres.
   again only those that OxMameUI made. Some cut-outs show the wrong part of the screen:
   put your own picture in their place.
 - **Videos:** see [Videos of the games](#videos-of-the-games).
+
+### How it looks, sounds and is left
+
+**Settings → Arcade mode** has all of this. **See it now** opens arcade mode, and `F11`
+brings you back to the page.
+
+- **List of games:** left, middle, right, or a wheel on either side. The chosen game stands
+  on a colored bar or is larger than the others, from 100 to 200 %.
+- **Picture:** beside the list, or on the full screen behind it. **Whole** leaves room around
+  most games, black or in the colors of the theme; **filled** cuts off the edges, except for
+  upright games on a wide screen. With the list in the middle the picture always has the
+  full screen. Marquees are shown only beside the list.
+- **Texts:** hide the name of the list and the number of games, the facts about the game, or
+  the keys at the bottom. What you type to look for a game is always shown.
+- **Sounds:** choose a file of your own, such as the noise of an arcade. It is played again
+  and again, by `ffplay` or `mpv`, and stops during a game and behind other windows. It and
+  the videos have a volume each.
+- **Esc, or B on a gamepad:** goes to the library, closes OxMameUI, or shows a menu to do
+  either or to shut down the computer. `F11`, or Start, always goes to the library, so the
+  settings stay within reach. On Linux shutting down needs systemd.
 
 ## Checking your ROMs
 

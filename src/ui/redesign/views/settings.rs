@@ -2147,7 +2147,7 @@ pub(super) fn percent_row(
     enabled: bool,
 ) -> bool {
     let slider = ui.add_enabled_ui(enabled, |ui| {
-        ui.horizontal_wrapped(|ui| {
+        ui.horizontal(|ui| {
             setting_name(ui, name);
             ui.add(egui::Slider::new(value, range).step_by(5.0).suffix(" %"))
         })
