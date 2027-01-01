@@ -80,11 +80,15 @@ impl RedesignShell {
             let action = views::cabinet::show(ctx, app, &mut self.state);
             let exit = action.exit;
             self.apply_library_action(app, action);
-            if let Some(exit) = exit {
-                self.leave_arcade(ctx, app, exit);
-            }
             self.fade_in(ctx, animations);
-            self.process_shortcuts(ctx, app);
+            if let Some(exit) = exit {
+                // The menu names the library, also after a look from the settings.
+                self.state.cabinet.from_settings = false;
+                self.leave_arcade(ctx, app, exit);
+                // The key that chose it must not do anything on the next page.
+            } else {
+                self.process_shortcuts(ctx, app);
+            }
             return;
         }
 
@@ -465,14 +469,16 @@ impl RedesignShell {
             || app.dialog_manager.is_any_dialog_open()
             || egui::Popup::is_any_open(ctx);
         let (mut play_detail, mut open_shortcuts, mut arcade_mode) = (false, false, false);
-        let mut escape_arcade = false;
+        let (mut escape_arcade, mut search_library) = (false, false);
         // Never call back into the context while `input` holds its lock;
         // doing so deadlocks the UI thread. Collect the need to repaint here
         // and request it after the closure returns.
         ctx.input(|input| {
             if input.modifiers.command_only() && input.key_pressed(egui::Key::F) {
                 // With the box in the top bar it works from any screen.
-                if !self.state.search_in_topbar || self.state.screen == RedesignScreen::Cabinet {
+                if self.state.screen == RedesignScreen::Cabinet {
+                    search_library = true;
+                } else if !self.state.search_in_topbar {
                     self.state.screen = RedesignScreen::Library;
                 }
                 self.state.request_search_focus();
@@ -540,7 +546,10 @@ impl RedesignShell {
                 }
                 play_detail = input.key_pressed(egui::Key::Enter) && !input.modifiers.any();
             }
-            open_shortcuts = !modal && input.key_pressed(egui::Key::F1);
+            // Arcade mode has its own list of keys and could not show this one.
+            open_shortcuts = !modal
+                && self.state.screen != RedesignScreen::Cabinet
+                && input.key_pressed(egui::Key::F1);
             arcade_mode = !modal && input.key_pressed(egui::Key::F11);
             if !modal && input.key_pressed(egui::Key::Escape) {
                 if self.state.screen == RedesignScreen::Detail {
@@ -568,6 +577,10 @@ impl RedesignShell {
                 }
             }
         });
+        if search_library {
+            self.state.cabinet.from_settings = false;
+            self.leave_arcade(ctx, app, ExitChoice::Library);
+        }
         if open_shortcuts {
             self.state.shortcuts_open = true;
             repaint_needed = true;
@@ -727,4 +740,144 @@ fn read_table_keys(
         let details = !typing && input.key_pressed(Key::I);
         (step, fold, submit, details)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::RomStatus;
+    use crate::testing::game;
+    use eframe::egui::Key;
+
+    struct Window {
+        ctx: egui::Context,
+        app: MameApp,
+        shell: RedesignShell,
+        time: f64,
+    }
+
+    impl Window {
+        /// Shows the library with two games.
+        fn open(exit: ArcadeExit) -> Self {
+            let mut app = MameApp::for_tests(Default::default());
+            app.games = vec![game("1942", "1942", "", ""), game("astro", "Astro", "", "")];
+            for game in &mut app.games {
+                game.status = RomStatus::Available;
+            }
+            app.loading_stage = LoadingStage::Complete;
+            app.config.preferences.arcade.exit = exit;
+            app.config.preferences.modern_start_home = false;
+            // Without it Enter opens a page, which can be seen here.
+            app.config.preferences.modern_show_preview = false;
+            app.config.preferences.modern_animations = false;
+            let ctx = egui::Context::default();
+            RedesignTokens::install_fonts(&ctx);
+            let mut shell = RedesignShell::default();
+            shell.state.setup_open = false;
+            let mut window = Self {
+                ctx,
+                app,
+                shell,
+                time: 10.0,
+            };
+            for _ in 0..3 {
+                window.pass(Vec::new());
+            }
+            assert_eq!(window.shell.state.table_rows.len(), 2);
+            window
+        }
+
+        fn pass(&mut self, events: Vec<egui::Event>) {
+            self.time += 0.1;
+            let modifiers = events.iter().find_map(|event| match event {
+                egui::Event::Key { modifiers, .. } => Some(*modifiers),
+                _ => None,
+            });
+            let size = egui::vec2(1600.0, 900.0);
+            let input = egui::RawInput {
+                time: Some(self.time),
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                modifiers: modifiers.unwrap_or_default(),
+                events,
+                ..Default::default()
+            };
+            let (shell, app) = (&mut self.shell, &mut self.app);
+            let _ = self.ctx.run(input, |ctx| shell.show(ctx, app));
+        }
+
+        fn press_with(&mut self, key: Key, modifiers: egui::Modifiers) {
+            for pressed in [true, false] {
+                self.pass(vec![egui::Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed,
+                    repeat: false,
+                    modifiers,
+                }]);
+            }
+        }
+
+        fn press(&mut self, key: Key) {
+            self.press_with(key, egui::Modifiers::NONE);
+        }
+
+        fn screen(&self) -> RedesignScreen {
+            self.shell.state.screen
+        }
+    }
+
+    #[test]
+    fn the_menu_goes_to_the_library_and_opens_no_game() {
+        let mut window = Window::open(ArcadeExit::Menu);
+        window.press(Key::F11);
+        assert!(window.screen() == RedesignScreen::Cabinet);
+        window.press(Key::Escape);
+        assert!(window.shell.state.cabinet.exit_menu.is_some());
+        // From the last choice round to the first.
+        window.press(Key::ArrowDown);
+        window.press(Key::Enter);
+        assert!(window.screen() == RedesignScreen::Library);
+        assert_eq!(window.app.running_games, 0);
+    }
+
+    #[test]
+    fn f11_goes_to_the_library_even_if_escape_closes_the_program() {
+        let mut window = Window::open(ArcadeExit::Quit);
+        window.press(Key::F11);
+        // There is no list of keys in arcade mode that could hold the others up.
+        window.press(Key::F1);
+        window.press(Key::F11);
+        assert!(window.screen() == RedesignScreen::Library);
+    }
+
+    #[test]
+    fn arcade_mode_goes_back_to_the_settings_only_when_opened_there() {
+        let mut window = Window::open(ArcadeExit::Library);
+        let open_from_settings = |window: &mut Window| {
+            views::cabinet::enter(&window.ctx, &window.app, &mut window.shell.state);
+            window.shell.state.cabinet.from_settings = true;
+        };
+        open_from_settings(&mut window);
+        window.press(Key::F11);
+        assert!(window.screen() == RedesignScreen::Settings);
+
+        open_from_settings(&mut window);
+        window.press_with(Key::F, egui::Modifiers::COMMAND);
+        assert!(window.screen() == RedesignScreen::Library);
+        window.press(Key::F11);
+        window.press(Key::Escape);
+        assert!(window.screen() == RedesignScreen::Library);
+    }
+
+    /// The menu names the library, wherever arcade mode was opened.
+    #[test]
+    fn the_menu_keeps_its_word_after_the_settings() {
+        let mut window = Window::open(ArcadeExit::Menu);
+        views::cabinet::enter(&window.ctx, &window.app, &mut window.shell.state);
+        window.shell.state.cabinet.from_settings = true;
+        window.press(Key::Escape);
+        window.press(Key::ArrowDown);
+        window.press(Key::Enter);
+        assert!(window.screen() == RedesignScreen::Library);
+    }
 }

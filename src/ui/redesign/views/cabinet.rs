@@ -3,7 +3,7 @@
 
 use super::super::fonts;
 use super::super::state::{RedesignCollection, RedesignScreen, RedesignState};
-use super::super::tokens::RedesignTokens;
+use super::super::tokens::{self, RedesignTokens};
 use super::super::widgets::{Fit, format_count, paint_picture};
 use super::cabinet_exit::ExitMenu;
 use super::cabinet_layout::{self as places, Layout};
@@ -65,6 +65,7 @@ pub fn enter(ctx: &egui::Context, app: &MameApp, state: &mut RedesignState) {
     state.cabinet.touched = None;
     state.cabinet.search.clear();
     state.cabinet.exit_menu = None;
+    state.cabinet.from_settings = false;
     state.cabinet.was_fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
     build(app, &mut state.cabinet);
     // Start from the game that was highlighted.
@@ -612,7 +613,8 @@ fn draw(
             }
             None => RedesignTokens::glow(ui.painter(), screen, base, hue),
         }
-        draw_shades(ui.painter(), screen, &layout, unit);
+        let is_bright = arcade.bars == ArcadeBars::Theme && tokens::is_light();
+        draw_shades(ui.painter(), screen, &layout, unit, is_bright);
     } else {
         RedesignTokens::glow(ui.painter(), screen, base, hue);
     }
@@ -683,8 +685,15 @@ impl Ink {
     }
 }
 
-/// Darkens a full-screen picture where texts stand on it.
-fn draw_shades(painter: &egui::Painter, screen: egui::Rect, layout: &Layout, unit: f32) {
+/// Darkens a full-screen picture where texts stand on it, and more so with the
+/// colours of a light theme around it.
+fn draw_shades(
+    painter: &egui::Painter,
+    screen: egui::Rect,
+    layout: &Layout,
+    unit: f32,
+    is_bright: bool,
+) {
     let black = egui::Color32::from_black_alpha;
     let shade = |area: egui::Rect, [top_left, top_right, bottom_right, bottom_left]: [u8; 4]| {
         let mut mesh = egui::Mesh::default();
@@ -697,7 +706,12 @@ fn draw_shades(painter: &egui::Painter, screen: egui::Rect, layout: &Layout, uni
         painter.add(mesh);
     };
     let columns = |from: f32, to: f32| egui::Rect::from_x_y_ranges(from..=to, screen.y_range());
-    let (edge, middle, fade) = (190, 110, 140.0 * unit);
+    let (edge, middle, center) = if is_bright {
+        (200, 180, 190)
+    } else {
+        (190, 130, 150)
+    };
+    let fade = 140.0 * unit;
     let list = layout.list;
     match layout.align() {
         egui::Align::Min => {
@@ -712,9 +726,9 @@ fn draw_shades(painter: &egui::Painter, screen: egui::Rect, layout: &Layout, uni
         }
         egui::Align::Center => {
             let (from, to) = (list.left() - 24.0 * unit, list.right() + 24.0 * unit);
-            shade(columns(from, to), [140; 4]);
-            shade(columns(from - fade, from), [0, 140, 140, 0]);
-            shade(columns(to, to + fade), [140, 0, 0, 140]);
+            shade(columns(from, to), [center; 4]);
+            shade(columns(from - fade, from), [0, center, center, 0]);
+            shade(columns(to, to + fade), [center, 0, 0, center]);
         }
     }
     let footer = layout.footer.map_or(0.0, |footer| footer.height());
