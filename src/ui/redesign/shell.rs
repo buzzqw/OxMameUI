@@ -532,6 +532,7 @@ impl RedesignShell {
                     app.game_index_manager.mark_cache_dirty();
                     self.state.search_debounce_deadline = None;
                     self.state.mark_table_dirty();
+                    app.save_config();
                     repaint_needed = true;
                 }
             }

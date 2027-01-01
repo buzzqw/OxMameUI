@@ -883,6 +883,7 @@ fn flush_search_debounce(
         app.game_index_manager.mark_cache_dirty();
         state.mark_table_dirty();
         action.filters_changed = true;
+        app.save_config();
     }
 }
 

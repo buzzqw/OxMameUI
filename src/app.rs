@@ -984,6 +984,15 @@ impl eframe::App for MameApp {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        // A search still waiting for the debounce must not be lost when the
+        // window closes straight after typing or clearing it.
+        let state = &self.redesign_shell.state;
+        if state.search_debounce_deadline.is_some()
+            && self.config.filter_settings.search_text != state.search_text_buf
+        {
+            self.config.filter_settings.search_text = state.search_text_buf.clone();
+            self.save_config();
+        }
         self.config_saver.flush();
         self.rom_audit.finish();
     }
