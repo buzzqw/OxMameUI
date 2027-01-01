@@ -15,7 +15,9 @@ use crate::mame::version_manager::{
     CAN_INSTALL_MAME, MAME_SIZES, MAME_SOURCE, MameManagerStatus, format_bytes,
 };
 use crate::models::keyboard::default_keyboard_bindings;
-use crate::models::{AppConfig, ScreenProperties, UI_SCALE_PRESETS, VideoMode};
+use crate::models::{
+    AppConfig, Preferences, ScreenProperties, UI_SCALE_PRESETS, VideoDelay, VideoMode,
+};
 use crate::ui::components::advanced_mame_settings::{ALL_OPTIONS, OptionEntry};
 use crate::ui::components::game_properties::{PropertiesTab, controls_tab};
 use crate::ui::components::mame_finder;
@@ -36,6 +38,8 @@ pub struct SettingsAction {
     pub open_all_options: Option<String>,
     /// Open the comparison of the ROM set with MAME versions.
     pub open_rom_match: bool,
+    /// Show arcade mode, to see what was chosen.
+    pub open_arcade: bool,
 }
 
 impl SettingsAction {
@@ -258,6 +262,42 @@ const SETTINGS_SEARCH_INDEX: &[(&str, &str, SearchTarget, &str)] = &[
         "Behavior",
     ),
     (
+        "List of arcade mode",
+        "arcade wheel logos left right center middle enlarge position cabinet",
+        Section(SettingsSection::Arcade),
+        "List of games",
+    ),
+    (
+        "Picture of arcade mode",
+        "arcade video background full screen fullscreen black bars crop",
+        Section(SettingsSection::Arcade),
+        "Picture",
+    ),
+    (
+        "Texts of arcade mode",
+        "arcade hide title counter facts keys help",
+        Section(SettingsSection::Arcade),
+        "Texts",
+    ),
+    (
+        "Sounds of arcade mode",
+        "arcade ambience background music audio volume",
+        Section(SettingsSection::Arcade),
+        "Sounds",
+    ),
+    (
+        "Leaving arcade mode",
+        "arcade exit quit close shut down power off computer menu attract",
+        Section(SettingsSection::Arcade),
+        "Behavior",
+    ),
+    (
+        "Videos of the games",
+        "video sound volume delay preview",
+        Section(SettingsSection::Appearance),
+        "Videos of the games",
+    ),
+    (
         "Interface size",
         "zoom scale text larger",
         Section(SettingsSection::Appearance),
@@ -300,6 +340,7 @@ fn section_label(section: SettingsSection) -> &'static str {
         SettingsSection::Performance => tr!("Performance"),
         SettingsSection::Input => tr!("Controls"),
         SettingsSection::Appearance => tr!("Appearance"),
+        SettingsSection::Arcade => tr!("Arcade mode"),
     }
 }
 
@@ -308,7 +349,7 @@ fn jump_heading_id() -> egui::Id {
 }
 
 /// A section heading that a search result can scroll into view.
-fn settings_header(ui: &mut egui::Ui, label: &'static str) {
+pub(super) fn settings_header(ui: &mut egui::Ui, label: &'static str) {
     let response = ui.scope(|ui| section_header(ui, label)).response;
     if ui.data(|data| data.get_temp::<&'static str>(jump_heading_id())) == Some(label) {
         response.scroll_to_me(Some(egui::Align::TOP));
@@ -539,12 +580,13 @@ fn search_results(
         });
 }
 
-const SIDEBAR_ENTRIES: [(SettingsSection, &str); 5] = [
+const SIDEBAR_ENTRIES: [(SettingsSection, &str); 6] = [
     (SettingsSection::Mame, "MAME & ROMs"),
     (SettingsSection::Media, "Images & data"),
     (SettingsSection::Defaults, "Games"),
     (SettingsSection::Input, "Controls"),
     (SettingsSection::Appearance, "Appearance"),
+    (SettingsSection::Arcade, "Arcade mode"),
 ];
 
 const GAME_TABS: [SettingsSection; 3] = [
@@ -680,10 +722,11 @@ fn render_section(
         SettingsSection::Performance => page_performance(ui, app, action),
         SettingsSection::Input => page_input(ui, app, action),
         SettingsSection::Appearance => page_appearance(ui, app, action),
+        SettingsSection::Arcade => super::settings_arcade::page(ui, app, action),
     }
 }
 
-fn page_intro(ui: &mut egui::Ui, title: &str, subtitle: &str) {
+pub(super) fn page_intro(ui: &mut egui::Ui, title: &str, subtitle: &str) {
     ui.label(
         egui::RichText::new(title)
             .font(fonts::bold(18.0))
@@ -696,7 +739,7 @@ fn page_intro(ui: &mut egui::Ui, title: &str, subtitle: &str) {
     );
 }
 
-fn card(ui: &mut egui::Ui, contents: impl FnOnce(&mut egui::Ui)) {
+pub(super) fn card(ui: &mut egui::Ui, contents: impl FnOnce(&mut egui::Ui)) {
     card_frame().show(ui, |ui| {
         ui.set_width(ui.available_width());
         contents(ui);
@@ -1788,7 +1831,11 @@ fn pick_folder(title: &str, current: Option<&PathBuf>) -> Option<PathBuf> {
     dialog_at(title, current).pick_folder()
 }
 
-fn pick_file(title: &str, current: Option<&PathBuf>, kinds: &[(&str, &[&str])]) -> Option<PathBuf> {
+pub(super) fn pick_file(
+    title: &str,
+    current: Option<&PathBuf>,
+    kinds: &[(&str, &[&str])],
+) -> Option<PathBuf> {
     let all: &[(&str, &[&str])] = &[(tr!("All files"), &["*"])];
     let add = |dialog: rfd::FileDialog, (name, endings): &(&str, &[&str])| {
         dialog.add_filter(*name, endings)
@@ -1799,7 +1846,7 @@ fn pick_file(title: &str, current: Option<&PathBuf>, kinds: &[(&str, &[&str])]) 
 
 /// A path with its name and a button. In a narrow window they stand below each
 /// other. Returns whether the button was clicked.
-fn path_row(ui: &mut egui::Ui, label: &str, path: &str, button: &str) -> bool {
+pub(super) fn path_row(ui: &mut egui::Ui, label: &str, path: &str, button: &str) -> bool {
     const LABEL: f32 = 150.0;
     const BUTTON: f32 = 100.0;
     let width = ui.available_width();
@@ -1996,34 +2043,6 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
             }
         });
         ui.add_space(4.0);
-        action.save_config |= ui
-            .checkbox(
-                &mut app.config.preferences.arcade_attract,
-                tr!("Arcade mode shows other games when it is left alone"),
-            )
-            .on_hover_text(tr!(
-                "After a minute without a touch, a game by chance every few seconds"
-            ))
-            .changed();
-        ui.add_space(4.0);
-        let preferences = &mut app.config.preferences;
-        for (setting, label) in [
-            (
-                &mut preferences.arcade_videos,
-                tr!("Videos of the games in arcade mode"),
-            ),
-            (
-                &mut preferences.library_videos,
-                tr!("Videos of the games in the library"),
-            ),
-            (&mut preferences.video_sound, tr!("Sound of the videos")),
-        ] {
-            action.save_config |= ui
-                .checkbox(setting, label)
-                .on_hover_text(tr!("Choose their folder in Images & data"))
-                .changed();
-        }
-        ui.add_space(4.0);
         action.style_changed |= ui
             .checkbox(
                 &mut app.config.preferences.modern_animations,
@@ -2040,6 +2059,32 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
             .changed();
     });
 
+    ui.add_space(18.0);
+    settings_header(ui, tr!("Videos of the games"));
+    ui.add_space(8.0);
+    card(ui, |ui| {
+        let preferences = &mut app.config.preferences;
+        for (setting, label) in [
+            (
+                &mut preferences.library_videos,
+                tr!("Videos of the games in the library"),
+            ),
+            (
+                &mut preferences.arcade_videos,
+                tr!("Videos of the games in arcade mode"),
+            ),
+        ] {
+            action.save_config |= ui
+                .checkbox(setting, label)
+                .on_hover_text(tr!("Choose their folder in Images & data"))
+                .changed();
+        }
+        ui.add_space(4.0);
+        action.save_config |= video_delay_row(ui, preferences);
+        ui.add_space(4.0);
+        action.save_config |= video_sound_row(ui, preferences);
+    });
+
     ui.add_space(14.0);
     if secondary_button(ui, tr!("Reset appearance")).clicked() {
         app.config.preferences.ui_scale = 1.0;
@@ -2049,10 +2094,11 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
         app.config.preferences.modern_animations = true;
         app.config.preferences.modern_start_home = true;
         app.config.preferences.start_in_arcade = false;
-        app.config.preferences.arcade_attract = true;
         app.config.preferences.arcade_videos = true;
         app.config.preferences.library_videos = true;
         app.config.preferences.video_sound = false;
+        app.config.preferences.video_volume = 60;
+        app.config.preferences.video_delay = VideoDelay::Normal;
         app.config.preferences.enable_toast_notifications = true;
         action.style_changed = true;
         action.save_config = true;
@@ -2063,6 +2109,74 @@ fn page_appearance(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
         action.save_config = true;
     }
     updates_section(ui, app);
+}
+
+/// A name and its choices beside it, or below it in a narrow window. Returns
+/// whether another was chosen.
+pub(super) fn choice_row<T: Copy + PartialEq>(
+    ui: &mut egui::Ui,
+    name: &str,
+    chosen: &mut T,
+    choices: &[T],
+    label: impl Fn(T) -> &'static str,
+) -> bool {
+    let mut changed = false;
+    ui.horizontal_wrapped(|ui| {
+        setting_name(ui, name);
+        for &choice in choices {
+            changed |= ui.radio_value(chosen, choice, label(choice)).changed();
+        }
+    });
+    changed
+}
+
+fn setting_name(ui: &mut egui::Ui, name: &str) {
+    ui.label(
+        egui::RichText::new(name)
+            .font(fonts::regular(13.0))
+            .color(RedesignTokens::TEXT_PRIMARY()),
+    );
+}
+
+/// A slider in percent. Returns whether it came to rest on another value.
+pub(super) fn percent_row(
+    ui: &mut egui::Ui,
+    name: &str,
+    value: &mut u32,
+    range: std::ops::RangeInclusive<u32>,
+    enabled: bool,
+) -> bool {
+    let slider = ui.add_enabled_ui(enabled, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            setting_name(ui, name);
+            ui.add(egui::Slider::new(value, range).step_by(5.0).suffix(" %"))
+        })
+        .inner
+    });
+    let slider = slider.inner;
+    slider.drag_stopped() || (slider.changed() && !slider.dragged())
+}
+
+pub(super) fn video_delay_row(ui: &mut egui::Ui, preferences: &mut Preferences) -> bool {
+    choice_row(
+        ui,
+        tr!("Wait before a video"),
+        &mut preferences.video_delay,
+        VideoDelay::ALL,
+        VideoDelay::label,
+    )
+}
+
+/// The sound of videos, in the library and in arcade mode alike.
+pub(super) fn video_sound_row(ui: &mut egui::Ui, preferences: &mut Preferences) -> bool {
+    let mut changed = ui
+        .checkbox(&mut preferences.video_sound, tr!("Sound of the videos"))
+        .on_hover_text(tr!("In the library and in arcade mode"))
+        .changed();
+    let enabled = preferences.video_sound;
+    let volume = &mut preferences.video_volume;
+    changed |= percent_row(ui, tr!("Volume of the videos"), volume, 0..=100, enabled);
+    changed
 }
 
 fn updates_section(ui: &mut egui::Ui, app: &mut MameApp) {
@@ -2841,11 +2955,13 @@ mod tests {
     use super::*;
 
     const SETTINGS_SOURCE: &str = include_str!("settings.rs");
+    const ARCADE_SOURCE: &str = include_str!("settings_arcade.rs");
 
     fn heading_exists(heading: &str) -> bool {
         heading.is_empty()
             || SETTINGS_SOURCE.contains(&format!("settings_header(ui, \"{heading}\")"))
             || SETTINGS_SOURCE.contains(&format!("settings_header(ui, tr!(\"{heading}\"))"))
+            || ARCADE_SOURCE.contains(&format!("group(ui, tr!(\"{heading}\")"))
     }
 
     #[test]

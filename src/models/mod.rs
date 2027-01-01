@@ -1,5 +1,6 @@
 //! What the parts of OxMameUI tell each other about, and what is saved.
 
+mod arcade;
 pub mod config;
 pub mod filters;
 pub mod game;
@@ -8,6 +9,7 @@ pub mod keyboard;
 pub mod query;
 pub(crate) mod tables;
 
+pub use arcade::*;
 pub use config::*;
 pub use filters::*;
 pub use game::*;
@@ -62,6 +64,9 @@ settings! {
         arcade_videos: bool = true,
         library_videos: bool = true,
         video_sound: bool = false,
+        /// From 0 to 100.
+        video_volume: u32 = 60,
+        video_delay: VideoDelay = VideoDelay::Normal,
         /// How long the videos made here are.
         video_seconds: u32 = 30,
         /// Delete a recording of MAME once there is a small video of it.
@@ -89,6 +94,7 @@ settings! {
 
         performance: PerformanceSettings = PerformanceSettings::default(),
         gamepad: GamepadSettings = GamepadSettings::default(),
+        arcade: ArcadeSettings = ArcadeSettings::default(),
     }
 
     PerformanceSettings {
@@ -120,6 +126,14 @@ settings! {
 }
 
 choices! {
+    /// How long a game has to stay chosen before its video starts.
+    VideoDelay {
+        #[default]
+        Normal = "normal", "Normal";
+        Short = "short", "Short";
+        Shortest = "shortest", "As short as possible";
+    }
+
     /// What a gamepad button does in the interface.
     GamepadAction {
         Enter = "enter", "Enter (play or open)";
@@ -137,6 +151,24 @@ choices! {
         Right = "right", "Right";
         #[default]
         None = "none", "Not assigned";
+    }
+}
+
+impl VideoDelay {
+    pub fn seconds(self) -> f64 {
+        match self {
+            Self::Normal => 0.5,
+            Self::Short => 0.2,
+            // Not zero: a key held down would start a program for every game.
+            Self::Shortest => 0.05,
+        }
+    }
+}
+
+impl Preferences {
+    /// How loud videos are, unless they are silent.
+    pub fn heard_volume(&self) -> Option<u32> {
+        (self.video_sound && self.video_volume > 0).then(|| self.video_volume.min(100))
     }
 }
 

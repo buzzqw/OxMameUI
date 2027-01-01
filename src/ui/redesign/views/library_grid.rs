@@ -365,6 +365,7 @@ fn caption(
         title,
         fonts::semibold(13.5),
         RedesignTokens::TEXT_PRIMARY(),
+        egui::Align::Min,
     );
     one_line(
         &painter,
@@ -373,6 +374,7 @@ fn caption(
         maker_and_year(game),
         fonts::regular(12.0),
         RedesignTokens::TEXT_MUTED(),
+        egui::Align::Min,
     );
 }
 
@@ -407,11 +409,13 @@ pub fn one_line(
     text: String,
     font: egui::FontId,
     color: egui::Color32,
+    align: egui::Align,
 ) {
     let mut job = egui::text::LayoutJob::simple_singleline(text, font, color);
     job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(0.0));
     let galley = painter.layout_job(job);
-    painter.galley(pos, galley, color);
+    let indent = (width - galley.size().x).max(0.0) * align.to_factor();
+    painter.galley(pos + egui::vec2(indent, 0.0), galley, color);
 }
 
 /// Stands in for a missing picture: the name of the game, set like a title

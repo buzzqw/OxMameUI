@@ -314,6 +314,7 @@ fn result(
         game.description.clone(),
         fonts::semibold(13.5),
         RedesignTokens::TEXT_BRIGHT(),
+        egui::Align::Min,
     );
     one_line(
         painter,
@@ -322,6 +323,7 @@ fn result(
         maker_and_year(game),
         fonts::regular(12.0),
         RedesignTokens::TEXT_MUTED(),
+        egui::Align::Min,
     );
     if !ready {
         painter.text(

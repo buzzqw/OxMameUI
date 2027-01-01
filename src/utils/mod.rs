@@ -1,6 +1,7 @@
 //! What does not belong to one part of the application.
 
 pub mod hash;
+pub mod power;
 pub mod process;
 pub mod rom_files;
 pub mod zip_pack;

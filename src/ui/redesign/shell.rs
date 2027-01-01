@@ -6,12 +6,15 @@ use super::state::{
 use super::tokens::RedesignTokens;
 use super::topbar;
 use super::views;
+use super::views::cabinet_exit::{ExitChoice, ExitMenu, leaving};
 use super::views::library::LibraryAction;
 use super::views::library_table::{CursorMove, cursor_position, fold_cursor, moved_cursor};
 use super::views::quick_search::QuickAction;
 use crate::app::MameApp;
-use crate::models::LoadingStage;
+use crate::models::{ArcadeExit, LoadingStage};
 use crate::ui::components::game_properties::PropertiesTab;
+use crate::ui::panels::{ambience, video_player};
+use crate::utils::power;
 use crate::{tr, trf};
 use eframe::egui;
 
@@ -47,6 +50,13 @@ impl RedesignShell {
     pub fn show(&mut self, ctx: &egui::Context, app: &mut MameApp) {
         self.show_screen(ctx, app);
         self.state.videos.end_pass();
+        let wanted = ambience::wanted(
+            &app.config.preferences.arcade,
+            self.state.screen == RedesignScreen::Cabinet,
+            app.running_games > 0,
+            ctx.input(|input| input.focused),
+        );
+        (self.state.ambience).update(wanted, video_player::endless_sound);
     }
 
     fn show_screen(&mut self, ctx: &egui::Context, app: &mut MameApp) {
@@ -68,7 +78,11 @@ impl RedesignShell {
 
         if self.state.screen == RedesignScreen::Cabinet {
             let action = views::cabinet::show(ctx, app, &mut self.state);
+            let exit = action.exit;
             self.apply_library_action(app, action);
+            if let Some(exit) = exit {
+                self.leave_arcade(ctx, app, exit);
+            }
             self.fade_in(ctx, animations);
             self.process_shortcuts(ctx, app);
             return;
@@ -186,6 +200,10 @@ impl RedesignShell {
                         self.state.navigate_to(RedesignNavTab::Verification);
                         self.state.rom_match_open = true;
                     }
+                    if action.open_arcade {
+                        views::cabinet::enter(ctx, app, &mut self.state);
+                        self.state.cabinet.from_settings = true;
+                    }
                     if !(action.save_config || action.rescan_needed) {
                         return;
                     }
@@ -256,6 +274,16 @@ impl RedesignShell {
             self.state.arcade_wanted = false;
             views::cabinet::enter(ctx, app, &mut self.state);
         }
+    }
+
+    fn leave_arcade(&mut self, ctx: &egui::Context, app: &mut MameApp, exit: ExitChoice) {
+        match exit {
+            ExitChoice::Library => views::cabinet::leave(ctx, &mut self.state),
+            ExitChoice::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            ExitChoice::ShutDown => app.shut_down_computer(ctx),
+            ExitChoice::Cancel => {}
+        }
+        ctx.request_repaint();
     }
 
     fn go_to_settings(&mut self, section: SettingsSection) {
@@ -437,6 +465,7 @@ impl RedesignShell {
             || app.dialog_manager.is_any_dialog_open()
             || egui::Popup::is_any_open(ctx);
         let (mut play_detail, mut open_shortcuts, mut arcade_mode) = (false, false, false);
+        let mut escape_arcade = false;
         // Never call back into the context while `input` holds its lock;
         // doing so deadlocks the UI thread. Collect the need to repaint here
         // and request it after the closure returns.
@@ -518,8 +547,10 @@ impl RedesignShell {
                     self.state.back_to_library();
                     repaint_needed = true;
                 } else if self.state.screen == RedesignScreen::Cabinet {
-                    // Back from a search first, then out of arcade mode.
-                    arcade_mode = !self.state.cabinet.end_search();
+                    // Held down it would open and close the menu in turns.
+                    if !views::cabinet::held(input, egui::Key::Escape) {
+                        escape_arcade = self.state.cabinet.escape(input.time);
+                    }
                     repaint_needed = true;
                 } else if self.state.screen == RedesignScreen::SoftwareLists {
                     self.state.screen = RedesignScreen::Library;
@@ -541,9 +572,17 @@ impl RedesignShell {
             self.state.shortcuts_open = true;
             repaint_needed = true;
         }
-        if arcade_mode && app.running_games == 0 {
+        if (arcade_mode || escape_arcade) && app.running_games == 0 {
             if self.state.screen == RedesignScreen::Cabinet {
-                views::cabinet::leave(ctx, &mut self.state);
+                let escape = escape_arcade && self.state.cabinet.has_games();
+                match leaving(app.config.preferences.arcade.exit, escape) {
+                    ArcadeExit::Library => self.leave_arcade(ctx, app, ExitChoice::Library),
+                    ArcadeExit::Quit => self.leave_arcade(ctx, app, ExitChoice::Quit),
+                    ArcadeExit::Menu => {
+                        let menu = ExitMenu::new(power::can_shut_down());
+                        self.state.cabinet.exit_menu = Some(menu);
+                    }
+                }
             } else {
                 views::cabinet::enter(ctx, app, &mut self.state);
             }

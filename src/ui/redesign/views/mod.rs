@@ -1,5 +1,7 @@
 pub mod activity;
 pub mod cabinet;
+pub mod cabinet_exit;
+mod cabinet_layout;
 pub mod detail;
 pub mod home;
 pub mod library;
@@ -11,6 +13,7 @@ pub mod quick_search;
 pub mod rom_match;
 pub mod saved_filters;
 pub mod settings;
+mod settings_arcade;
 pub mod setup;
 pub mod shortcuts;
 pub mod verification;

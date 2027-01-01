@@ -54,6 +54,8 @@ pub struct LibraryAction {
     pub make_video: Option<usize>,
     /// Record the demos of the selected games.
     pub make_selection_videos: bool,
+    /// Chosen in the menu of arcade mode.
+    pub exit: Option<super::cabinet_exit::ExitChoice>,
 }
 
 pub fn show(ctx: &egui::Context, app: &mut MameApp, state: &mut RedesignState) -> LibraryAction {

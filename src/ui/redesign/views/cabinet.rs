@@ -5,11 +5,15 @@ use super::super::fonts;
 use super::super::state::{RedesignCollection, RedesignScreen, RedesignState};
 use super::super::tokens::RedesignTokens;
 use super::super::widgets::{Fit, format_count, paint_picture};
+use super::cabinet_exit::ExitMenu;
+use super::cabinet_layout::{self as places, Layout};
 use super::detail::{animated_hue, load_game_artwork};
 use super::library::LibraryAction;
 use super::library_grid::{maker_and_year, one_line, short_title, title_card};
 use crate::app::MameApp;
-use crate::models::{Game, GameQuery, RomStatus, one_of_each};
+use crate::models::{
+    ArcadeBars, ArcadeExit, ArcadeHighlight, ArcadePicture, Game, GameQuery, RomStatus, one_of_each,
+};
 use crate::ui::panels::artwork_loader::{ArtworkLoader, ArtworkType};
 use crate::{tr, trf};
 use eframe::egui;
@@ -19,6 +23,9 @@ const PAGE: usize = 10;
 /// Seconds without a touch before other games are shown, and for each of them.
 const ATTRACT_AFTER: f64 = 60.0;
 const ATTRACT_EVERY: f64 = 7.0;
+/// Seconds after a game in which Esc does nothing: it may be the one that
+/// ended the game.
+const CALM: f64 = 0.7;
 
 #[derive(Default)]
 pub struct CabinetState {
@@ -40,6 +47,12 @@ pub struct CabinetState {
     /// What was typed, and what was found. Without it the list is shown.
     search: String,
     found: Vec<usize>,
+    pub exit_menu: Option<ExitMenu>,
+    /// A game is running, or was until this time.
+    was_playing: bool,
+    calm_until: f64,
+    /// It was opened from the settings and goes back there.
+    pub from_settings: bool,
 }
 
 struct GameList {
@@ -51,6 +64,7 @@ pub fn enter(ctx: &egui::Context, app: &MameApp, state: &mut RedesignState) {
     state.pending_open = None;
     state.cabinet.touched = None;
     state.cabinet.search.clear();
+    state.cabinet.exit_menu = None;
     state.cabinet.was_fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
     build(app, &mut state.cabinet);
     // Start from the game that was highlighted.
@@ -73,8 +87,13 @@ pub fn leave(ctx: &egui::Context, state: &mut RedesignState) {
     }
     state.cursor = state.cabinet.current().or(state.cursor);
     state.cabinet.search.clear();
+    state.cabinet.exit_menu = None;
     state.scroll_to_cursor = true;
-    state.screen = RedesignScreen::Library;
+    state.screen = if std::mem::take(&mut state.cabinet.from_settings) {
+        RedesignScreen::Settings
+    } else {
+        RedesignScreen::Library
+    };
 }
 
 impl CabinetState {
@@ -127,6 +146,24 @@ impl CabinetState {
             self.highlight(game);
         }
         was_searching
+    }
+
+    /// Esc was pressed. Closes the menu or ends the search, whichever is there;
+    /// otherwise returns that arcade mode should be left.
+    pub fn escape(&mut self, now: f64) -> bool {
+        now >= self.calm_until && self.exit_menu.take().is_none() && !self.end_search()
+    }
+
+    /// Without games there is nothing but a way back to the library.
+    pub fn has_games(&self) -> bool {
+        !self.lists.is_empty()
+    }
+
+    fn follow_games(&mut self, is_playing: bool, now: f64) {
+        if self.was_playing && !is_playing {
+            self.calm_until = now + CALM;
+        }
+        self.was_playing = is_playing;
     }
 
     pub(crate) fn invalidate(&mut self) {
@@ -354,7 +391,13 @@ pub fn show(ctx: &egui::Context, app: &mut MameApp, state: &mut RedesignState) -
     if state.cabinet.stale || state.cabinet.games_len != app.games.len() {
         refresh(app, &mut state.cabinet);
     }
-    if app.running_games == 0 {
+    let now = ctx.input(|i| i.time);
+    state.cabinet.follow_games(app.running_games > 0, now);
+    if app.running_games > 0 {
+        state.cabinet.exit_menu = None;
+    } else if let Some(menu) = &mut state.cabinet.exit_menu {
+        action.exit = menu.keys(ctx);
+    } else {
         keys(ctx, app, state, &mut action);
         if wants_favorites(ctx) && !state.cabinet.switch_favorites() {
             let message =
@@ -371,7 +414,8 @@ pub fn show(ctx: &egui::Context, app: &mut MameApp, state: &mut RedesignState) -
 
 /// Show games by chance while nobody plays, as the machines of an arcade do.
 fn attract(ctx: &egui::Context, app: &MameApp, cabinet: &mut CabinetState) {
-    if app.running_games > 0 || !app.config.preferences.arcade_attract {
+    let is_idle = app.running_games == 0 && cabinet.exit_menu.is_none();
+    if !is_idle || !app.config.preferences.arcade_attract {
         cabinet.touched = None;
         return;
     }
@@ -494,7 +538,7 @@ fn wants_favorites(ctx: &egui::Context) -> bool {
 }
 
 /// The key press comes from holding the key down.
-fn held(input: &egui::InputState, wanted: egui::Key) -> bool {
+pub fn held(input: &egui::InputState, wanted: egui::Key) -> bool {
     input.events.iter().any(|event| {
         matches!(event, egui::Event::Key { key, pressed: true, repeat: true, .. } if *key == wanted)
     })
@@ -509,33 +553,26 @@ fn draw(
     let screen = ui.max_rect();
     // Sizes follow the height, so a television and a laptop look alike.
     let unit = (screen.height() / 900.0).clamp(0.55, 2.4);
+    let searching = state.cabinet.is_searching();
+    let arcade = app.config.preferences.arcade.clone();
+    let has_logos = app.config.wheel_path.is_some();
+    let layout = places::layout(screen, unit, &arcade, has_logos, searching);
     let Some(game) = state
         .cabinet
         .current()
         .and_then(|index| app.games.get(index))
     else {
-        let is_searching = state.cabinet.is_searching();
-        if is_searching {
-            let margin = 48.0 * unit;
-            let left = screen.left() + margin;
-            let header = egui::Rect::from_min_max(
-                egui::pos2(left, screen.top()),
-                egui::pos2(
-                    screen.left() + screen.width() * 0.46 - 24.0 * unit,
-                    screen.bottom(),
-                ),
-            );
-            draw_search(ui.painter(), &state.cabinet.search, header, unit);
-            let footer = egui::Rect::from_min_max(
-                egui::pos2(left, screen.bottom() - 58.0 * unit),
-                egui::pos2(screen.right() - margin, screen.bottom()),
-            );
-            draw_footer(ui, app, &state.cabinet, footer, unit);
+        if searching {
+            let ink = Ink::new(false);
+            draw_search(ui.painter(), &state.cabinet.search, layout.list, unit);
+            if let Some(footer) = layout.footer {
+                draw_footer(ui, app, &state.cabinet, footer, unit, ink);
+            }
         }
         ui.painter().text(
             screen.center(),
             egui::Align2::CENTER_CENTER,
-            if is_searching {
+            if searching {
                 tr!("Nothing matches")
             } else {
                 tr!("No games ready to play. Press Esc to go back.")
@@ -543,6 +580,7 @@ fn draw(
             fonts::semibold(24.0 * unit),
             RedesignTokens::TEXT_SECONDARY(),
         );
+        draw_exit_menu(ui, app, state, action, unit);
         return;
     };
     let hue = animated_hue(
@@ -551,31 +589,40 @@ fn draw(
         game,
         egui::Id::new("cabinet_hue"),
     );
-    RedesignTokens::glow(ui.painter(), screen, RedesignTokens::BG_ROOT(), hue);
+    let picture = game_picture(ui.ctx(), app, state, game);
+    let is_full_screen = arcade.is_full_screen();
+    let ink = Ink::new(is_full_screen);
+    let base = if is_full_screen && arcade.bars == ArcadeBars::Black {
+        egui::Color32::BLACK
+    } else {
+        RedesignTokens::BG_ROOT()
+    };
+    if is_full_screen {
+        match &picture {
+            Some(picture) => {
+                if arcade.bars == ArcadeBars::Black {
+                    (ui.painter()).rect_filled(screen, egui::CornerRadius::ZERO, base);
+                } else {
+                    RedesignTokens::glow(ui.painter(), screen, base, hue);
+                }
+                let filled = arcade.shown_picture() == ArcadePicture::Filled;
+                let (area, part) = places::background(screen, picture.size_vec2(), filled);
+                let white = egui::Color32::WHITE;
+                ui.painter().image(picture.id(), area, part, white);
+            }
+            None => RedesignTokens::glow(ui.painter(), screen, base, hue),
+        }
+        draw_shades(ui.painter(), screen, &layout, unit);
+    } else {
+        RedesignTokens::glow(ui.painter(), screen, base, hue);
+    }
 
-    let margin = 48.0 * unit;
-    let split = screen.left() + screen.width() * 0.46;
-    let footer = screen.bottom() - 58.0 * unit;
-    let wheel = egui::Rect::from_min_max(
-        egui::pos2(screen.left() + margin, screen.top()),
-        egui::pos2(split - 24.0 * unit, footer),
-    );
-    draw_wheel(ui, app, state, action, wheel, unit);
-    let side = egui::Rect::from_min_max(
-        egui::pos2(split + 12.0 * unit, screen.top() + 40.0 * unit),
-        egui::pos2(screen.right() - margin, footer - 16.0 * unit),
-    );
-    draw_game(ui, app, state, game, side, unit);
-    draw_footer(
-        ui,
-        app,
-        &state.cabinet,
-        egui::Rect::from_min_max(
-            egui::pos2(screen.left() + margin, footer),
-            egui::pos2(screen.right() - margin, screen.bottom()),
-        ),
-        unit,
-    );
+    draw_wheel(ui, app, state, action, &layout, unit, ink);
+    let picture = (!is_full_screen).then_some(picture);
+    draw_game(ui, app, state, game, picture, &layout, unit, ink);
+    if let Some(footer) = layout.footer {
+        draw_footer(ui, app, &state.cabinet, footer, unit, ink);
+    }
     if app.running_games > 0 {
         ui.painter().rect_filled(
             screen,
@@ -590,6 +637,113 @@ fn draw(
             egui::Color32::WHITE,
         );
     }
+    draw_exit_menu(ui, app, state, action, unit);
+}
+
+fn draw_exit_menu(
+    ui: &mut egui::Ui,
+    app: &MameApp,
+    state: &mut RedesignState,
+    action: &mut LibraryAction,
+    unit: f32,
+) {
+    if let Some(menu) = &mut state.cabinet.exit_menu {
+        let is_busy = app.game_videos.is_busy() || app.game_wheels.is_running();
+        action.exit = menu.draw(ui, unit, is_busy).or(action.exit);
+    }
+    if action.exit.is_some() {
+        state.cabinet.exit_menu = None;
+    }
+}
+
+/// The colours of texts that stand on no box.
+#[derive(Clone, Copy)]
+struct Ink {
+    strong: egui::Color32,
+    normal: egui::Color32,
+    soft: egui::Color32,
+}
+
+impl Ink {
+    /// Over a picture they are light in every theme, as its shades are dark.
+    fn new(over_picture: bool) -> Self {
+        if over_picture {
+            Self {
+                strong: egui::Color32::WHITE,
+                normal: egui::Color32::from_gray(235),
+                soft: egui::Color32::from_gray(200),
+            }
+        } else {
+            Self {
+                strong: RedesignTokens::TEXT_BRIGHT(),
+                normal: RedesignTokens::TEXT_PRIMARY(),
+                soft: RedesignTokens::TEXT_SECONDARY(),
+            }
+        }
+    }
+}
+
+/// Darkens a full-screen picture where texts stand on it.
+fn draw_shades(painter: &egui::Painter, screen: egui::Rect, layout: &Layout, unit: f32) {
+    let black = egui::Color32::from_black_alpha;
+    let shade = |area: egui::Rect, [top_left, top_right, bottom_right, bottom_left]: [u8; 4]| {
+        let mut mesh = egui::Mesh::default();
+        mesh.colored_vertex(area.left_top(), black(top_left));
+        mesh.colored_vertex(area.right_top(), black(top_right));
+        mesh.colored_vertex(area.right_bottom(), black(bottom_right));
+        mesh.colored_vertex(area.left_bottom(), black(bottom_left));
+        mesh.add_triangle(0, 1, 2);
+        mesh.add_triangle(0, 2, 3);
+        painter.add(mesh);
+    };
+    let columns = |from: f32, to: f32| egui::Rect::from_x_y_ranges(from..=to, screen.y_range());
+    let (edge, middle, fade) = (190, 110, 140.0 * unit);
+    let list = layout.list;
+    match layout.align() {
+        egui::Align::Min => {
+            let at = list.right();
+            shade(columns(screen.left(), at), [edge, middle, middle, edge]);
+            shade(columns(at, at + fade), [middle, 0, 0, middle]);
+        }
+        egui::Align::Max => {
+            let at = list.left();
+            shade(columns(at, screen.right()), [middle, edge, edge, middle]);
+            shade(columns(at - fade, at), [0, middle, middle, 0]);
+        }
+        egui::Align::Center => {
+            let (from, to) = (list.left() - 24.0 * unit, list.right() + 24.0 * unit);
+            shade(columns(from, to), [140; 4]);
+            shade(columns(from - fade, from), [0, 140, 140, 0]);
+            shade(columns(to, to + fade), [140, 0, 0, 140]);
+        }
+    }
+    let footer = layout.footer.map_or(0.0, |footer| footer.height());
+    let texts = footer + layout.facts_height;
+    if texts > 0.0 {
+        let top = screen.bottom() - texts;
+        let rows = |from: f32, to: f32| egui::Rect::from_x_y_ranges(screen.x_range(), from..=to);
+        shade(rows(top - 60.0 * unit, top), [0, 0, 120, 120]);
+        shade(rows(top, screen.bottom()), [120, 120, 200, 200]);
+    }
+}
+
+/// The video of a game or, until it starts, a picture.
+fn game_picture(
+    ctx: &egui::Context,
+    app: &MameApp,
+    state: &mut RedesignState,
+    game: &Game,
+) -> Option<egui::TextureHandle> {
+    let types = [
+        ArtworkType::Screenshot,
+        ArtworkType::Title,
+        ArtworkType::Flyer,
+    ];
+    let still = load_game_artwork(ctx, &mut state.artwork_loader, game, &types, &app.config);
+    (app.config.preferences.arcade_videos && app.running_games == 0)
+        .then(|| state.videos.show(ctx, game, &app.config))
+        .flatten()
+        .or(still)
 }
 
 /// The logo of a game, shown instead of its title.
@@ -608,9 +762,14 @@ fn draw_wheel(
     app: &MameApp,
     state: &mut RedesignState,
     action: &mut LibraryAction,
-    rect: egui::Rect,
+    layout: &Layout,
     unit: f32,
+    ink: Ink,
 ) {
+    let rect = layout.list;
+    let arcade = &app.config.preferences.arcade;
+    let scale = arcade.enlargement();
+    let has_bar = arcade.highlight == ArcadeHighlight::Bar;
     let cabinet = &mut state.cabinet;
     let games = cabinet.shown();
     let time = ui.style().animation_time;
@@ -623,23 +782,26 @@ fn draw_wheel(
     // Logos need more room than titles.
     let has_logos = app.config.wheel_path.is_some();
     let step = if has_logos { 88.0 } else { 62.0 } * unit;
-    let top = rect.top() + if has_logos { 112.0 } else { 96.0 } * unit;
-    let middle = rect.center().y + 20.0 * unit;
+    let top = rect.top() + layout.list_top;
+    let middle = rect.center().y + if layout.has_header { 20.0 * unit } else { 0.0 };
     let reach = (rect.height() / step / 2.0).ceil() as isize + 1;
     let painter = ui
         .painter()
         .with_clip_rect(rect.expand2(egui::vec2(24.0 * unit, 0.0)));
 
+    let chosen_slot = layout.slot(0.0, reach as f32);
     let bar = egui::Rect::from_center_size(
-        egui::pos2(rect.center().x, middle),
-        egui::vec2(rect.width() + 32.0 * unit, step * 1.15),
+        egui::pos2(chosen_slot.center().x, middle),
+        egui::vec2(chosen_slot.width() + 32.0 * unit, step * 1.15),
     );
     let radius = egui::CornerRadius::same(RedesignTokens::RADIUS_LG);
     let chosen = games.get(cabinet.position);
     let chosen_logo = chosen
         .and_then(|&index| app.games.get(index))
         .and_then(|game| logo(ui.ctx(), app, &mut state.artwork_loader, game));
-    if chosen_logo.is_some() {
+    if !has_bar {
+        // Its size alone tells which one it is.
+    } else if chosen_logo.is_some() {
         // A logo has its own colours, which the accent could swallow.
         painter.rect(
             bar,
@@ -663,23 +825,23 @@ fn draw_wheel(
             continue;
         };
         let distance = position as f32 - center;
-        let y = middle + distance * step;
+        let y = middle + places::spread(distance, step, scale);
+        let slot = layout.slot(distance, reach as f32);
         if y < top || y > rect.bottom() {
             continue;
         }
         let near = 1.0 - distance.abs().min(1.0);
         let fade = (1.0 - distance.abs() / (reach as f32)).clamp(0.12, 1.0);
-        let size = (22.0 + 9.0 * near) * unit;
-        let on_bar = if chosen_logo.is_some() {
+        let grown = 1.0 + (scale - 1.0) * near;
+        let size = (22.0 + 9.0 * near) * unit * grown;
+        let on_bar = if !has_bar {
+            ink.strong
+        } else if chosen_logo.is_some() {
             RedesignTokens::TEXT_BRIGHT()
         } else {
             RedesignTokens::ACCENT_TEXT()
         };
-        let color = RedesignTokens::mix(
-            RedesignTokens::TEXT_PRIMARY().gamma_multiply(fade),
-            on_bar,
-            near,
-        );
+        let color = RedesignTokens::mix(ink.normal.gamma_multiply(fade), on_bar, near);
         let favorite = app.config.favorite_games.contains(&game.name);
         let logo = logo(ui.ctx(), app, &mut state.artwork_loader, game);
         let title = match (&logo, favorite) {
@@ -688,28 +850,40 @@ fn draw_wheel(
             (None, true) => format!("★ {}", short_title(game)),
             (None, false) => short_title(game).to_string(),
         };
+        let align = layout.align();
+        // Where the title goes, or the star beside a logo.
+        let mut text = slot;
+        if let Some(logo) = logo {
+            let star = if favorite { 40.0 * unit } else { 0.0 };
+            let room = egui::vec2(slot.width() - star, step * (0.68 + 0.3 * near) * grown);
+            let shape = logo.size_vec2();
+            let shape = shape * (room.x / shape.x).min(room.y / shape.y);
+            let free = (room.x - shape.x) * align.to_factor();
+            let left = if align == egui::Align::Max {
+                slot.left() + free
+            } else {
+                slot.left() + star + free
+            };
+            let place = egui::Rect::from_min_size(egui::pos2(left, y - shape.y / 2.0), shape);
+            paint_picture(&painter, place, &logo, Fit::Contain, 0, fade);
+            if align == egui::Align::Center {
+                text = egui::Rect::from_x_y_ranges((left - star)..=left, slot.y_range());
+            }
+        }
         if !title.is_empty() {
             one_line(
                 &painter,
-                egui::pos2(rect.left(), y - size * 0.62),
-                rect.width(),
+                egui::pos2(text.left(), y - size * 0.62),
+                text.width(),
                 title,
                 fonts::bold(size),
                 color,
+                align,
             );
         }
-        if let Some(logo) = logo {
-            let left = if favorite { 40.0 * unit } else { 0.0 };
-            let room = egui::vec2(rect.width() - left, step * (0.68 + 0.3 * near));
-            let shape = logo.size_vec2();
-            let shape = shape * (room.x / shape.x).min(room.y / shape.y);
-            let place =
-                egui::Rect::from_min_size(egui::pos2(rect.left() + left, y - shape.y / 2.0), shape);
-            paint_picture(&painter, place, &logo, Fit::Contain, 0, fade);
-        }
         let line = egui::Rect::from_center_size(
-            egui::pos2(rect.center().x, y),
-            egui::vec2(rect.width(), step),
+            egui::pos2(slot.center().x, y),
+            egui::vec2(slot.width(), step),
         );
         let response = ui.interact(line, id.with(position), egui::Sense::click());
         if response.clicked() {
@@ -718,26 +892,28 @@ fn draw_wheel(
     }
     if cabinet.is_searching() {
         draw_search(&painter, &cabinet.search, rect, unit);
-    } else {
+    } else if layout.has_header {
         painter.text(
             egui::pos2(rect.left(), rect.top() + 40.0 * unit),
             egui::Align2::LEFT_TOP,
             &cabinet.lists[cabinet.list].title,
             fonts::bold(26.0 * unit),
-            RedesignTokens::TEXT_BRIGHT(),
+            ink.strong,
         );
     }
-    painter.text(
-        egui::pos2(rect.right(), rect.top() + 48.0 * unit),
-        egui::Align2::RIGHT_TOP,
-        trf!(
-            "{} of {}",
-            format_count(cabinet.position + 1),
-            format_count(games.len())
-        ),
-        fonts::regular(17.0 * unit),
-        RedesignTokens::TEXT_SECONDARY(),
-    );
+    if layout.has_header {
+        painter.text(
+            egui::pos2(rect.right(), rect.top() + 48.0 * unit),
+            egui::Align2::RIGHT_TOP,
+            trf!(
+                "{} of {}",
+                format_count(cabinet.position + 1),
+                format_count(games.len())
+            ),
+            fonts::regular(17.0 * unit),
+            ink.soft,
+        );
+    }
     // A click chooses; a click on the chosen one plays it.
     if let Some((position, index)) = clicked {
         if position == cabinet.position {
@@ -780,14 +956,20 @@ fn draw_search(painter: &egui::Painter, search: &str, rect: egui::Rect, unit: f3
     );
 }
 
+/// The picture of a game, unless it is behind everything, and what is known
+/// about the game.
+#[allow(clippy::too_many_arguments)]
 fn draw_game(
     ui: &mut egui::Ui,
     app: &MameApp,
     state: &mut RedesignState,
     game: &Game,
-    rect: egui::Rect,
+    picture: Option<Option<egui::TextureHandle>>,
+    layout: &Layout,
     unit: f32,
+    ink: Ink,
 ) {
+    let rect = layout.game;
     let mut art = |types: &[ArtworkType]| {
         load_game_artwork(
             ui.ctx(),
@@ -797,50 +979,32 @@ fn draw_game(
             &app.config,
         )
     };
-    let marquee = art(&[ArtworkType::Marquee]);
     let has_logo = art(&[ArtworkType::Wheel]).is_some();
-    let screen = art(&[
-        ArtworkType::Screenshot,
-        ArtworkType::Title,
-        ArtworkType::Flyer,
-    ]);
-    let video = (app.config.preferences.arcade_videos && app.running_games == 0)
-        .then(|| state.videos.show(ui.ctx(), game, &app.config))
-        .flatten();
-    let screen = video.or(screen);
     let painter = ui.painter();
-    let mut top = rect.top();
-    if let Some(marquee) = marquee {
-        let area = egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), 130.0 * unit));
-        paint_picture(painter, area, &marquee, Fit::Contain, 10, 1.0);
-        top = area.bottom() + 18.0 * unit;
+    if let Some(screen) = picture {
+        let mut top = rect.top();
+        if let Some(marquee) = art(&[ArtworkType::Marquee]) {
+            let area = egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), 130.0 * unit));
+            paint_picture(painter, area, &marquee, Fit::Contain, 10, 1.0);
+            top = area.bottom() + 18.0 * unit;
+        }
+        let area = egui::Rect::from_min_max(
+            egui::pos2(rect.left(), top),
+            egui::pos2(rect.right(), rect.bottom() - layout.facts_height),
+        );
+        let ratio =
+            (screen.as_ref()).map_or(4.0 / 3.0, |screen| places::screen_ratio(screen.size_vec2()));
+        let picture = places::contained(area, ratio);
+        match &screen {
+            Some(screen) => {
+                painter.rect_filled(picture, egui::CornerRadius::same(14), egui::Color32::BLACK);
+                paint_picture(painter, picture, screen, Fit::Fill, 14, 1.0);
+            }
+            None => title_card(painter, picture, game),
+        }
     }
-    let facts_height = 96.0 * unit;
-    let area = egui::Rect::from_min_max(
-        egui::pos2(rect.left(), top),
-        egui::pos2(rect.right(), rect.bottom() - facts_height),
-    );
-    let ratio = screen.as_ref().map_or(4.0 / 3.0, |screen| {
-        let size = screen.size_vec2();
-        // Old screens had square-looking pixels neither way: 4:3 or 3:4.
-        if size.x >= size.y {
-            4.0 / 3.0
-        } else {
-            3.0 / 4.0
-        }
-    });
-    let size = if area.width() / area.height().max(1.0) > ratio {
-        egui::vec2(area.height() * ratio, area.height())
-    } else {
-        egui::vec2(area.width(), area.width() / ratio)
-    };
-    let picture = egui::Rect::from_center_size(area.center(), size);
-    match &screen {
-        Some(screen) => {
-            painter.rect_filled(picture, egui::CornerRadius::same(14), egui::Color32::BLACK);
-            paint_picture(painter, picture, screen, Fit::Fill, 14, 1.0);
-        }
-        None => title_card(painter, picture, game),
+    if layout.facts_height == 0.0 {
+        return;
     }
 
     let line = |y: f32, text: String, font, color| {
@@ -853,7 +1017,7 @@ fn draw_game(
             color,
         );
     };
-    let facts = rect.bottom() - facts_height + 14.0 * unit;
+    let facts = rect.bottom() - layout.facts_height + 14.0 * unit;
     line(
         facts,
         // The list tells the name only without a logo.
@@ -863,7 +1027,7 @@ fn draw_game(
             maker_and_year(game)
         },
         fonts::semibold(22.0 * unit),
-        RedesignTokens::TEXT_PRIMARY(),
+        ink.normal,
     );
     let stats = app.config.game_stats.get(&game.name);
     let plays = stats.map_or(0, |stats| stats.play_count);
@@ -895,7 +1059,7 @@ fn draw_game(
         facts + 32.0 * unit,
         more,
         fonts::regular(17.0 * unit),
-        RedesignTokens::TEXT_SECONDARY(),
+        ink.soft,
     );
 }
 
@@ -905,7 +1069,13 @@ fn draw_footer(
     cabinet: &CabinetState,
     rect: egui::Rect,
     unit: f32,
+    ink: Ink,
 ) {
+    let leave = match app.config.preferences.arcade.exit {
+        ArcadeExit::Library => tr!("Leave"),
+        ArcadeExit::Quit => tr!("Quit"),
+        ArcadeExit::Menu => tr!("Menu"),
+    };
     let game = cabinet.current().and_then(|index| app.games.get(index));
     let favorite = if game.is_some_and(|game| app.config.favorite_games.contains(&game.name)) {
         tr!("Remove from favorites")
@@ -931,7 +1101,7 @@ fn draw_footer(
             ("Y", favorites),
             ("← →", tr!("Letter")),
             (tr!("LB RB"), tr!("List")),
-            ("B", tr!("Leave")),
+            ("B", leave),
         ]
     } else {
         vec![
@@ -941,7 +1111,7 @@ fn draw_footer(
             ("F2", favorites),
             ("← →", tr!("Letter")),
             (tr!("Tab"), tr!("List")),
-            (tr!("Esc"), tr!("Leave")),
+            (tr!("Esc"), leave),
         ]
     };
     let painter = ui.painter();
@@ -983,7 +1153,7 @@ fn draw_footer(
             egui::Align2::LEFT_CENTER,
             what,
             fonts::regular(15.0 * unit),
-            RedesignTokens::TEXT_SECONDARY(),
+            ink.soft,
         );
         x = label.right() + 26.0 * unit;
     }
@@ -991,6 +1161,7 @@ fn draw_footer(
 
 #[cfg(test)]
 mod tests {
+    use super::super::cabinet_exit::ExitChoice;
     use super::*;
     use crate::testing::game;
 
@@ -1131,6 +1302,137 @@ mod tests {
         // A gamepad sends the key without a text.
         let marked = press(&ctx, &app, &mut state, vec![key]);
         assert_eq!(marked.toggle_favorite.as_deref(), Some("88 games"));
+    }
+
+    #[test]
+    fn texts_over_a_picture_are_light_in_every_theme() {
+        let ink = Ink::new(true);
+        for color in [ink.strong, ink.normal, ink.soft] {
+            assert!(color.to_array().iter().all(|&part| part >= 180));
+        }
+        let ink = Ink::new(false);
+        assert_eq!(ink.strong, RedesignTokens::TEXT_BRIGHT());
+        assert_eq!(ink.normal, RedesignTokens::TEXT_PRIMARY());
+        assert_eq!(ink.soft, RedesignTokens::TEXT_SECONDARY());
+    }
+
+    /// One whole pass of arcade mode.
+    fn pass(
+        ctx: &egui::Context,
+        app: &mut MameApp,
+        state: &mut RedesignState,
+        time: f64,
+        events: Vec<egui::Event>,
+    ) -> LibraryAction {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 900.0));
+        let input = egui::RawInput {
+            time: Some(time),
+            screen_rect: Some(screen),
+            events,
+            ..Default::default()
+        };
+        let mut action = LibraryAction::default();
+        let _ = ctx.run(input, |ctx| action = show(ctx, app, state));
+        action
+    }
+
+    fn pressed(key: egui::Key) -> egui::Event {
+        egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }
+    }
+
+    #[test]
+    fn the_menu_keeps_keys_from_the_list() {
+        use egui::Key;
+        let (ctx, mut app, mut state) = arcade();
+        RedesignTokens::install_fonts(&ctx);
+        state.cabinet.exit_menu = Some(ExitMenu::new(true));
+        for event in [
+            pressed(Key::ArrowUp),
+            pressed(Key::ArrowDown),
+            pressed(Key::Space),
+            pressed(Key::F2),
+            egui::Event::Text("a".into()),
+        ] {
+            let action = pass(&ctx, &mut app, &mut state, 1.0, vec![event]);
+            assert!(action.exit.is_none() && action.play.is_none());
+            assert!(action.toggle_favorite.is_none());
+        }
+        assert_eq!(state.cabinet.position, 0);
+        assert!(!state.cabinet.is_searching() && state.cabinet.exit_menu.is_some());
+        let action = pass(&ctx, &mut app, &mut state, 1.0, vec![pressed(Key::Enter)]);
+        assert_eq!(action.exit, Some(ExitChoice::Cancel));
+        assert!(action.play.is_none() && state.cabinet.exit_menu.is_none());
+    }
+
+    #[test]
+    fn escape_goes_back_one_step_at_a_time() {
+        let (ctx, app, mut state) = arcade();
+        typed(&ctx, &app, &mut state, "ast");
+        state.cabinet.exit_menu = Some(ExitMenu::new(true));
+        assert!(!state.cabinet.escape(1.0) && state.cabinet.exit_menu.is_none());
+        assert!(!state.cabinet.escape(1.0) && !state.cabinet.is_searching());
+        assert!(state.cabinet.escape(1.0));
+    }
+
+    #[test]
+    fn the_escape_that_ends_a_game_does_not_leave_arcade_mode() {
+        let mut cabinet = CabinetState::default();
+        cabinet.follow_games(true, 10.0);
+        cabinet.follow_games(false, 90.0);
+        assert!(!cabinet.escape(90.1));
+        cabinet.follow_games(false, 90.5);
+        assert!(cabinet.escape(90.8));
+    }
+
+    /// Whatever is chosen, it is drawn, and the chosen game can be clicked.
+    #[test]
+    fn every_look_is_drawn() {
+        use crate::models::{ArcadeListPlace, ArcadeSettings};
+        let (ctx, mut app, mut state) = arcade();
+        RedesignTokens::install_fonts(&ctx);
+        app.config.favorite_games = ["astro"].map(String::from).into();
+        state.cabinet.position = 3;
+        let mut time = 0.0;
+        for &list_place in ArcadeListPlace::ALL {
+            for &picture in ArcadePicture::ALL {
+                for &highlight in ArcadeHighlight::ALL {
+                    for texts in [true, false] {
+                        app.config.preferences.arcade = ArcadeSettings {
+                            list_place,
+                            picture,
+                            highlight,
+                            show_list: texts,
+                            show_facts: texts,
+                            show_keys: texts,
+                            ..Default::default()
+                        };
+                        time += 1.0;
+                        pass(&ctx, &mut app, &mut state, time, Vec::new());
+                        let screen = ctx.screen_rect();
+                        let arcade = &app.config.preferences.arcade;
+                        let list = places::layout(screen, 1.0, arcade, false, false).list;
+                        let pos = list.center() + egui::vec2(0.0, if texts { 20.0 } else { 0.0 });
+                        let click = |pressed| egui::Event::PointerButton {
+                            pos,
+                            button: egui::PointerButton::Primary,
+                            pressed,
+                            modifiers: egui::Modifiers::NONE,
+                        };
+                        let events = vec![egui::Event::PointerMoved(pos), click(true)];
+                        pass(&ctx, &mut app, &mut state, time + 0.1, events);
+                        let action =
+                            pass(&ctx, &mut app, &mut state, time + 0.2, vec![click(false)]);
+                        assert_eq!(action.play, Some(3), "{list_place:?} {picture:?}");
+                    }
+                }
+            }
+        }
     }
 
     #[test]

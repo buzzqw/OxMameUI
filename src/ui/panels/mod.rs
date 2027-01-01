@@ -1,5 +1,6 @@
 //! Parts of the interface that keep something in memory.
 
+pub mod ambience;
 pub mod artwork_loader;
 pub mod game_index_manager;
 pub mod history_panel;

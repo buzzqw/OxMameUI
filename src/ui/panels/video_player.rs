@@ -16,9 +16,6 @@ use std::time::{Duration, Instant};
 
 pub const ENDINGS: [&str; 8] = ["mp4", "mkv", "webm", "avi", "m4v", "mov", "flv", "mpg"];
 
-/// Seconds a game has to stay chosen before its video starts.
-const DELAY: f64 = 0.5;
-
 const PICTURES_PER_SECOND: u32 = 30;
 
 /// Smaller than most screens, but these videos are smaller still. Pixels that
@@ -75,20 +72,32 @@ impl Tools {
         Some(command)
     }
 
-    fn sound(&self, video: &Path) -> Option<Command> {
+    /// Plays the sound of a file, once or again and again.
+    fn sound(&self, file: &Path, volume: u32, endless: bool) -> Option<Command> {
         if let Some(ffplay) = &self.ffplay {
             let mut command = process::command(ffplay);
             command
                 .args(["-v", "error", "-nodisp", "-vn", "-sn", "-autoexit"])
-                .args(["-volume", "60", "-protocol_whitelist", "file", "-i"])
-                .arg(video);
+                .args(["-loop", if endless { "0" } else { "1" }])
+                .args(["-volume", &volume.to_string()])
+                .args(["-protocol_whitelist", "file", "-i"])
+                .arg(file);
             return Some(command);
         }
         let mut command = process::command(self.mpv.as_ref()?);
         command
             .args(["--no-config", "--really-quiet", "--ytdl=no"])
-            .args(["--no-video", "--volume=60", "--"])
-            .arg(video);
+            .args([
+                "--no-video",
+                if endless {
+                    "--loop-file=inf"
+                } else {
+                    "--loop-file=no"
+                },
+            ])
+            .arg(format!("--volume={volume}"))
+            .arg("--")
+            .arg(file);
         Some(command)
     }
 }
@@ -97,6 +106,17 @@ impl Tools {
 pub fn can_play() -> bool {
     let tools = Tools::find();
     tools.ffmpeg.is_some() || tools.mpv.is_some()
+}
+
+/// Whether a program that can play sounds is installed.
+pub fn can_play_sound() -> bool {
+    let tools = Tools::find();
+    tools.ffplay.is_some() || tools.mpv.is_some()
+}
+
+/// Plays a sound until it is ended.
+pub fn endless_sound(file: &Path, volume: u32) -> Option<Command> {
+    Tools::find().sound(file, volume, true)
 }
 
 /// The ffmpeg that is installed.
@@ -115,7 +135,7 @@ pub struct VideoPlayer {
 struct Chosen {
     folder: PathBuf,
     game: String,
-    sound: bool,
+    volume: Option<u32>,
     since: f64,
     playback: Option<Playback>,
     texture: Option<TextureHandle>,
@@ -133,14 +153,14 @@ impl VideoPlayer {
         config: &AppConfig,
     ) -> Option<TextureHandle> {
         let folder = config.video_path.as_ref()?;
-        let sound = config.preferences.video_sound;
+        let volume = config.preferences.heard_volume();
         let (now, focused) = ctx.input(|input| (input.time, input.focused));
         if !focused {
             return None;
         }
         self.asked = true;
         let same = |chosen: &Chosen| {
-            chosen.game == game.name && chosen.folder == *folder && chosen.sound == sound
+            chosen.game == game.name && chosen.folder == *folder && chosen.volume == volume
         };
         if !self.chosen.as_ref().is_some_and(same) {
             self.chosen = None;
@@ -148,7 +168,7 @@ impl VideoPlayer {
         let chosen = self.chosen.get_or_insert_with(|| Chosen {
             folder: folder.clone(),
             game: game.name.clone(),
-            sound,
+            volume,
             since: now,
             playback: None,
             texture: None,
@@ -158,7 +178,7 @@ impl VideoPlayer {
             return None;
         }
         let Some(playback) = &chosen.playback else {
-            let wait = DELAY - (now - chosen.since);
+            let wait = config.preferences.video_delay.seconds() - (now - chosen.since);
             if wait > 0.0 {
                 ctx.request_repaint_after(Duration::from_secs_f64(wait));
             } else {
@@ -166,7 +186,7 @@ impl VideoPlayer {
                 let files = names
                     .flat_map(|name| ENDINGS.map(|ending| folder.join(format!("{name}.{ending}"))))
                     .collect();
-                chosen.playback = Some(Playback::start(ctx, files, sound, Tools::find));
+                chosen.playback = Some(Playback::start(ctx, files, volume, Tools::find));
             }
             return None;
         };
@@ -231,14 +251,14 @@ impl Playback {
     fn start(
         ctx: &egui::Context,
         files: Vec<PathBuf>,
-        sound: bool,
+        volume: Option<u32>,
         tools: impl FnOnce() -> Tools + Send + 'static,
     ) -> Self {
         let theatre = Arc::new(Theatre::default());
         let (its, ctx) = (Arc::clone(&theatre), ctx.clone());
         std::thread::spawn(move || {
             let file = files.into_iter().find(|file| file.is_file());
-            let end = file.map_or(End::Absent, |file| its.play(&ctx, &file, sound, &tools()));
+            let end = file.map_or(End::Absent, |file| its.play(&ctx, &file, volume, &tools()));
             its.stage().end = Some(end);
             ctx.request_repaint();
         });
@@ -294,10 +314,10 @@ impl Theatre {
     }
 
     /// Play a video again and again.
-    fn play(&self, ctx: &egui::Context, video: &Path, sound: bool, tools: &Tools) -> End {
+    fn play(&self, ctx: &egui::Context, video: &Path, volume: Option<u32>, tools: &Tools) -> End {
         loop {
             let started = Instant::now();
-            let end = self.play_once(ctx, video, sound, tools);
+            let end = self.play_once(ctx, video, volume, tools);
             self.end_programs();
             if let Some(end) = end {
                 return end;
@@ -315,7 +335,7 @@ impl Theatre {
         &self,
         ctx: &egui::Context,
         video: &Path,
-        sound: bool,
+        volume: Option<u32>,
         tools: &Tools,
     ) -> Option<End> {
         let pictures = tools
@@ -329,7 +349,7 @@ impl Theatre {
         let mut count = 0;
         while let Some(picture) = read_picture(&mut pictures) {
             let started = *started.get_or_insert_with(|| {
-                if sound && let Some(command) = tools.sound(video) {
+                if let Some(command) = volume.and_then(|it| tools.sound(video, it, false)) {
                     // What it writes is of no interest.
                     drop(self.run(command));
                 }
@@ -425,6 +445,27 @@ mod tests {
         }
     }
 
+    #[test]
+    fn sound_is_played_as_loud_as_wanted() {
+        let arguments = |tools: Tools, endless| {
+            let command = tools.sound(Path::new("a.mp4"), 35, endless).unwrap();
+            let words = command.get_args().map(|it| it.to_string_lossy());
+            words.collect::<Vec<_>>().join(" ")
+        };
+        let ffplay = Tools {
+            ffplay: Some("ffplay".into()),
+            ..Tools::default()
+        };
+        let mpv = Tools {
+            mpv: Some("mpv".into()),
+            ..Tools::default()
+        };
+        assert!(arguments(ffplay.clone(), false).contains("-loop 1 -volume 35 "));
+        assert!(arguments(ffplay, true).contains("-loop 0 -volume 35 "));
+        assert!(arguments(mpv.clone(), false).contains("--loop-file=no --volume=35 "));
+        assert!(arguments(mpv, true).contains("--loop-file=inf --volume=35 "));
+    }
+
     #[cfg(unix)]
     mod with_a_program {
         use super::*;
@@ -462,7 +503,7 @@ mod tests {
             let video = folder.join("pacman.mkv");
             std::fs::write(&video, "").unwrap();
             let files = vec![folder.join("pacman.mp4"), video];
-            Playback::start(&egui::Context::default(), files, false, move || tools)
+            Playback::start(&egui::Context::default(), files, None, move || tools)
         }
 
         #[test]
@@ -505,11 +546,11 @@ mod tests {
             let ctx = egui::Context::default();
             let file = folder.path().join("pacman.mp4");
             let absent = vec![file.clone()];
-            let playback = Playback::start(&ctx, absent, false, Tools::default);
+            let playback = Playback::start(&ctx, absent, None, Tools::default);
             assert_eq!(wait_for(|| playback.0.stage().end), End::Absent);
             std::fs::write(&file, "").unwrap();
             // No program is installed.
-            let playback = Playback::start(&ctx, vec![file], false, Tools::default);
+            let playback = Playback::start(&ctx, vec![file], None, Tools::default);
             assert_eq!(wait_for(|| playback.0.stage().end), End::Absent);
         }
     }

@@ -875,6 +875,20 @@ impl MameApp {
         }
     }
 
+    /// Turn the computer off. If the system refuses, the window stays.
+    pub fn shut_down_computer(&mut self, ctx: &egui::Context) {
+        // The system may end the program before the window is closed.
+        self.save_config();
+        self.config_saver.flush();
+        match crate::utils::power::shut_down() {
+            Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            Err(error) => self.notifications.error_detailed(
+                tr!("The computer could not be shut down"),
+                format!("{error:#}"),
+            ),
+        }
+    }
+
     /// Make these games favorites, or not any more.
     pub fn set_favorites_for(&mut self, games: &[String], favorite: bool) {
         let favorites = &mut self.config.favorite_games;

@@ -119,6 +119,7 @@ pub enum SettingsSection {
     Mame,
     Media,
     Appearance,
+    Arcade,
     Input,
     Defaults,
     Performance,
@@ -262,6 +263,7 @@ pub struct RedesignState {
     pub quick: super::views::quick_search::QuickSearch,
     pub home: super::views::home::HomeState,
     pub cabinet: super::views::cabinet::CabinetState,
+    pub ambience: crate::ui::panels::ambience::Ambience,
     /// Arcade mode opens as soon as the games are read.
     pub arcade_wanted: bool,
     /// Columns per row and scroll position of the picture grid.
@@ -347,6 +349,7 @@ impl Default for RedesignState {
             quick: Default::default(),
             home: Default::default(),
             cabinet: Default::default(),
+            ambience: Default::default(),
             arcade_wanted: false,
             grid_columns: 1,
             grid_offset: 0.0,
