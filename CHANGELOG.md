@@ -4,7 +4,7 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
-## [1.0.38] - 2027-01-01
+## [1.0.39] - 2027-01-01
 
 ### Added
 
@@ -33,6 +33,10 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 - The Esc that ends a game no longer leaves arcade mode as well.
 - `F1` in arcade mode no longer keeps Esc and `F11` from working.
 - `Ctrl+F` in arcade mode brings the window back to its size before the library opens.
+
+### Security
+
+- Updated `zbus` to 5.19.3 for RUSTSEC-2026-0752, a deadlock in D-Bus services on Linux.
 
 ## [1.0.33] - 2026-12-31
 
