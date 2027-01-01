@@ -111,7 +111,10 @@ pub(super) fn page(ui: &mut egui::Ui, app: &mut MameApp, action: &mut SettingsAc
                 &mut arcade.show_list,
                 tr!("Name of the list and number of games"),
             ),
-            (&mut arcade.show_facts, tr!("Maker, year and genre")),
+            (
+                &mut arcade.show_facts,
+                tr!("Name, maker, year and genre of the game"),
+            ),
             (&mut arcade.show_keys, tr!("Keys at the bottom")),
         ] {
             changed |= ui.checkbox(setting, label).changed();

@@ -4,6 +4,8 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 ## [Unreleased]
 
+## [1.0.38] - 2027-01-01
+
 ### Added
 
 - **Settings → Arcade mode**, a page of its own. Nothing changes until you choose
@@ -13,8 +15,8 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
     standing on a colored bar.
   - **Picture:** the video or snapshot can fill the screen behind the list, whole or
     cut to fit, with black or the colors of the theme around it.
-  - **Texts:** the name of the list with the number of games, the facts about the game
-    and the keys at the bottom can be hidden.
+  - **Texts:** the name of the list with the number of games, the name, maker, year and
+    genre of the game, and the keys at the bottom can be hidden.
   - **Sounds:** a sound file of your own can play in the background, with its own volume.
   - **Esc, or B on a gamepad,** can go to the library, close OxMameUI, or show a menu
     that can also shut down the computer. `F11` always goes to the library.
@@ -29,6 +31,8 @@ Notable changes are recorded here. Dates for tagged releases follow the Git tag 
 
 - A search typed or cleared just before closing the window is no longer forgotten.
 - The Esc that ends a game no longer leaves arcade mode as well.
+- `F1` in arcade mode no longer keeps Esc and `F11` from working.
+- `Ctrl+F` in arcade mode brings the window back to its size before the library opens.
 
 ## [1.0.33] - 2026-12-31
 

@@ -407,7 +407,8 @@ saves a wrong calibration, and the game does not ask again: see
 Useful keys of MAME, if you have not changed them: `5` inserts a coin, `1` starts,
 `P` pauses, `Tab` opens the menu, `Esc` quits.
 
-The keys of OxMameUI itself are shown by `F1`.
+The keys of OxMameUI itself are shown by `F1`, and those of arcade mode at the bottom of
+its screen.
 
 ## Finding games in the library
 
@@ -502,7 +503,8 @@ lately, your own filters and the genres.
 ### How it looks, sounds and is left
 
 **Settings → Arcade mode** has all of this. **See it now** opens arcade mode, and `F11`
-brings you back to the page.
+brings you back to the page. At first everything is as it was in earlier versions.
+**Reset arcade mode** goes back to that, and keeps the sound file you chose.
 
 - **List of games:** left, middle, right, or a wheel on either side. The chosen game stands
   on a colored bar or is larger than the others, from 100 to 200 %.
@@ -510,14 +512,15 @@ brings you back to the page.
   most games, black or in the colors of the theme; **filled** cuts off the edges, except for
   upright games on a wide screen. With the list in the middle the picture always has the
   full screen. Marquees are shown only beside the list.
-- **Texts:** hide the name of the list and the number of games, the facts about the game, or
-  the keys at the bottom. What you type to look for a game is always shown.
+- **Texts:** hide the name of the list and the number of games, the name, maker,
+  year and genre of the game, or the keys at the bottom. What you type to look for a game is always shown.
 - **Sounds:** choose a file of your own, such as the noise of an arcade. It is played again
   and again, by `ffplay` or `mpv`, and stops during a game and behind other windows. It and
   the videos have a volume each.
 - **Esc, or B on a gamepad:** goes to the library, closes OxMameUI, or shows a menu to do
   either or to shut down the computer. `F11`, or Start, always goes to the library, so the
-  settings stay within reach. On Linux shutting down needs systemd.
+  settings stay within reach. `Esc` does nothing for a moment after a game, as it may be the
+  one that ended it. On Linux shutting down needs systemd.
 
 ## Checking your ROMs
 

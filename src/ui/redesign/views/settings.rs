@@ -275,7 +275,7 @@ const SETTINGS_SEARCH_INDEX: &[(&str, &str, SearchTarget, &str)] = &[
     ),
     (
         "Texts of arcade mode",
-        "arcade hide title counter facts keys help",
+        "arcade hide title name maker year genre counter facts keys help",
         Section(SettingsSection::Arcade),
         "Texts",
     ),

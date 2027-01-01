@@ -39,7 +39,8 @@ with pictures, from an empty computer to the first game.
 - **Made for the sofa too** — keyboard, gamepad or arcade stick, with remappable
   gamepad buttons, a
   full-screen arcade mode on `F11` or with `oxmameui --arcade`, with wheel
-  logos and videos of the games if you have them.
+  logos and videos of the games if you have them. Its list, picture, texts and sounds
+  can be [arranged to your taste](docs/MANUAL.md#how-it-looks-sounds-and-is-left).
 
 ---
 
@@ -93,7 +94,7 @@ MAME options.
 - Wheel logos in the list of arcade mode, from your own folder. None yet?
   `oxmameui --make-wheels` cuts them out of your title screens, or draws the title.
 - Videos of the games in arcade mode and in the library, from your own folder. They need
-  `ffmpeg` or `mpv`.
+  `ffmpeg` or `mpv`. In arcade mode they can fill the screen behind the list.
 - No videos yet? **Make a video** lets MAME record the demo of a game, or of all the games
   you select, and what you recorded while playing can be used too. This needs `ffmpeg`.
   `oxmameui --make-videos` does it for the whole library.
@@ -255,11 +256,12 @@ what to do when a game does not start.
 | Open the game's page | `I` | Y |
 | Favourite | `Space` | X |
 | Back / clear search | `Esc` | B |
-| Arcade mode | `F11` | Start |
+| Open arcade mode, or go back to the library | `F11` | Start |
+| Leave arcade mode, as chosen in the settings | `Esc` | B |
 | Previous / next list in arcade mode | `Shift+Tab` / `Tab` | LB / RB |
 | Interface size | `Ctrl +` / `Ctrl −` | — |
 | Select several games | `Ctrl` or `Shift` click | — |
-| Show all shortcuts | `F1` | — |
+| Show all shortcuts, except in arcade mode | `F1` | — |
 
 ### Where things are on Linux
 
